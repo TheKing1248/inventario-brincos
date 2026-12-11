@@ -65,6 +65,10 @@ class TestBrincoVisualNoEstoque(unittest.TestCase):
         self.assertEqual(regs[1][1]["cor"], "Amarelo")
         self.assertEqual(ignorados, 1)
 
+    def test_cor_fora_da_lista_nao_e_valida(self):
+        self.assertFalse(ID.chave_valida("V-XYZ-1"))
+        self.assertTrue(ID.chave_valida("V-ROXO-1"))
+
 
 if __name__ == "__main__":
     unittest.main()

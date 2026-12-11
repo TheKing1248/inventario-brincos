@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **50 testes** e leva cerca de 5 segundos.
+A suíte tem **57 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -41,6 +41,7 @@ A suíte tem **50 testes** e leva cerca de 5 segundos.
 |---|---|
 | `test_chave_visual` / `test_formatar_e_decompor` / `test_validacao` | chaves `V-COR-NÚMERO`, exibição, validação |
 | `test_cores_primarias_primeiro` | a lista começa por Amarelo, Azul e Vermelho |
+| `test_cor_fora_da_lista_nao_e_valida` | `V-XYZ-1` não é uma identificação válida |
 | `test_entrada_cadastra_com_cor_e_numero` | brinco visual entra com tipo, cor e número |
 | `test_conferencia_filtrada_por_tipo` | conferência só de chips ou só de visuais |
 | `test_planilha_com_brinco_visual` | importação reconhece brinco visual pela cor e pelo número |
@@ -55,6 +56,8 @@ A suíte tem **50 testes** e leva cerca de 5 segundos.
 | `test_inconsistencia_nao_impede_backup` | backup feito com aviso |
 | `test_restaurar` / `test_restaurar_arquivo_corrompido_nao_altera` | restauração e recusa de arquivo corrompido |
 | `test_transacao_desfaz_tudo_em_erro` | rollback |
+| `test_arquivo_que_nao_e_banco_vira_problema_e_nao_excecao` | arquivo qualquer é relatado como defeito de estrutura |
+| `test_substituir_banco_ilegivel_por_backup` | banco que não abre é trocado por um backup; o arquivo com defeito é guardado |
 | `test_brinco_visual_e_consistente` | tipo e chave precisam combinar |
 
 ### `test_planilhas.py`: CSV
@@ -76,6 +79,10 @@ A suíte tem **50 testes** e leva cerca de 5 segundos.
 | `test_erro_num_evento_nao_para_a_leitura` | um erro de gravação não interrompe a fila do bastão |
 | `test_relatorio_so_com_confirmacao` | "não" → nenhum relatório; "sim" → relatório emitido |
 | `test_carrega_e_entrega_preparacao` | tela inicial carrega e entrega a escolha de modo |
+| `test_banco_ilegivel_oferece_restaurar` | com o banco ilegível, a tela inicial oferece restaurar e depois continua o início |
+| `test_novo_com_numero_existente_nao_apaga_o_cadastro` | **Novo** com número já cadastrado avisa e não grava por cima |
+| `test_fechamento_silencioso_e_unico` | fechamento a pedido do sistema não abre perguntas, marca o fechamento normal e ignora um segundo pedido |
+| `test_sinal_do_sistema_fecha_direito` | um `SIGHUP` de verdade (como fechar a janela do Terminal) leva ao fechamento limpo |
 
 ### `test_recuperacao.py`: recuperação após travamento
 | Teste | Confere |

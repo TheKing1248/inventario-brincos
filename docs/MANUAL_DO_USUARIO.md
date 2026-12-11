@@ -228,3 +228,6 @@ Tudo fica na pasta `dados/`, ao lado do programa:
 | Botões precisam de dois cliques | Acontece com Tk 8.6.12 ou mais antigo. Use um Python com Tk 8.6.13 ou mais novo (veja o README). |
 | Aviso "o banco mudou desde o último fechamento" | O programa não foi fechado normalmente, ou o arquivo foi alterado por fora. A integridade é verificada logo em seguida. Se estiver íntegro, pode seguir. |
 | "Banco com problemas" | Abra 📁 Banco de dados → **Restaurar backup…** e escolha o backup mais recente. |
+| A tela inicial para em "✗ Abrindo o banco de dados" | O arquivo do banco está ilegível. Clique em **♻️ Restaurar um backup…** ali mesmo e escolha o backup mais recente. Os arquivos com defeito ficam guardados em `dados/banco_com_defeito_<data>/`. |
+| "O brinco … já está cadastrado" ao usar **Novo** | Esse número já existe. Procure por ele na aba Cadastro e use **Editar**. |
+| Fechei a janela do Terminal sem querer | O programa fecha direito sozinho (verifica, sela e marca o fechamento). Só o relatório geral não é emitido, a menos que "Perguntar antes de emitir" esteja desligado. |

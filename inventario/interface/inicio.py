@@ -45,7 +45,7 @@ class TelaInicial(tk.Toplevel):
         self.prep = None
         self.title("Inventário de Brincos")
         self.resizable(False, False)
-        self.protocol("WM_DELETE_WINDOW", self._cancelar)
+        self.protocol("WM_DELETE_WINDOW", self.cancelar)
         frm = ttk.Frame(self, padding=24)
         frm.pack()
         self.frm = frm
@@ -75,7 +75,7 @@ class TelaInicial(tk.Toplevel):
         except Exception as e:
             log.exception("Falha ao iniciar na etapa %r", self.ETAPAS[i])
             self.rotulos[i].config(text=f"✗  {self.ETAPAS[i]}: {e}", foreground=tema.COR_ERRO)
-            ttk.Button(self.frm, text="Fechar", command=self._cancelar).pack(anchor="e", pady=(12, 0))
+            self._mostrar_falha(banco_com_defeito=i in (3, 4))
             return
         ok = detalhe is None or not detalhe.startswith("!")
         texto = f"{'✓' if ok else '⚠'}  {self.ETAPAS[i]}" + (f": {detalhe.lstrip('!')}" if detalhe else "")
@@ -223,7 +223,47 @@ class TelaInicial(tk.Toplevel):
         self.destroy()
         self.ao_concluir(prep)
 
-    def _cancelar(self):
+    # ---------- quando o banco não abre ----------
+    def _mostrar_falha(self, banco_com_defeito):
+        self._caixa_falha = ttk.Frame(self.frm)
+        self._caixa_falha.pack(fill="x", pady=(12, 0))
+        if banco_com_defeito:
+            ttk.Label(self._caixa_falha, wraplength=520, foreground=tema.COR_ERRO,
+                      text="O banco de dados não pôde ser aberto. Você pode colocar um backup no lugar: "
+                           "os arquivos atuais não são apagados, ficam guardados numa pasta à parte."
+                      ).pack(anchor="w", pady=(0, 8))
+            ttk.Button(self._caixa_falha, text="♻️ Restaurar um backup…",
+                       command=self._restaurar_e_recomecar).pack(side="left")
+        ttk.Button(self._caixa_falha, text="Fechar", command=self.cancelar).pack(side="right")
+        self._centralizar()
+
+    def _restaurar_e_recomecar(self):
+        from tkinter import filedialog, messagebox
+        from inventario.armazenamento.banco import substituir_por_backup
+        origem = filedialog.askopenfilename(
+            title="Escolha o backup para restaurar", parent=self,
+            initialdir=self._config.get("pasta_backup") or caminhos.PASTA_DADOS,
+            filetypes=[("Banco de dados", "*.db"), ("Todos os arquivos", "*")])
+        if not origem:
+            return
+        if self.prep:
+            self.prep.db.fechar()
+            self.prep = None
+        try:
+            guardados = substituir_por_backup(caminhos.ARQ_BANCO, origem)
+        except Exception as e:
+            log.exception("Restauração na tela inicial falhou")
+            messagebox.showerror("Restaurar backup", str(e), parent=self)
+            return
+        recuperacao.descartar_marcador()            # o que estava em andamento era do banco antigo
+        messagebox.showinfo("Backup restaurado",
+                            f"Backup colocado no lugar. Os arquivos anteriores estão em:\n{guardados}", parent=self)
+        self._caixa_falha.destroy()
+        for lbl, etapa in list(zip(self.rotulos, self.ETAPAS))[2:]:
+            lbl.config(text=f"○  {etapa}", foreground=tema.COR_NEUTRA)
+        self._etapa(2)
+
+    def cancelar(self):
         if self.prep:
             self.prep.db.fechar()
         self.root.destroy()

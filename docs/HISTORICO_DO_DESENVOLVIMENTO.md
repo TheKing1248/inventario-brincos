@@ -208,7 +208,30 @@ Achados corrigidos, cada um com teste novo:
 - A janela 📄 tem a opção "Perguntar antes de emitir". Desmarcada, o relatório é emitido sem perguntar.
 - Testado: com "não", nada é emitido; com "sim", o relatório é gerado.
 
-## 19. Documentação e GitHub
+## 19. Segunda revisão do projeto
+
+**Pedido:** conferir o projeto, procurar problemas e enviar tudo ao GitHub.
+
+**Verificado e sem problemas:**
+- os 50 testes passavam;
+- desempenho: uma leitura leva cerca de 74 ms com 5.000 brincos cadastrados e a conferência carregada;
+- a planilha de cadastro exportada volta inteira ao ser importada.
+
+**Problemas encontrados e corrigidos**, cada um com teste novo (a suíte foi a 57 testes):
+
+| Problema | Correção |
+|---|---|
+| Fechar a janela do Terminal matava o programa sem fechamento limpo (aconteceu de verdade: a execução das 16:56 terminou assim) | os sinais `SIGHUP`/`SIGTERM` viram um fechamento completo e sem perguntas |
+| Dois cliques em fechar podiam rodar o fechamento duas vezes; um erro no meio podia deixar a janela sem fechar | `sair` roda uma vez só e sempre termina |
+| **Novo** com o número de um chip já cadastrado gravava por cima e apagava descrição, lote e local | o cadastro novo recusa número que já existe (chip ou visual) |
+| Restaurar um arquivo que não era um banco encerrava a sessão aberta antes de recusar | o arquivo é verificado antes de qualquer mudança; depois de restaurar, o que apontava para o banco antigo é limpo |
+| Arquivo que não é banco gerava exceção solta na verificação, e a cópia de backup podia sobrar na pasta | vira "problema de estrutura", tratado como os outros |
+| Com o banco ilegível, a tela inicial só oferecia "Fechar" | botão **Restaurar um backup…** na própria tela inicial, guardando os arquivos com defeito |
+| A verificação de consistência aceitava brinco visual com cor fora da lista | a cor precisa ser uma da lista |
+| O som de erro tocava mesmo com "Som" desligado | respeita a opção |
+| A documentação dizia número visual de até 10 caracteres; o programa aceita 20 | documentação corrigida |
+
+## 20. Documentação e GitHub
 
 **Pedido:** documentação completa de tudo e publicação no GitHub.
 

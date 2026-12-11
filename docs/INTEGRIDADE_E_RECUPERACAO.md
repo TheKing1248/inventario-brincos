@@ -97,7 +97,23 @@ Em 📁 Banco de dados → **♻️ Restaurar backup…**:
 5. As migrações são aplicadas (backups antigos ganham as colunas novas).
 6. O banco é selado de novo e as telas são atualizadas.
 
-## 6. Recuperação após travamento
+### Quando o banco nem abre
+
+Se o arquivo estiver tão danificado que o SQLite não consegue abri-lo, a tela inicial mostra o erro e o botão **♻️ Restaurar um backup…**:
+
+1. O backup escolhido é verificado. Um arquivo que não é um banco válido é recusado.
+2. O banco atual e os arquivos que o acompanham (`-wal`, `-shm`, selo) **não são apagados**: vão para `dados/banco_com_defeito_<data>/`.
+3. O backup é copiado para o lugar e o carregamento recomeça da conferência do selo.
+
+## 6. Fechamento pedido pelo sistema
+
+Fechar a janela do Terminal ou desligar o Mac com o programa aberto não derruba mais o programa "a seco". Ele recebe o pedido (sinais `SIGHUP`/`SIGTERM`) e faz o fechamento completo sem perguntas: backup automático (se ligado), verificação, selo e marca de fechamento normal.
+
+O relatório geral só é emitido nesse caso se a opção "Perguntar antes de emitir" estiver desligada, porque não há ninguém para confirmar.
+
+Uma queda de energia ou um `kill -9` continuam sendo travamentos de verdade. Para eles vale a recuperação da próxima seção.
+
+## 7. Recuperação após travamento
 
 ### O que é salvo e quando
 

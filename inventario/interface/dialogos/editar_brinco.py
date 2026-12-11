@@ -108,10 +108,12 @@ def _montar(app, tag, pai, ao_salvar):
                                        "Informe o número gravado no brinco (letras e números, até 20).",
                                        parent=win)
                 return
-            if app.db.brinco(t):
-                messagebox.showwarning("Já cadastrado", f"O brinco {ID.formatar(t)} já está cadastrado.",
-                                       parent=win)
-                return
+        if not tag and app.db.brinco(t):
+            # sem isto, "Novo" com um número já existente apagaria os dados do brinco cadastrado
+            messagebox.showwarning("Já cadastrado",
+                                   f"O brinco {ID.formatar(t)} já está cadastrado.\n"
+                                   "Para alterar, procure por ele na aba Cadastro e use Editar.", parent=win)
+            return
         dados = {k: w.get() for k, w in campos.items()}
         dados["status"] = cb_status.get()
         if ID.e_visual(t):

@@ -7,6 +7,7 @@ Aqui só se decide o que mostrar e quando chamar cada parte.
 import logging
 import os
 import queue
+import signal
 import time
 import tkinter as tk
 from datetime import datetime
@@ -52,6 +53,7 @@ class App:
         self.ultima_verificacao = ""
         self._ultimo_evento = ("", 0.0)
         self._win_debug = None
+        self._saindo = False
 
         root.title("Inventário de Brincos")
         root.geometry("1100x780")
@@ -325,7 +327,7 @@ class App:
                     log.exception("Erro ao tratar o evento %r", ev)
                     self.painel.mostrar(tema.COR_ERRO, "Erro ao gravar a leitura",
                                         f"{e}. Leia o brinco de novo; detalhes no modo debug.")
-                    tocar_som(self.root, "erro")
+                    self._som("erro")
         finally:
             self._id_fila = self.root.after(INTERVALO_FILA_MS, self._processar_fila)
 
@@ -577,34 +579,55 @@ class App:
         log.error("Erro inesperado na interface", exc_info=(tipo, valor, tb))
         messagebox.showerror("Erro", f"Ocorreu um erro: {valor}\n\nDetalhes no modo debug e em dados/inventario.log.")
 
-    def sair(self):
-        log.info("Fechando o programa")
-        if self.config.get("backup_auto") and self.config.get("pasta_backup"):
-            try:
-                banco_dados.fazer_backup(self, self.config["pasta_backup"], automatico=True)
-            except Exception as e:
-                log.exception("Backup automático falhou")
-                if not messagebox.askyesno("Backup falhou", f"O backup automático falhou:\n{e}\n\nFechar mesmo assim?"):
-                    return
-        selo, resultado = None, None
+    def sair(self, silencioso=False):
+        """Fecha o programa: backup automático, verificação, selo, relatório geral e marca de
+        fechamento normal.
+
+        silencioso=True é usado quando o sistema manda o programa encerrar (janela do Terminal
+        fechada, desligamento do Mac): faz tudo isso sem abrir nenhuma pergunta, porque não há
+        como esperar resposta."""
+        if self._saindo:                 # segundo clique em fechar enquanto o primeiro ainda trabalha
+            return
+        self._saindo = True
+        log.info("Fechando o programa%s", " (pedido do sistema)" if silencioso else "")
         try:
-            resultado = self.db.verificar_integridade()
-            if resultado["ok"]:
-                selo = self.db.selar()
-        except Exception:
-            log.exception("Falha ao verificar/selar o banco no fechamento")
-        if relatorios.opcao(self, "relatorio_geral_auto") and self._perguntar_relatorio(
-                "Emitir o relatório da situação geral?",
-                "Totais, sessões deste uso e a lista de todos os brincos cadastrados."):
+            if self.config.get("backup_auto") and self.config.get("pasta_backup"):
+                try:
+                    banco_dados.fazer_backup(self, self.config["pasta_backup"], automatico=True)
+                except Exception as e:
+                    log.exception("Backup automático falhou")
+                    if not silencioso and not messagebox.askyesno(
+                            "Backup falhou", f"O backup automático falhou:\n{e}\n\nFechar mesmo assim?"):
+                        self._saindo = False
+                        return
+            selo, resultado = None, None
             try:
-                relatorios.gerar_geral(self, resultado, selo)
+                resultado = self.db.verificar_integridade()
+                if resultado["ok"]:
+                    selo = self.db.selar()
             except Exception:
-                log.exception("Falha ao gerar o relatório geral")
-        if self.ble:
-            self.ble.encerrar()
-        self.cancelar_tarefas()
-        self.db.fechar()
-        recuperacao.marcar_fechamento_normal()
+                log.exception("Falha ao verificar/selar o banco no fechamento")
+            emitir = relatorios.opcao(self, "relatorio_geral_auto") and (
+                not relatorios.opcao(self, "confirmar_relatorio") if silencioso else self._perguntar_relatorio(
+                    "Emitir o relatório da situação geral?",
+                    "Totais, sessões deste uso e a lista de todos os brincos cadastrados."))
+            if emitir:
+                try:
+                    relatorios.gerar_geral(self, resultado, selo, abrir_depois=False if silencioso else None)
+                except Exception:
+                    log.exception("Falha ao gerar o relatório geral")
+        except Exception:
+            log.exception("Erro durante o fechamento; fechando assim mesmo")
+        self._finalizar_processo()
+
+    def _finalizar_processo(self):
+        """Última parte do fechamento: nada aqui pode impedir a janela de fechar."""
+        for passo in ((lambda: self.ble and self.ble.encerrar()), self.cancelar_tarefas, self.db.fechar,
+                      recuperacao.marcar_fechamento_normal):
+            try:
+                passo()
+            except Exception:
+                log.exception("Falha num passo do fechamento")
         log.info("Programa fechado normalmente")
         self.root.destroy()
 
@@ -623,6 +646,31 @@ def _travar_instancia():
     return arquivo
 
 
+def atender_sinais_de_encerramento(root, estado, intervalo_ms=200):
+    """Transforma SIGHUP/SIGTERM num fechamento limpo.
+
+    Fechar a janela do Terminal (SIGHUP) ou desligar o Mac (SIGTERM) mataria o programa na hora,
+    sem selo nem marca de fechamento normal. O sinal só anota o pedido; quem fecha, com calma e na
+    thread da interface, é a verificação periódica. estado = {"app": App ou None, "tela": TelaInicial}.
+    """
+    pedidos = []
+    for sinal in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(sinal, lambda numero, _quadro: pedidos.append(numero))
+
+    def conferir():
+        if not pedidos:
+            root.after(intervalo_ms, conferir)
+            return
+        log.warning("O sistema pediu para encerrar (sinal %s)", pedidos[0])
+        if estado.get("app") is not None:
+            estado["app"].sair(silencioso=True)
+        elif estado.get("tela") is not None:      # ainda na tela inicial: nada em andamento
+            estado["tela"].cancelar()
+        else:
+            root.destroy()
+    root.after(intervalo_ms, conferir)
+
+
 def main():
     root = tk.Tk()
     root.withdraw()                     # a janela principal só aparece depois da tela inicial
@@ -632,9 +680,11 @@ def main():
         root.destroy()
         return
     recuperacao.ativar_registro_de_travamentos()
+    estado = {"app": None, "tela": None}
+    atender_sinais_de_encerramento(root, estado)
 
     def iniciar(preparacao):
         root.deiconify()
-        App(root, preparacao)
-    TelaInicial(root, iniciar)
+        estado["app"] = App(root, preparacao)
+    estado["tela"] = TelaInicial(root, iniciar)
     root.mainloop()

@@ -33,6 +33,31 @@ def agora():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+def substituir_por_backup(caminho_banco, origem):
+    """Troca um banco que não abre por um backup. O banco tem de estar fechado.
+
+    O backup é verificado antes; os arquivos atuais (banco, -wal, -shm e selo) não são apagados:
+    vão para a pasta 'banco_com_defeito_<data>' ao lado do banco. Devolve essa pasta.
+    """
+    resultado = integridade.verificar_arquivo(origem)
+    if resultado["estrutura"]:
+        raise RuntimeError("O arquivo escolhido não é um backup válido: " + "; ".join(resultado["estrutura"]))
+    pasta = os.path.dirname(os.path.abspath(caminho_banco))
+    guardados = os.path.join(pasta, f"banco_com_defeito_{datetime.now():%Y-%m-%d_%H%M%S}")
+    os.makedirs(guardados)
+    for sufixo in ("", "-wal", "-shm", ".selo"):
+        if os.path.exists(caminho_banco + sufixo):
+            os.replace(caminho_banco + sufixo, os.path.join(guardados, os.path.basename(caminho_banco) + sufixo))
+    fonte, alvo = sqlite3.connect(origem), sqlite3.connect(caminho_banco)
+    try:
+        fonte.backup(alvo)
+    finally:
+        fonte.close()
+        alvo.close()
+    log.warning("Banco substituído pelo backup %s; arquivos anteriores em %s", origem, guardados)
+    return guardados
+
+
 class Banco:
     def __init__(self, caminho):
         self.caminho = caminho

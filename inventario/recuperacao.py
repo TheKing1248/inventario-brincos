@@ -67,6 +67,14 @@ def marcar_fechamento_normal():
         log.exception("Não foi possível marcar o fechamento normal")
 
 
+def descartar_marcador():
+    """Usado quando o banco é trocado por um backup: o marcador falava do banco anterior."""
+    try:
+        os.remove(caminho_marcador())
+    except OSError:
+        pass
+
+
 def ler():
     try:
         with open(caminho_marcador(), encoding="utf-8") as f:

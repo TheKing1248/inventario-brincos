@@ -107,7 +107,7 @@ A **conciliação** da conferência (`Banco.conciliacao`) cruza os brincos `ativ
 | Tipo | Chave no banco | Exibição | Validação |
 |---|---|---|---|
 | eletrônico (chip) | 15 dígitos: `901025000195597` | `901 025000195597` | exatamente 15 dígitos |
-| visual (laser) | `V-COR-NÚMERO`: `V-AZUL-0077` | `Azul nº 0077` | cor da lista + número de 1 a 10 caracteres alfanuméricos |
+| visual (laser) | `V-COR-NÚMERO`: `V-AZUL-0077` | `Azul nº 0077` | cor da lista + número de 1 a 20 caracteres alfanuméricos |
 
 - Cores, nesta ordem: as primárias (Amarelo, Azul, Vermelho) e depois Verde, Laranja, Branco, Preto, Rosa e Roxo.
 - A função `chave_valida` é registrada **dentro do SQLite** (`create_function`). Assim a verificação de consistência usa no banco exatamente a mesma regra do Python.
@@ -181,7 +181,11 @@ Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos n
   1. cria a janela raiz escondida;
   2. tenta a **trava de instância única** (`fcntl.flock` em `dados/.programa_aberto`);
   3. liga o registro de travamentos (`faulthandler`);
-  4. mostra a `TelaInicial`.
+  4. passa a atender os sinais de encerramento do sistema (`atender_sinais_de_encerramento`);
+  5. mostra a `TelaInicial`.
+- **Encerramento pelo sistema:** fechar a janela do Terminal manda `SIGHUP` e desligar o Mac manda `SIGTERM`. O sinal só anota o pedido. Uma verificação periódica na thread da interface chama `App.sair(silencioso=True)`, que faz o fechamento completo (backup automático, verificação, selo, marca de fechamento normal) sem abrir nenhuma pergunta.
+- **`App.sair`** roda uma vez só (um segundo clique em fechar é ignorado) e sempre termina: um erro num passo é registrado e os passos seguintes continuam.
+- **Banco que não abre:** se a `TelaInicial` falhar ao abrir o banco, ela oferece **Restaurar um backup…**. `banco.substituir_por_backup` verifica o backup, guarda os arquivos atuais numa pasta `banco_com_defeito_<data>` e põe o backup no lugar; o carregamento recomeça.
 - **`TelaInicial`** executa as etapas de carregamento uma por vez, com `after`, para a janela continuar respondendo. Ela entrega um objeto `Preparacao` (configuração, banco aberto e verificado, escolhas do usuário, dados de uma eventual interrupção) para a janela principal.
 - **`App`** monta a janela, recebe a `Preparacao` e coordena bastão, modos, sessões, abas e diálogos.
 - **Abas** são `ttk.Frame` com `titulo` e `atualizar()`. As tabelas usam a chave do brinco como identificador da linha.

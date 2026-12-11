@@ -133,6 +133,60 @@ class TestInterface(unittest.TestCase):
             app._encerrar_sessao(verificar=False)
         self.assertEqual(len(os.listdir(app.config["pasta_relatorios"])), 1, "usuário disse sim: emitido")
 
+    def test_novo_com_numero_existente_nao_apaga_o_cadastro(self):
+        app = self.app
+        app.db.salvar_brinco("901025000000005", descricao="Mimosa", lote="A")
+        app.editar_brinco(None)
+        self.root.update()
+        win = next(w for w in achar(self.root, tk.Toplevel) if w.title() == "Cadastrar brinco")
+        campo_chip = next(e for e in achar(win, tk.Entry.__mro__[0]) if "Menlo" in str(e.cget("font")))
+        campo_chip.insert(0, "901 025000000005")
+        salvar = next(b for b in achar(win, tk.Widget) if b.winfo_class() == "TButton"
+                      and str(b.cget("text")).startswith("Salvar"))
+        with mock.patch("inventario.interface.dialogos.editar_brinco.messagebox.showwarning") as aviso:
+            salvar.invoke()
+        aviso.assert_called_once()
+        self.assertEqual(app.db.brinco("901025000000005")["descricao"], "Mimosa")
+
+    def test_fechamento_silencioso_e_unico(self):
+        from inventario import recuperacao
+        app = self.app
+        app.config["pasta_relatorios"] = tempfile.mkdtemp()
+        self.ler("901025000000001")
+        with mock.patch("inventario.interface.janela_principal.messagebox") as caixas:
+            app.sair(silencioso=True)
+            app.sair(silencioso=True)                 # segundo pedido não faz nada (nem dá erro)
+        self.assertEqual(caixas.mock_calls, [], "fechamento a pedido do sistema não pode abrir perguntas")
+        self.assertTrue(recuperacao.ler()["fechado_normalmente"])
+        self.assertEqual(os.listdir(app.config["pasta_relatorios"]), [],
+                         "com a confirmação ligada, o relatório não sai sem alguém para confirmar")
+        self.root = tk.Tk()                           # para o tearDown ter o que destruir
+        self.root.withdraw()
+
+    def test_sinal_do_sistema_fecha_direito(self):
+        import signal
+        import time
+        from inventario import recuperacao
+        anteriores = {s: signal.getsignal(s) for s in (signal.SIGHUP, signal.SIGTERM)}
+        try:
+            J.atender_sinais_de_encerramento(self.root, {"app": self.app}, intervalo_ms=20)
+            self.ler("901025000000001")
+            os.kill(os.getpid(), signal.SIGHUP)       # como fechar a janela do Terminal
+            fim = time.time() + 3
+            while time.time() < fim and not (recuperacao.ler() or {}).get("fechado_normalmente"):
+                try:
+                    self.root.update()
+                except tk.TclError:
+                    break
+                time.sleep(0.02)
+            self.assertTrue(recuperacao.ler()["fechado_normalmente"])
+            self.assertTrue(self.app._saindo)
+        finally:
+            for s, h in anteriores.items():
+                signal.signal(s, h)
+            self.root = tk.Tk()
+            self.root.withdraw()
+
 
 class TestTelaInicial(unittest.TestCase):
     def test_carrega_e_entrega_preparacao(self):
@@ -154,6 +208,44 @@ class TestTelaInicial(unittest.TestCase):
             self.assertEqual(len(recebido), 1)
             self.assertTrue(recebido[0].verificacao["ok"])
             self.assertEqual(recebido[0].config["modo"], "saida")
+            recebido[0].db.fechar()
+            root.destroy()
+
+    def test_banco_ilegivel_oferece_restaurar(self):
+        import sqlite3
+        from inventario.armazenamento.banco import Banco
+        from inventario.interface.inicio import TelaInicial
+        pasta = tempfile.mkdtemp()
+        bom = Banco(os.path.join(pasta, "bom.db"))
+        bom.salvar_brinco("901025000000001")
+        copia, _ = bom.backup(os.path.join(pasta, "bk"))
+        bom.fechar()
+        banco = os.path.join(pasta, "inventario.db")
+        with open(banco, "wb") as f:
+            f.write(b"lixo" * 500)
+        with mock.patch.object(caminhos, "ARQ_BANCO", banco), \
+                mock.patch.object(caminhos, "ARQ_CONFIG", os.path.join(pasta, "config.json")), \
+                mock.patch("tkinter.filedialog.askopenfilename", return_value=copia), \
+                mock.patch("tkinter.messagebox.showinfo"):
+            root = tk.Tk()
+            root.withdraw()
+            recebido = []
+            tela = TelaInicial(root, recebido.append)
+
+            def esperar(condicao):
+                for _ in range(100):
+                    root.update()
+                    if condicao():
+                        return True
+                    root.after(30)
+                return False
+            self.assertTrue(esperar(lambda: hasattr(tela, "_caixa_falha")), "a falha tem de aparecer, sem travar")
+            self.assertFalse(hasattr(tela, "var_modo"))
+            tela._restaurar_e_recomecar()
+            self.assertTrue(esperar(lambda: hasattr(tela, "var_modo")), "depois de restaurar, o início continua")
+            tela._comecar()
+            self.assertIsNotNone(recebido[0].db.brinco("901025000000001"))
+            self.assertTrue(recebido[0].verificacao["ok"])
             recebido[0].db.fechar()
             root.destroy()
 

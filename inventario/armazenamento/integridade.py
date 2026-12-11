@@ -43,7 +43,10 @@ def calcular_hash(caminho, bloco=1 << 20):
 
 def verificar_estrutura(con):
     """Lista de problemas encontrados pelo SQLite (vazia = íntegro)."""
-    resultado = [r[0] for r in con.execute("PRAGMA integrity_check").fetchall()]
+    try:
+        resultado = [r[0] for r in con.execute("PRAGMA integrity_check").fetchall()]
+    except sqlite3.DatabaseError as e:          # arquivo ilegível ou que nem é um banco SQLite
+        return [f"o arquivo não pôde ser lido como banco de dados ({e})"]
     return [] if resultado == ["ok"] else resultado
 
 

@@ -47,6 +47,11 @@ def restaurar_backup(app, pai):
     if os.path.abspath(origem) == os.path.abspath(app.db.caminho):
         messagebox.showerror("Restaurar", "Esse é o próprio banco em uso. Escolha um arquivo de backup.", parent=pai)
         return False
+    defeitos = integridade.verificar_arquivo(origem)["estrutura"]     # antes de mexer em qualquer coisa
+    if defeitos:
+        messagebox.showerror("Restaurar", "Esse arquivo não é um backup válido:\n" + "\n".join(defeitos)
+                             + "\n\nNada foi alterado.", parent=pai)
+        return False
     if not messagebox.askyesno(
             "Restaurar backup",
             f"Substituir TODO o conteúdo atual pelo backup\n{os.path.basename(origem)}?\n\n"
@@ -63,8 +68,17 @@ def restaurar_backup(app, pai):
         log.exception("Restauração falhou")
         messagebox.showerror("Restauração falhou", f"{e}\n\nO banco atual não foi alterado.", parent=pai)
         return False
+    # o que apontava para sessões e brincos do banco anterior deixa de valer
+    app.sessoes_do_uso.clear()
+    app.ultima_tag = None
+    app.aba_conferencia.sessao_id = None
+    aberta = app.db.sessao_aberta()
+    if aberta:
+        app.db.fechar_sessao(aberta["id"])
     app.db.selar()
+    app.salvar_config()
     app.atualizar_tudo()
+    app.painel.aguardando("Backup restaurado. A próxima leitura começa uma sessão nova.")
     log.warning("Banco restaurado de %s (cópia anterior em %s)", origem, copia)
     messagebox.showinfo("Backup restaurado",
                         f"Restaurado e verificado: {texto_verificacao(resultado)}\n\n"

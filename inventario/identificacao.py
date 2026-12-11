@@ -56,7 +56,11 @@ def tipo_da_chave(chave):
 
 
 def chave_valida(chave):
-    return bool(_CHAVE_VISUAL.match(chave or "")) or (bool(chave) and extrair_tag(chave) == chave)
+    """Chip: exatamente 15 dígitos. Visual: V-COR-NÚMERO com uma cor da lista."""
+    m = _CHAVE_VISUAL.match(chave or "")
+    if m:
+        return any(c.upper() == m.group(1) for c in CORES_BRINCO)
+    return bool(chave) and extrair_tag(chave) == chave
 
 
 def formatar(chave):

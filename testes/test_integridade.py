@@ -107,6 +107,31 @@ class TestIntegridade(unittest.TestCase):
                 raise RuntimeError("queda simulada")
         self.assertIsNone(self.db.brinco("901025000000003"))
 
+    def test_arquivo_que_nao_e_banco_vira_problema_e_nao_excecao(self):
+        ruim = os.path.join(self.pasta, "foto.db")
+        with open(ruim, "wb") as f:
+            f.write(b"isto nao e um banco" * 100)
+        resultado = integridade.verificar_arquivo(ruim)
+        self.assertFalse(resultado["ok"])
+        self.assertTrue(resultado["estrutura"])
+
+    def test_substituir_banco_ilegivel_por_backup(self):
+        from inventario.armazenamento.banco import substituir_por_backup
+        copia, _ = self.db.backup(os.path.join(self.pasta, "bk"))
+        self.db.selar()
+        self.db.fechar()
+        with open(self.caminho, "wb") as f:                      # o banco "estragou"
+            f.write(b"lixo" * 500)
+        with self.assertRaises(sqlite3.DatabaseError):
+            Banco(self.caminho)
+        with self.assertRaises(RuntimeError):                    # um arquivo ruim não serve de backup
+            substituir_por_backup(self.caminho, self.caminho)
+        guardados = substituir_por_backup(self.caminho, copia)
+        self.assertIn("t.db", os.listdir(guardados), "o arquivo com defeito é guardado, não apagado")
+        self.db = Banco(self.caminho)
+        self.assertIsNotNone(self.db.brinco("901025000000001"))
+        self.assertTrue(self.db.verificar_integridade()["ok"])
+
     def test_brinco_visual_e_consistente(self):
         self.db.salvar_brinco("V-AMARELO-0123")
         self.assertTrue(self.db.verificar_integridade()["ok"])

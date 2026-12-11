@@ -30,7 +30,7 @@ O uso é pensado para o curral: você escolhe o modo e vai lendo os brincos em s
 - Backup verificado numa pasta escolhida, inclusive automático, e restauração de backup.
 - **Recuperação após travamento:** retoma a sessão de onde parou, sem perder leituras.
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
-- 50 testes automatizados.
+- 57 testes automatizados.
 
 ## Instalação e uso
 
