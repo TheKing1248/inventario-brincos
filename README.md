@@ -1,0 +1,81 @@
+# Inventário de Brincos
+
+Programa para Mac que faz o inventário de brincos de identificação de gado. Ele é feito em Python, com interface gráfica e banco de dados local, e trabalha com dois tipos de brinco:
+
+- **Brincos eletrônicos (com chip):** lidos com um bastão RFID por Bluetooth LE. O número do chip aparece na tela no momento da leitura.
+- **Brincos visuais (sem chip):** numerados a laser e de várias cores, digitados com cor e número.
+
+O uso é pensado para o curral: você escolhe o modo e vai lendo os brincos em sequência, **sem confirmar nada no computador**. Cada leitura muda a cor do painel e toca um som diferente conforme o resultado.
+
+| Modo | O que cada leitura faz |
+|---|---|
+| ➕ **Entrada** | coloca o brinco no estoque (e cadastra se for novo) |
+| ➖ **Saída** | tira o brinco do estoque com o motivo escolhido (removido, vendido, morto, perdido) |
+| 🔍 **Conferência** | marca o brinco como presente; ao finalizar, mostra o que está **faltando** e pergunta o que fazer com os lidos que não estão no estoque |
+
+## Recursos
+
+- Conexão automática com o bastão e reconexão sozinha se ele desligar.
+- Tela inicial com cada etapa do carregamento e opções de início.
+- Cadastro com busca e edição.
+- Importação e exportação de planilhas (CSV que abre direto no Excel).
+- Histórico de sessões, que podem ser reabertas.
+- Relatórios em HTML:
+  - ao fim de cada sessão;
+  - ao fechar o programa, com a situação geral e todos os brincos.
+- Integridade do banco, verificada ao abrir, a cada sessão e ao fechar:
+  - `PRAGMA integrity_check` do SQLite;
+  - checagem da consistência dos dados;
+  - selo SHA-256 do arquivo.
+- Backup verificado numa pasta escolhida, inclusive automático, e restauração de backup.
+- **Recuperação após travamento:** retoma a sessão de onde parou, sem perder leituras.
+- Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
+- 50 testes automatizados.
+
+## Instalação e uso
+
+**Requisitos:**
+- macOS;
+- Python 3.10 ou mais novo, com Tkinter (recomendado: Tk 8.6.13 ou mais novo);
+- um bastão leitor BLE.
+
+1. Baixe o projeto.
+2. Dê dois cliques em **`Iniciar Inventário.command`**. Na primeira vez ele cria o ambiente (`.venv`) e instala as dependências.
+3. Na primeira execução, o macOS pede permissão de Bluetooth para o **Terminal**. Aceite.
+
+O programa precisa ser aberto pelo Terminal (o atalho já faz isso), porque é o Terminal que tem a permissão de Bluetooth do macOS.
+
+Para usar um Python específico:
+
+```bash
+INVENTARIO_PYTHON=/caminho/do/python3.13 ./Iniciar\ Inventário.command
+```
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [Manual do usuário](docs/MANUAL_DO_USUARIO.md) | como usar cada tela e cada recurso, passo a passo |
+| [Arquitetura](docs/ARQUITETURA.md) | como o software funciona por dentro: módulos, fluxo de uma leitura, threads, banco de dados |
+| [Protocolo do bastão](docs/PROTOCOLO_DO_BASTAO.md) | como o bastão foi investigado e o formato dos dados que ele envia |
+| [Integridade, backup e recuperação](docs/INTEGRIDADE_E_RECUPERACAO.md) | como os dados são protegidos contra corrupção, perda e travamentos |
+| [Histórico do desenvolvimento](docs/HISTORICO_DO_DESENVOLVIMENTO.md) | tudo o que foi feito, em ordem: decisões, problemas encontrados e correções |
+| [Testes](docs/TESTES.md) | o que os testes automatizados cobrem e como rodá-los |
+
+## Estrutura
+
+```
+Iniciar Inventário.command   atalho para abrir (cria o ambiente na primeira vez)
+requirements.txt             dependências com versões fixas
+inventario/                  código do programa
+testes/                      testes automatizados
+ferramentas/                 diagnóstico de bastões BLE desconhecidos
+docs/                        documentação
+dados/                       criado ao usar: banco, configuração, logs, relatórios (fora do git)
+```
+
+## Testes
+
+```bash
+.venv/bin/python -m unittest discover -s testes -t .
+```

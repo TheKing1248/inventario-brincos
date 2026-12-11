@@ -1,0 +1,640 @@
+"""Janela principal: monta a tela e coordena bastão, modos, sessões, abas e diálogos.
+
+A lógica de negócio fica em inventario/estoque.py e o acesso a dados em inventario/armazenamento/.
+Aqui só se decide o que mostrar e quando chamar cada parte.
+"""
+
+import logging
+import os
+import queue
+import time
+import tkinter as tk
+from datetime import datetime
+from tkinter import messagebox, simpledialog, ttk
+
+from inventario import caminhos, estoque, identificacao, recuperacao, registro
+from inventario.bastao.conexao_ble import LeitorBLE
+from inventario.bastao.protocolo import extrair_tag
+from inventario.interface import tema
+from inventario.interface.abas.cadastro import AbaCadastro
+from inventario.interface.abas.conferencia import AbaConferencia
+from inventario.interface.abas.historico import AbaHistorico
+from inventario.interface.abas.leituras import AbaLeituras
+from inventario.interface.abas.monitor import AbaMonitor
+from inventario.interface.dialogos import (banco_dados, debug, editar_brinco, escolher_bastao, lidos_fora,
+                                          relatorios)
+from inventario.interface.inicio import TelaInicial, preparar_sem_tela
+from inventario.interface.painel import PainelLeitura
+from inventario.interface.util import tocar_som
+
+log = logging.getLogger("inventario.app")
+
+INTERVALO_FILA_MS = 100
+IGNORAR_REPETICAO_S = 1.5   # o bastão às vezes repete a mesma leitura em sequência
+
+
+class App:
+    def __init__(self, root, preparacao=None, iniciar_bastao=True):
+        """preparacao vem da tela inicial (configuração, banco aberto e verificado, escolhas do usuário)."""
+        self.root = root
+        prep = preparacao or preparar_sem_tela()
+        self.config = prep.config
+        self.db = prep.db
+        root.report_callback_exception = self._erro_interface
+        self.inicio_uso = datetime.now()
+        self.sessoes_do_uso = []          # sessões abertas ou feitas neste uso (para o relatório geral)
+        self.fila = queue.Queue()
+        self.ble = LeitorBLE(self.fila) if iniciar_bastao else None
+        self.estado_conexao = "desconectado"
+        self.sessao_id = None
+        self.ultima_tag = None
+        self.dialogo_aberto = False
+        self.ultima_verificacao = ""
+        self._ultimo_evento = ("", 0.0)
+        self._win_debug = None
+
+        root.title("Inventário de Brincos")
+        root.geometry("1100x780")
+        root.minsize(900, 600)
+        tema.aplicar_estilos()
+        self._montar()
+
+        aberta = self.db.sessao_aberta()
+        retomada = prep.interrupcao and prep.interrupcao["sessao"] is not None
+        if retomada:
+            self._recuperar(prep)
+        elif aberta and prep.continuar_sessao:
+            self.sessao_id = aberta["id"]
+            self.sessoes_do_uso.append(aberta["id"])
+            self.var_modo.set(aberta["modo"] or "conferencia")
+        elif aberta:
+            self.db.fechar_sessao(aberta["id"])
+            log.info("Sessão %s encerrada na tela inicial", aberta["id"])
+        self._mostrar_opcoes_modo()
+        self.atualizar_tudo()
+        self._resultado_inicial(prep)
+        if retomada and prep.acao_interrupcao == "retomar":
+            r = prep.interrupcao
+            self.painel.aguardando(f"Sessão retomada: {r['brincos_lidos']} brinco(s) já lidos e salvos. "
+                                   "Continue lendo de onde parou.")
+        elif retomada:
+            root.after(300, self.finalizar_sessao)
+        self._registrar_estado()
+
+        root.protocol("WM_DELETE_WINDOW", self.sair)
+        self._id_fila = root.after(INTERVALO_FILA_MS, self._processar_fila)
+        root.after(200, lambda: self.ativar_janela(root))
+        if self.config.get("debug"):
+            root.after(300, self.abrir_debug)
+        if self.ble and self.config.get("conectar_auto", True):
+            if self.config.get("endereco"):
+                self.conectar_bastao(self.config["endereco"], self.config.get("nome", ""))
+            else:
+                root.after(500, self.procurar_bastao)
+
+    # ======================= montagem da tela =======================
+    def _montar(self):
+        r = self.root
+        self._montar_barra_superior(r)
+        self._montar_modos(r)
+
+        inv = ttk.Frame(r, padding=(10, 0))
+        inv.pack(fill="x")
+        self.lbl_sessao = ttk.Label(inv, font=("Helvetica", 13))
+        self.lbl_sessao.pack(side="left")
+        ttk.Button(inv, text="Finalizar sessão", command=self.finalizar_sessao).pack(side="right")
+        ttk.Button(inv, text="Nova sessão", command=self.nova_sessao).pack(side="right", padx=6)
+
+        self.painel = PainelLeitura(r)
+        self.painel.pack(fill="x", padx=10, pady=8)
+
+        acoes = ttk.Frame(r, padding=(10, 0))
+        acoes.pack(fill="x")
+        ttk.Button(acoes, text="Cadastrar / editar este brinco (F2)", command=self._editar_ultima).pack(side="left")
+        ttk.Label(acoes, text="   Digitar brinco:").pack(side="left")
+        self.cb_tipo_manual = ttk.Combobox(acoes, width=8, state="readonly", values=("Chip", "Visual"))
+        self.cb_tipo_manual.set("Chip")
+        self.cb_tipo_manual.pack(side="left", padx=(4, 2))
+        self.cb_cor_manual = ttk.Combobox(acoes, width=9, state="readonly", values=identificacao.CORES_BRINCO)
+        self.cb_cor_manual.set(self.config.get("cor_manual", identificacao.CORES_BRINCO[0]))
+        self.cb_tipo_manual.bind("<<ComboboxSelected>>", lambda e: self._tipo_manual_mudou())
+        self.ent_manual = ttk.Entry(acoes, width=20, font=("Menlo", 13))
+        self.ent_manual.pack(side="left", padx=4)
+        self._acoes = acoes
+        self.ent_manual.bind("<Return>", self._entrada_manual)
+        ttk.Button(acoes, text="Registrar", command=self._entrada_manual).pack(side="left")
+        r.bind("<F2>", lambda e: self._editar_ultima())
+
+        self.abas = ttk.Notebook(r)
+        self.abas.pack(fill="both", expand=True, padx=10, pady=(8, 10))
+        self.aba_leituras = AbaLeituras(self.abas, self)
+        self.aba_cadastro = AbaCadastro(self.abas, self)
+        self.aba_conferencia = AbaConferencia(self.abas, self)
+        self.aba_historico = AbaHistorico(self.abas, self)
+        self.aba_monitor = AbaMonitor(self.abas, self)
+        for aba in self._abas():
+            self.abas.add(aba, text=aba.titulo)
+
+    def _montar_barra_superior(self, r):
+        topo = ttk.Frame(r, padding=(10, 8))
+        topo.pack(fill="x")
+        self.lbl_conexao = tk.Label(topo, text="○ Bastão desconectado", fg=tema.COR_NEUTRA,
+                                    font=("Helvetica", 14, "bold"))
+        self.lbl_conexao.pack(side="left")
+        ttk.Button(topo, text="📁 Banco de dados", command=lambda: banco_dados.abrir(self)).pack(side="right", padx=(6, 0))
+        ttk.Button(topo, text="📄 Relatórios", command=lambda: relatorios.abrir(self)).pack(side="right", padx=(6, 0))
+        ttk.Button(topo, text="Desconectar", command=self.desconectar_bastao).pack(side="right")
+        ttk.Button(topo, text="Procurar bastão", command=self.procurar_bastao).pack(side="right", padx=6)
+        self.var_som = tk.BooleanVar(value=self.config.get("som", True))
+        self.var_pedir = tk.BooleanVar(value=self.config.get("pedir_cadastro", False))
+        self.var_debug = tk.BooleanVar(value=self.config.get("debug", False))
+        ttk.Checkbutton(topo, text="Modo debug", variable=self.var_debug,
+                        command=self._alternar_debug).pack(side="right", padx=8)
+        ttk.Checkbutton(topo, text="Som", variable=self.var_som, command=self.salvar_config).pack(side="right", padx=8)
+        ttk.Checkbutton(topo, text="Pedir cadastro ao ler brinco novo", variable=self.var_pedir,
+                        command=self.salvar_config).pack(side="right", padx=8)
+
+    def _montar_modos(self, r):
+        caixa = ttk.LabelFrame(r, text=" O que fazer com cada brinco lido ", padding=(10, 4))
+        caixa.pack(fill="x", padx=10, pady=(0, 6))
+        self.var_modo = tk.StringVar(value=self.config.get("modo", "conferencia"))
+        linha = ttk.Frame(caixa)
+        linha.pack(fill="x")
+        for modo in estoque.MODOS:
+            ttk.Radiobutton(linha, text=tema.MODOS[modo][0], value=modo, variable=self.var_modo,
+                            style="Modo.TRadiobutton", command=self.trocar_modo).pack(side="left", padx=(0, 24))
+        opcoes = ttk.Frame(caixa)
+        opcoes.pack(fill="x", pady=(2, 0))
+        lotes, locais = self.db.lotes_e_locais()
+
+        self.op_entrada = ttk.Frame(opcoes)
+        ttk.Label(self.op_entrada, text="Brincos novos entram no lote:").pack(side="left")
+        self.cb_ent_lote = ttk.Combobox(self.op_entrada, width=14, values=lotes)
+        self.cb_ent_lote.set(self.config.get("entrada_lote", ""))
+        self.cb_ent_lote.pack(side="left", padx=4)
+        ttk.Label(self.op_entrada, text="local:").pack(side="left")
+        self.cb_ent_local = ttk.Combobox(self.op_entrada, width=14, values=locais)
+        self.cb_ent_local.set(self.config.get("entrada_local", ""))
+        self.cb_ent_local.pack(side="left", padx=4)
+        ttk.Label(self.op_entrada, text="(opcional)").pack(side="left")
+
+        self.op_saida = ttk.Frame(opcoes)
+        ttk.Label(self.op_saida, text="Motivo da saída:").pack(side="left")
+        self.cb_motivo = ttk.Combobox(self.op_saida, width=14, values=estoque.MOTIVOS_SAIDA, state="readonly")
+        self.cb_motivo.set(self.config.get("motivo_saida", "removido"))
+        self.cb_motivo.pack(side="left", padx=4)
+
+        self.op_conf = ttk.Frame(opcoes)
+        ttk.Label(self.op_conf, text="Leia todos os brincos em sequência. Ao finalizar, "
+                                     "o programa mostra o que está faltando no estoque.").pack(side="left")
+        for cb in (self.cb_ent_lote, self.cb_ent_local, self.cb_motivo):
+            cb.bind("<<ComboboxSelected>>", lambda e: self.salvar_config())
+            cb.bind("<FocusOut>", lambda e: self.salvar_config())
+
+    def _abas(self):
+        return (self.aba_leituras, self.aba_cadastro, self.aba_conferencia, self.aba_historico, self.aba_monitor)
+
+    # ======================= utilidades usadas por abas e diálogos =======================
+    def atualizar_tudo(self):
+        self._atualizar_rotulo_sessao()
+        for aba in self._abas():
+            aba.atualizar()
+        lotes, locais = self.db.lotes_e_locais()
+        self.cb_ent_lote["values"] = lotes
+        self.cb_ent_local["values"] = locais
+
+    def editar_brinco(self, tag, pai=None, ao_salvar=None):
+        editar_brinco.abrir(self, tag, pai=pai, ao_salvar=ao_salvar)
+
+    def editar_selecionado(self, tv):
+        """As tabelas usam a chave do brinco como identificador da linha."""
+        sel = tv.selection()
+        if sel:
+            self.editar_brinco(sel[0])
+
+    def _editar_ultima(self):
+        if self.ultima_tag:
+            self.editar_brinco(self.ultima_tag)
+
+    def focar_entrada(self):
+        self.ent_manual.focus_set()
+
+    @staticmethod
+    def ativar_janela(win):
+        """Dá foco à janela para o primeiro clique já valer.
+
+        Não usa lift()/raise nem -topmost: no Tk 8.6.12 com macOS recente, trazer a janela para a
+        frente pode derrubar o programa (falha de segmentação em Tk_RaiseObjCmd, vista em 11/12/2026).
+        As janelas de diálogo já aparecem na frente por serem transient da principal."""
+        def focar():
+            try:
+                if win.winfo_exists():
+                    win.focus_force()
+            except tk.TclError:
+                pass
+        win.after_idle(focar)
+
+    # ======================= recuperação após travamento =======================
+    def _recuperar(self, prep):
+        """Põe de volta a sessão interrompida, com o mesmo modo e as mesmas opções."""
+        r = prep.interrupcao
+        sid = r["sessao"]["id"]
+        self.sessao_id = sid
+        self.sessoes_do_uso.append(sid)
+        self.var_modo.set(r["sessao"]["modo"] or "conferencia")
+        if r.get("lote") is not None:
+            self.cb_ent_lote.set(r["lote"])
+        if r.get("local") is not None:
+            self.cb_ent_local.set(r["local"])
+        if r.get("motivo_saida") in estoque.MOTIVOS_SAIDA:
+            self.cb_motivo.set(r["motivo_saida"])
+        if prep.acao_interrupcao == "retomar":
+            self.db.registrar_interrupcao(sid)
+        if r["ultima_leitura"] is not None:
+            self.ultima_tag = r["ultima_leitura"]["tag"]
+        log.warning("Sessão %s recuperada após fechamento inesperado (%s)", sid, prep.acao_interrupcao)
+        self.salvar_config()
+
+    def _registrar_estado(self):
+        """Guarda o contexto atual para retomar caso o programa caia (ver inventario/recuperacao.py)."""
+        recuperacao.registrar({
+            "sessao_id": self.sessao_id, "modo": self.var_modo.get(),
+            "lote": self.cb_ent_lote.get().strip(), "local": self.cb_ent_local.get().strip(),
+            "motivo_saida": self.cb_motivo.get(), "ultima_tag": self.ultima_tag})
+
+    def salvar_config(self):
+        c = self.config
+        c["som"] = self.var_som.get()
+        c["pedir_cadastro"] = self.var_pedir.get()
+        c["modo"] = self.var_modo.get()
+        c["entrada_lote"] = self.cb_ent_lote.get().strip()
+        c["entrada_local"] = self.cb_ent_local.get().strip()
+        c["motivo_saida"] = self.cb_motivo.get()
+        c.salvar()
+        if hasattr(self, "painel"):          # durante a montagem ainda não há estado a guardar
+            self._registrar_estado()
+
+    # ======================= bastão =======================
+    def procurar_bastao(self):
+        if self.ble:
+            self.ble.desconectar()
+            self.ble.procurar(8)
+
+    def conectar_bastao(self, endereco, nome):
+        self.config["endereco"], self.config["nome"] = endereco, nome
+        self.config.salvar()
+        if self.ble:
+            self.ble.conectar(endereco)
+
+    def desconectar_bastao(self):
+        if self.ble:
+            self.ble.desconectar()
+        self.config.pop("endereco", None)
+        self.config.salvar()
+
+    def _dispositivos_encontrados(self, lista):
+        bastoes = [d for d in lista if d[3]]
+        if len(bastoes) == 1:
+            self.conectar_bastao(*bastoes[0][:2])
+        elif lista:
+            escolher_bastao.abrir(self, lista)
+        else:
+            self._status("erro", "Nenhum aparelho Bluetooth encontrado. Ligue o bastão e tente de novo.")
+
+    def _status(self, estado, msg):
+        self.estado_conexao = f"{estado}: {msg}"
+        cores = {"conectado": tema.COR_OK, "erro": tema.COR_ERRO, "desconectado": tema.COR_NEUTRA}
+        prefixo = "● " if estado == "conectado" else "○ "
+        self.lbl_conexao.config(text=prefixo + msg, fg=cores.get(estado, tema.COR_REPETIDO))
+        self.aba_monitor.escrever(f"[{estado}] {msg}")
+
+    def _processar_fila(self):
+        """Eventos que a thread do Bluetooth deixou na fila (a interface só é mexida aqui).
+
+        Um erro num evento é registrado e mostrado, mas nunca interrompe o laço: a leitura do
+        bastão tem de continuar funcionando."""
+        try:
+            while True:
+                try:
+                    ev = self.fila.get_nowait()
+                except queue.Empty:
+                    break
+                try:
+                    self._tratar_evento(ev)
+                except Exception as e:
+                    log.exception("Erro ao tratar o evento %r", ev)
+                    self.painel.mostrar(tema.COR_ERRO, "Erro ao gravar a leitura",
+                                        f"{e}. Leia o brinco de novo; detalhes no modo debug.")
+                    tocar_som(self.root, "erro")
+        finally:
+            self._id_fila = self.root.after(INTERVALO_FILA_MS, self._processar_fila)
+
+    def _tratar_evento(self, ev):
+        if ev[0] != "bruto":
+            log.debug("Evento da fila do Bluetooth: %r", ev)
+        if ev[0] == "status":
+            self._status(ev[1], ev[2])
+        elif ev[0] == "dispositivos":
+            self._status("procurando", f"{len(ev[1])} aparelho(s) encontrado(s)")
+            self._dispositivos_encontrados(ev[1])
+        elif ev[0] == "bruto":
+            self.aba_monitor.escrever(f"recebido: {ev[1]}")
+        elif ev[0] == "tag":
+            self.registrar_tag(ev[1], ev[2], ev[3])
+
+    def cancelar_tarefas(self):
+        """Para as tarefas periódicas da janela (usado ao fechar)."""
+        try:
+            self.root.after_cancel(self._id_fila)
+        except (tk.TclError, AttributeError):
+            pass
+
+    # ======================= leituras =======================
+    def _tipo_manual_mudou(self):
+        """Brinco visual precisa da cor: mostra a lista de cores só nesse caso."""
+        if self.cb_tipo_manual.get() == "Visual":
+            self.cb_cor_manual.pack(side="left", padx=2, before=self.ent_manual)
+        else:
+            self.cb_cor_manual.pack_forget()
+        self.focar_entrada()
+
+    def _entrada_manual(self, _=None):
+        texto = self.ent_manual.get()
+        if self.cb_tipo_manual.get() == "Visual":
+            tag = identificacao.chave_visual(self.cb_cor_manual.get(), texto)
+            erro = "Digite o número gravado no brinco (letras e números, até 20)."
+            self.config["cor_manual"] = self.cb_cor_manual.get()
+        else:
+            tag = extrair_tag(texto)
+            erro = "Digite os 15 dígitos do brinco com chip (ex.: 901 025000195597)."
+        if not tag:
+            self._som("erro")
+            messagebox.showwarning("Número inválido", erro)
+            return
+        self.ent_manual.delete(0, "end")
+        self.registrar_tag(tag, "", f"manual: {texto}")
+
+    def registrar_tag(self, tag, tipo, bruto):
+        agora = time.monotonic()
+        if self._ultimo_evento[0] == tag and agora - self._ultimo_evento[1] < IGNORAR_REPETICAO_S:
+            log.debug("Brinco %s ignorado: repetição em menos de %.1f s", tag, IGNORAR_REPETICAO_S)
+            return
+        self._ultimo_evento = (tag, agora)
+
+        modo = self.var_modo.get()
+        if self.sessao_id is None:
+            self.sessao_id = self.db.nova_sessao(f"{tema.MODOS[modo][1]} {datetime.now():%d/%m/%Y %H:%M}",
+                                                 modo=modo)
+            self.sessoes_do_uso.append(self.sessao_id)
+            log.info("Sessão %s criada automaticamente (%s)", self.sessao_id, modo)
+        resultado, brinco = estoque.processar_leitura(
+            self.db, self.sessao_id, tag, modo, tipo, bruto, motivo_saida=self.cb_motivo.get(),
+            lote=self.cb_ent_lote.get().strip(), local=self.cb_ent_local.get().strip())
+        self.ultima_tag = tag
+        self._registrar_estado()
+        self._mostrar_resultado(tag, modo, resultado, brinco)
+        self.atualizar_tudo()
+        if resultado in (estoque.NAO_CADASTRADO, estoque.ADICIONADO) and modo != "saida" \
+                and self.var_pedir.get() and not self.dialogo_aberto:
+            self.editar_brinco(tag)
+
+    def _mostrar_resultado(self, tag, modo, resultado, brinco):
+        cor, som, titulo, _ = tema.RESULTADOS[resultado]
+        if resultado == estoque.NAO_CADASTRADO and modo == "saida":
+            cor, som, titulo = tema.COR_ERRO, "erro", "NÃO ESTÁ NO CADASTRO  –  nada foi removido"
+        if resultado == estoque.INATIVO:
+            titulo = f"Consta como {brinco['status'].upper()}, fora do estoque"
+        if brinco is not None:
+            partes = [f"Nº {brinco['numero_visual']}" if brinco["numero_visual"] else "",
+                      brinco["descricao"], f"Lote {brinco['lote']}" if brinco["lote"] else "", brinco["local"]]
+            detalhe = "  –  ".join(p for p in partes if p)
+        else:
+            detalhe = "aperte F2 para cadastrar"
+        self.painel.mostrar(cor, identificacao.formatar(tag), f"{titulo}  ·  {detalhe}" if detalhe else titulo)
+        self._som(som)
+
+    def _som(self, tipo):
+        if self.var_som.get():
+            tocar_som(self.root, tipo)
+
+    # ======================= modos e sessões =======================
+    def _mostrar_opcoes_modo(self):
+        for f in (self.op_entrada, self.op_saida, self.op_conf):
+            f.pack_forget()
+        {"entrada": self.op_entrada, "saida": self.op_saida,
+         "conferencia": self.op_conf}[self.var_modo.get()].pack(side="left")
+
+    def trocar_modo(self):
+        """Cada modo tem sua própria sessão: trocar de modo encerra a sessão atual."""
+        modo = self.var_modo.get()
+        log.info("Modo trocado para %s", modo)
+        if self.sessao_id and (self.db.sessao(self.sessao_id)["modo"] or "conferencia") != modo:
+            self._encerrar_sessao(verificar=True)
+        self._mostrar_opcoes_modo()
+        self.salvar_config()
+        self.painel.aguardando(f"Modo {tema.MODOS[modo][1]}: leia os brincos em sequência.")
+        self.atualizar_tudo()
+        self.focar_entrada()
+
+    def nova_sessao(self):
+        modo = self.var_modo.get()
+        nome = simpledialog.askstring("Nova sessão", f"Nome da sessão de {tema.MODOS[modo][1]}:",
+                                      parent=self.root, initialvalue=f"{tema.MODOS[modo][1]} {datetime.now():%d/%m/%Y}")
+        if not nome:
+            return
+        local = simpledialog.askstring("Nova sessão", "Local (opcional):", parent=self.root) or ""
+        if self.sessao_id:
+            self._encerrar_sessao(verificar=True)
+        self.sessao_id = self.db.nova_sessao(nome, local, modo)
+        self.sessoes_do_uso.append(self.sessao_id)
+        log.info("Nova sessão %s: %r (%s)", self.sessao_id, nome, modo)
+        self._registrar_estado()
+        self.painel.aguardando(f"Sessão “{nome}” iniciada.")
+        self.atualizar_tudo()
+
+    def finalizar_sessao(self):
+        if not self.sessao_id:
+            return
+        sid = self.sessao_id
+        conferencia = (self.db.sessao(sid)["modo"] or "conferencia") == "conferencia"
+        ok = self._encerrar_sessao(verificar=True)
+        self.painel.aguardando("Sessão finalizada. " + self.ultima_verificacao)
+        self.atualizar_tudo()
+        if conferencia and ok:
+            self.abas.select(self.aba_conferencia)
+            self.aba_conferencia.conferir(sid)
+            lidos_fora.abrir(self, sid)
+
+    def reabrir_sessao(self, sid):
+        if self.sessao_id and self.sessao_id != sid:
+            self._encerrar_sessao(verificar=True)
+        self.db.reabrir_sessao(sid)
+        log.info("Sessão %s reaberta", sid)
+        self.sessao_id = sid
+        if sid not in self.sessoes_do_uso:
+            self.sessoes_do_uso.append(sid)
+        self.var_modo.set(self.db.sessao(sid)["modo"] or "conferencia")
+        self._mostrar_opcoes_modo()
+        self.salvar_config()
+        self.atualizar_tudo()
+        self.abas.select(self.aba_leituras)
+
+    def _encerrar_sessao(self, verificar):
+        """Fecha a sessão atual, verifica a integridade do banco (se pedido) e gera o relatório
+        da sessão (se a opção estiver ligada). Devolve True se o banco estiver íntegro."""
+        sid = self.sessao_id
+        log.info("Encerrando sessão %s", sid)
+        self.db.fechar_sessao(sid)
+        self.sessao_id = None
+        self._registrar_estado()
+        resultado = self.verificar_integridade() if verificar else None
+        if (relatorios.opcao(self, "relatorio_sessao_auto") and self.db.leituras_sessao(sid)
+                and self._perguntar_relatorio("Emitir o relatório desta sessão?",
+                                              f"Sessão “{self.db.sessao(sid)['nome']}”: "
+                                              f"{len(self.db.leituras_sessao(sid))} brinco(s) lido(s).")):
+            try:
+                relatorios.gerar_sessao(self, sid, self._ultimo_resultado)
+            except Exception:
+                log.exception("Falha ao gerar o relatório da sessão %s", sid)
+        return resultado if resultado is not None else True
+
+    def _perguntar_relatorio(self, pergunta, detalhe):
+        """Pergunta se o relatório deve ser emitido (a menos que o usuário tenha desligado a pergunta)."""
+        if not relatorios.opcao(self, "confirmar_relatorio"):
+            return True
+        emitir = messagebox.askyesno("Relatório", f"{pergunta}\n\n{detalhe}", parent=self.root)
+        log.info("%s %s", pergunta, "sim" if emitir else "não")
+        return emitir
+
+    def _atualizar_rotulo_sessao(self):
+        if self.sessao_id:
+            s = self.db.sessao(self.sessao_id)
+            local = f"  ·  {s['local']}" if s["local"] else ""
+            inicio = datetime.strptime(s["inicio"], "%Y-%m-%d %H:%M:%S").strftime("%d/%m/%Y %H:%M")
+            self.lbl_sessao.config(text=f"Sessão aberta: {s['nome']}{local}  ·  desde {inicio}")
+        else:
+            self.lbl_sessao.config(text="Nenhuma sessão aberta. Uma nova começa sozinha na primeira leitura.")
+
+    # ======================= integridade =======================
+    def verificar_integridade(self, selar=True):
+        """Verifica o banco; se íntegro, grava o selo SHA-256. Avisa o usuário se houver problema."""
+        resultado = self.db.verificar_integridade()
+        self._ultimo_resultado = resultado
+        texto = banco_dados.texto_verificacao(resultado)
+        self.ultima_verificacao = f"Banco verificado em {datetime.now():%d/%m %H:%M}: {texto}"
+        if resultado["ok"]:
+            if selar:
+                self.db.selar()
+        else:
+            log.error("Problema de integridade: %s", texto)
+            messagebox.showerror("Problema no banco de dados",
+                                 f"{texto}\n\nRecomendado: pare de usar o programa e restaure o backup "
+                                 "mais recente (botão 📁 Banco de dados).")
+        return resultado["ok"]
+
+    def _resultado_inicial(self, prep):
+        """Mostra o que a tela inicial encontrou e faz o backup, se foi pedido."""
+        v = prep.verificacao
+        self._ultimo_resultado = v
+        self.ultima_verificacao = f"Verificado ao abrir: {banco_dados.texto_verificacao(v)}"
+        if not v["ok"]:
+            self.painel.mostrar(tema.COR_ERRO, "Banco com problemas", banco_dados.texto_verificacao(v))
+        elif prep.situacao_selo == "diferente":
+            log.warning("O arquivo do banco mudou desde o último selo")
+            self.painel.aguardando("Aviso: o banco mudou desde a última vez que o programa foi fechado "
+                                   "(fechamento inesperado ou alteração externa). Estrutura verificada: íntegra.")
+        if prep.fazer_backup and self.config.get("pasta_backup"):
+            try:
+                banco_dados.fazer_backup(self, self.config["pasta_backup"])
+            except Exception as e:
+                log.exception("Backup inicial falhou")
+                messagebox.showerror("Backup falhou", str(e))
+
+    # ======================= modo debug =======================
+    def _alternar_debug(self):
+        ligado = self.var_debug.get()
+        registro.ativar_debug(ligado)
+        self.config["debug"] = ligado
+        self.config.salvar()
+        if ligado:
+            self.abrir_debug()
+        elif self._win_debug and self._win_debug.winfo_exists():
+            self._win_debug.destroy()
+
+    def abrir_debug(self):
+        if self._win_debug and self._win_debug.winfo_exists():
+            self.ativar_janela(self._win_debug)
+            return
+
+        def ao_fechar():
+            if self.var_debug.get():
+                self.var_debug.set(False)
+                self._alternar_debug()
+        self._win_debug = debug.abrir(self, ao_fechar)
+
+    # ======================= encerramento =======================
+    def _erro_interface(self, tipo, valor, tb):
+        log.error("Erro inesperado na interface", exc_info=(tipo, valor, tb))
+        messagebox.showerror("Erro", f"Ocorreu um erro: {valor}\n\nDetalhes no modo debug e em dados/inventario.log.")
+
+    def sair(self):
+        log.info("Fechando o programa")
+        if self.config.get("backup_auto") and self.config.get("pasta_backup"):
+            try:
+                banco_dados.fazer_backup(self, self.config["pasta_backup"], automatico=True)
+            except Exception as e:
+                log.exception("Backup automático falhou")
+                if not messagebox.askyesno("Backup falhou", f"O backup automático falhou:\n{e}\n\nFechar mesmo assim?"):
+                    return
+        selo, resultado = None, None
+        try:
+            resultado = self.db.verificar_integridade()
+            if resultado["ok"]:
+                selo = self.db.selar()
+        except Exception:
+            log.exception("Falha ao verificar/selar o banco no fechamento")
+        if relatorios.opcao(self, "relatorio_geral_auto") and self._perguntar_relatorio(
+                "Emitir o relatório da situação geral?",
+                "Totais, sessões deste uso e a lista de todos os brincos cadastrados."):
+            try:
+                relatorios.gerar_geral(self, resultado, selo)
+            except Exception:
+                log.exception("Falha ao gerar o relatório geral")
+        if self.ble:
+            self.ble.encerrar()
+        self.cancelar_tarefas()
+        self.db.fechar()
+        recuperacao.marcar_fechamento_normal()
+        log.info("Programa fechado normalmente")
+        self.root.destroy()
+
+
+def _travar_instancia():
+    """Impede dois programas abertos ao mesmo tempo usando o mesmo banco. Devolve o arquivo da trava
+    (mantê-lo aberto mantém a trava) ou None se outro programa já estiver aberto."""
+    import fcntl
+    caminhos.garantir_pasta_dados()
+    arquivo = open(os.path.join(caminhos.PASTA_DADOS, ".programa_aberto"), "w")
+    try:
+        fcntl.flock(arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        arquivo.close()
+        return None
+    return arquivo
+
+
+def main():
+    root = tk.Tk()
+    root.withdraw()                     # a janela principal só aparece depois da tela inicial
+    trava = _travar_instancia()
+    if trava is None:
+        messagebox.showwarning("Inventário de Brincos", "O programa já está aberto em outra janela.")
+        root.destroy()
+        return
+    recuperacao.ativar_registro_de_travamentos()
+
+    def iniciar(preparacao):
+        root.deiconify()
+        App(root, preparacao)
+    TelaInicial(root, iniciar)
+    root.mainloop()

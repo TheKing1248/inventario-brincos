@@ -1,0 +1,241 @@
+# Arquitetura: como o software funciona por dentro
+
+## 1. Visão geral
+
+```
+            Bluetooth LE                     fila (queue.Queue)
+ ┌────────┐  notificações  ┌──────────────┐  ("tag", ...)   ┌──────────────────┐
+ │ Bastão │ ─────────────▶ │ thread BLE   │ ──────────────▶ │ thread principal │
+ └────────┘   texto/linha  │ asyncio+bleak│  ("status", ..) │ Tkinter (janela) │
+                           └──────────────┘                 └────────┬─────────┘
+                                                                     │ chama
+                                              ┌──────────────────────▼───────┐
+                                              │ estoque.py (regras dos modos)│
+                                              └──────────────────────┬───────┘
+                                                                     │ grava (transação)
+                                              ┌──────────────────────▼───────┐
+                                              │ armazenamento/ (SQLite, WAL) │
+                                              └──────────────────────────────┘
+```
+
+O programa tem **duas threads**:
+
+- **Thread do Bluetooth:** roda um laço `asyncio` com a biblioteca `bleak`. Procura e conecta ao bastão, recebe as notificações, monta as linhas de texto e extrai o número do brinco. Ela **nunca** mexe na janela nem no banco: só coloca eventos numa fila.
+- **Thread principal:** roda o Tkinter. A cada 100 ms, `_processar_fila` esvazia a fila e trata cada evento. Interface e banco de dados só são acessados por aqui.
+
+Isso evita os problemas clássicos de concorrência. O Tkinter e o SQLite não são seguros para uso entre threads, e cada um fica numa thread só.
+
+## 2. Módulos
+
+```
+inventario/
+├── __init__.py            versão e mapa do pacote
+├── __main__.py            python -m inventario  →  interface.janela_principal.main()
+├── caminhos.py            onde ficam os arquivos (dados/, banco, config, log)
+├── configuracao.py        Configuracao(dict): preferências em config.json (gravação atômica)
+├── arquivos.py            gravar_json_atomico(): grava em arquivo temporário + os.replace
+├── registro.py            logging: arquivo rotativo + memória (para o modo debug)
+├── identificacao.py       tipos de brinco, cores, chaves, validação, formatação
+├── estoque.py             REGRAS: o que uma leitura faz em cada modo
+├── relatorios.py          monta os relatórios HTML (independe da interface)
+├── recuperacao.py         marcador de sessão em andamento e registro de travamentos
+├── bastao/
+│   ├── protocolo.py       como interpretar o texto do bastão (UUIDs, regex, extrair_tag)
+│   └── conexao_ble.py     LeitorBLE: thread asyncio, busca, conexão, reconexão
+├── armazenamento/
+│   ├── esquema.py         tabelas, índices e migrações
+│   ├── banco.py           Banco: consultas, transações, backup, restauração, selo
+│   ├── integridade.py     integrity_check, consistência, hash SHA-256, selo
+│   └── planilhas.py       exportar/importar CSV
+└── interface/
+    ├── __init__.py        localiza as bibliotecas Tcl/Tk (Python standalone)
+    ├── inicio.py          tela de carregamento e opções de início (TelaInicial)
+    ├── janela_principal.py App: monta a janela e coordena tudo
+    ├── painel.py          painel colorido da última leitura
+    ├── tema.py            cores, sons, textos de cada resultado, tabela padrão
+    ├── util.py            datas, abrir no Finder, tocar som, escolher CSV
+    ├── abas/              leituras, cadastro, conferência, histórico (sessões), monitor
+    └── dialogos/          editar brinco, escolher bastão, lidos fora do estoque,
+                           banco de dados/backup, relatórios, debug
+```
+
+**Regra de dependência:** as camadas de baixo não conhecem as de cima.
+
+- `armazenamento/`, `estoque.py`, `identificacao.py`, `relatorios.py` e `bastao/` não importam nada da interface. Por isso são testáveis sem abrir janela.
+- A interface nunca executa SQL diretamente: sempre chama métodos do `Banco` ou funções de `estoque`.
+
+## 3. O caminho de uma leitura, passo a passo
+
+1. **Bastão → Bluetooth.** O bastão lê o chip e envia por notificação BLE (característica `FFE1`) uma linha como `UFDXB    901 025000195597*BBC5\r`. A linha pode chegar em vários pedaços.
+2. **`LeitorBLE._recebeu`** junta os pedaços num buffer e separa as linhas pelo `\r`/`\n`. Se uma linha ficar sem terminador por 0,5 s, ela é processada assim mesmo (`_descarregar`).
+3. **`protocolo.extrair_tag`** descarta o código de verificação depois do `*` e acha os 15 dígitos, `901025000195597`. **`extrair_tipo`** acha o tipo do chip, `FDXB`.
+4. **Fila.** A thread BLE coloca `("bruto", linha)` (para a aba Monitor) e `("tag", número, tipo, linha)` na fila.
+5. **`App._processar_fila`** (thread principal) retira o evento. Um erro num evento é registrado e mostrado em vermelho, mas **nunca para o laço**: a leitura do bastão continua.
+6. **`App.registrar_tag`**:
+   - ignora a mesma tag repetida em menos de 1,5 s (o bastão às vezes manda duas vezes);
+   - cria uma sessão automaticamente se não houver uma aberta;
+   - chama `estoque.processar_leitura`.
+7. **`estoque.processar_leitura`**, dentro de **uma transação** (`with banco.transacao()`):
+   - vê se o brinco já foi lido nesta sessão;
+   - aplica a regra do modo (tabela abaixo);
+   - grava a leitura na tabela `leituras` com o resultado.
+
+   Se algo falhar no meio, nada é gravado. Assim não existe brinco que muda de situação sem registro de leitura.
+8. **`App._registrar_estado`** atualiza `dados/sessao_em_andamento.json` (recuperação após travamento).
+9. **`App._mostrar_resultado`** pinta o painel e toca o som. **`atualizar_tudo`** atualiza as abas.
+10. Se o brinco é novo e "Pedir cadastro" está ligado, abre a janela de cadastro.
+
+### Regras de cada modo (`estoque.py`)
+
+| Modo | Situação do brinco | Ação | Resultado |
+|---|---|---|---|
+| qualquer | já lido nesta sessão | nada | `ja_lido` |
+| entrada | não cadastrado | cadastra como `ativo` (com lote/local da tela) | `adicionado` |
+| entrada | cadastrado e fora do estoque | volta a `ativo` | `readicionado` |
+| entrada | já `ativo` | nada | `ja_no_estoque` |
+| saída | `ativo` | situação = motivo (removido/vendido/morto/perdido) | `removido` |
+| saída | já fora | nada | `ja_fora` |
+| saída | não cadastrado | nada | `nao_cadastrado` |
+| conferência | `ativo` | nada (conta como presente) | `encontrado` |
+| conferência | fora do estoque | nada | `inativo` |
+| conferência | não cadastrado | nada | `nao_cadastrado` |
+
+A **conciliação** da conferência (`Banco.conciliacao`) cruza os brincos `ativo` com os lidos na sessão. Ela pode ser filtrada por lote, local e tipo e devolve encontrados, faltando, não cadastrados e lidos fora do estoque.
+
+## 4. Identificação dos brincos (`identificacao.py`)
+
+| Tipo | Chave no banco | Exibição | Validação |
+|---|---|---|---|
+| eletrônico (chip) | 15 dígitos: `901025000195597` | `901 025000195597` | exatamente 15 dígitos |
+| visual (laser) | `V-COR-NÚMERO`: `V-AZUL-0077` | `Azul nº 0077` | cor da lista + número de 1 a 10 caracteres alfanuméricos |
+
+- Cores, nesta ordem: as primárias (Amarelo, Azul, Vermelho) e depois Verde, Laranja, Branco, Preto, Rosa e Roxo.
+- A função `chave_valida` é registrada **dentro do SQLite** (`create_function`). Assim a verificação de consistência usa no banco exatamente a mesma regra do Python.
+
+## 5. Banco de dados (SQLite)
+
+O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leituras e escritas não se bloqueiam, e o arquivo resiste melhor a quedas.
+
+### Tabelas
+
+**`brincos`**: um registro por brinco.
+
+| coluna | descrição |
+|---|---|
+| `id` | inteiro, chave primária |
+| `tag` | chave única: 15 dígitos ou `V-COR-NÚMERO` |
+| `tipo` | `eletronico` ou `visual` |
+| `cor`, `numero_visual` | para brincos visuais (o número visual também pode ser usado em chips) |
+| `descricao`, `lote`, `local`, `observacao` | texto livre |
+| `status` | `ativo` (em estoque), `removido`, `vendido`, `morto`, `perdido` |
+| `criado_em`, `atualizado_em` | `AAAA-MM-DD HH:MM:SS` |
+
+**`sessoes`**: cada período de leitura.
+
+| coluna | descrição |
+|---|---|
+| `id`, `nome`, `local` | |
+| `modo` | `entrada`, `saida` ou `conferencia` |
+| `inicio`, `fim` | `fim` nulo = sessão aberta (no máximo uma) |
+| `interrupcoes` | quantas vezes foi retomada após travamento |
+
+**`leituras`**: cada leitura, inclusive as repetidas (trilha de auditoria).
+
+| coluna | descrição |
+|---|---|
+| `id`, `sessao_id`, `tag`, `lido_em` | |
+| `tipo_chip` | FDXB, HDX… |
+| `bruto` | a linha original enviada pelo bastão |
+| `repetida` | 1 se já tinha sido lido nesta sessão |
+| `resultado` | um dos resultados da tabela da seção 3 |
+
+Índice: `ix_leituras_sessao (sessao_id, tag)`.
+
+### Migrações
+
+Colunas novas são adicionadas com `ALTER TABLE` ao abrir o banco (`esquema.MIGRACOES`). Um banco criado por uma versão antiga é atualizado sozinho, e backups antigos restaurados também.
+
+### Transações
+
+Cada método de escrita do `Banco` grava sozinho (`commit`), **a menos que** esteja dentro de `with banco.transacao():`. Aí tudo é gravado junto no fim, ou desfeito (`rollback`) se der erro. Transações aninhadas são suportadas por contador.
+
+Usam transação:
+- `processar_leitura`;
+- `definir_situacao` (ações da janela "lidos fora do estoque");
+- `importar_cadastro`.
+
+### Segurança do SQL
+
+Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos nomes montados dinamicamente (colunas) vêm de listas fixas no código (`CAMPOS_BRINCO` e a lista branca de `agrupar_brincos`).
+
+## 6. Bluetooth (`bastao/conexao_ble.py`)
+
+- `LeitorBLE` cria a própria thread com um laço `asyncio`. Os métodos públicos (`procurar`, `conectar`, `desconectar`, `encerrar`) só **agendam** trabalho nesse laço e voltam na hora: a janela nunca espera o Bluetooth.
+- **`_trocar(endereco)`** cancela a conexão atual **e espera ela terminar** antes de abrir outra. Assim o aviso "desconectado" da antiga nunca chega depois do "conectado" da nova. Ele também limpa o buffer.
+- **`_manter_conexao`** é um laço de reconexão: acha o aparelho, conecta, ativa as notificações e espera. Se cair, tenta de novo a cada 2 s.
+- Para descobrir por onde os dados chegam, ele usa o serviço/característica conhecidos (`FFE0`/`FFE1`). Se não existirem, ativa notificação em **todas** as características que notificam, o que facilita suportar outros bastões.
+
+## 7. Interface (`interface/`)
+
+- **`main()`**:
+  1. cria a janela raiz escondida;
+  2. tenta a **trava de instância única** (`fcntl.flock` em `dados/.programa_aberto`);
+  3. liga o registro de travamentos (`faulthandler`);
+  4. mostra a `TelaInicial`.
+- **`TelaInicial`** executa as etapas de carregamento uma por vez, com `after`, para a janela continuar respondendo. Ela entrega um objeto `Preparacao` (configuração, banco aberto e verificado, escolhas do usuário, dados de uma eventual interrupção) para a janela principal.
+- **`App`** monta a janela, recebe a `Preparacao` e coordena bastão, modos, sessões, abas e diálogos.
+- **Abas** são `ttk.Frame` com `titulo` e `atualizar()`. As tabelas usam a chave do brinco como identificador da linha.
+- **Diálogos** são funções `abrir(app, …)` em módulos separados.
+
+### Detalhe de macOS: foco das janelas
+
+`App.ativar_janela` apenas dá foco (`focus_force`), sem `lift()`/`raise` nem `-topmost`. No Tk 8.6.12 com macOS recente, trazer a janela para a frente derrubou o programa com falha de segmentação (veja o [histórico](HISTORICO_DO_DESENVOLVIMENTO.md)). Os diálogos aparecem na frente por serem `transient` da janela principal.
+
+## 8. Registro (logging) e modo debug
+
+Os loggers formam uma hierarquia:
+
+| logger | o que registra |
+|---|---|
+| `inventario.bastao` | Bluetooth |
+| `inventario.sql` | banco (cada comando SQL aparece em nível DEBUG, via `set_trace_callback`) |
+| `inventario.estoque` | regras |
+| `inventario.app` | interface |
+| `bleak` | a biblioteca de Bluetooth |
+
+Para onde vai cada registro:
+
+- **Arquivo:** `dados/inventario.log`, rotativo (3 × 1 MB).
+- **Memória:** `MemoriaHandler` guarda os últimos 5.000 registros, protegidos por trava. A janela de debug lê deles (`desde(último)`) a cada 300 ms.
+- **Nível:** com o modo debug ligado, o nível vai para DEBUG. Desligado, fica em INFO.
+
+## 9. Relatórios (`relatorios.py`)
+
+- Os relatórios são funções puras: recebem o `Banco` e devolvem HTML.
+- **Todo texto vindo do banco passa por `html.escape`**: uma descrição com `<script>` aparece como texto e não é executada.
+- `salvar` grava com data e hora no nome, então nunca sobrescreve, e limpa caracteres do nome.
+- `interface/dialogos/relatorios.py` decide quando gerar (fim de sessão, fechamento) e onde salvar.
+
+## 10. Configuração
+
+`dados/config.json` é gravado de forma atômica. Se o arquivo estiver ilegível, ele é renomeado para `config.json.ilegivel`, o erro vai para o log e o programa segue com os padrões.
+
+| chave | significado |
+|---|---|
+| `endereco`, `nome` | bastão escolhido |
+| `som`, `pedir_cadastro`, `debug` | opções da barra |
+| `modo`, `entrada_lote`, `entrada_local`, `motivo_saida` | modo e opções |
+| `pasta_backup`, `backup_auto`, `ultimo_backup` | backup |
+| `relatorio_sessao_auto`, `relatorio_geral_auto`, `abrir_relatorio`, `pasta_relatorios` | relatórios |
+| `mostrar_inicio`, `conectar_auto` | tela inicial |
+
+## 11. Ambiente de execução
+
+- **Python:** 3.10 ou mais novo com Tkinter. Testado em 3.10.8 (Tk 8.6.12) e **3.13.5 (Tk 8.6.14)**. O 3.13.5 é o recomendado, porque o Tk 8.6.12 tem problemas de clique e foco no macOS recente.
+- **Dependência única:** `bleak` 3.1.0 (e as dependências dele, com versões fixas em `requirements.txt`).
+- **Lançador** `Iniciar Inventário.command`:
+  - confere o Python;
+  - cria `.venv` na primeira vez;
+  - **confere `import bleak` toda vez**, refazendo uma instalação interrompida;
+  - abre com `python -m inventario`.
+- **Permissão de Bluetooth:** o macOS concede ao app que inicia o processo (o Terminal). Um processo iniciado por outro programa sem essa permissão é encerrado pelo sistema ao tentar usar o Bluetooth.

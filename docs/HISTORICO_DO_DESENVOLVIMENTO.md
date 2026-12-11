@@ -1,0 +1,215 @@
+# Histórico do desenvolvimento
+
+Registro, em ordem, de tudo o que foi feito: cada pedido, as decisões tomadas, os problemas encontrados e como foram resolvidos. O projeto foi desenvolvido em 11/12/2026, num Mac com macOS 27.2, junto com o assistente Claude (Anthropic).
+
+---
+
+## 1. Planejamento
+
+**Pedido:** planejar um software de leitura e armazenamento em banco de dados para inventariar brincos com chip, lidos por um bastão.
+
+**Feito:** um plano com:
+- objetivos;
+- teste de leitura antes de programar;
+- escolha de tecnologia: Python, SQLite e interface local;
+- modelo de dados (brincos, sessões, leituras);
+- fases (MVP, cadastro e conciliação, extras);
+- riscos: formato diferente por fabricante, Bluetooth instável, leituras duplicadas, perda de dados.
+
+## 2. Entender o bastão e criar o programa
+
+**Pedido:** um programa em Python, com interface gráfica simples e prática, para o bastão branco e azul, que usa Bluetooth LE.
+
+**Feito:**
+- **Diagnóstico:** a ferramenta `diagnostico_ble.py` faz busca BLE e exploração de serviços e características.
+- **Problema:** o macOS encerrava o processo (código 134) ao usar Bluetooth fora de um app com permissão.
+  **Solução:** rodar pelo Terminal, por arquivos `.command`.
+- **Resultado:** o bastão foi identificado como `RFID_UART` (módulo MUYU MY-BT102), com serviço FFE0 e característica FFE1, que envia uma linha por leitura (detalhes em [Protocolo do bastão](PROTOCOLO_DO_BASTAO.md)).
+- **Primeira versão:** conexão BLE numa thread com reconexão automática, SQLite e interface Tkinter. O teste com o bastão real gravou as primeiras leituras.
+
+## 3. Modos Entrada, Saída e Conferência
+
+**Pedido:** escolher entre adicionar, remover ou conferir o estoque só lendo os brincos em sequência, sem confirmar no computador.
+
+**Feito:**
+- **Modos:** os três modos, com regras automáticas por leitura (`estoque.py`). Cada modo tem a própria sessão.
+- **Painel:** muda de cor, com som diferente para cada resultado, e mostra o contador da sessão e o total em estoque.
+- **Opções por modo:** lote e local na entrada; motivo na saída (removido, vendido, morto, perdido).
+- **Telas de apoio:** histórico de sessões com reabertura; cadastro com edição; importação e exportação de CSV compatível com o Excel.
+- **Testes:** os três modos foram testados com um bastão simulado na interface real.
+
+## 4. Brincos lidos fora do estoque
+
+**Pedido:** ao fim da conferência, oferecer opções para os brincos lidos que não estão no estoque.
+
+**Feito:** a janela "Brincos lidos que não estão no estoque", com as opções adicionar ao estoque (com lote e local), cadastrar como perdido, editar um a um ou deixar como está. Ela abre sozinha ao finalizar uma conferência.
+
+## 5. Localização do banco de dados
+
+**Pedido:** mostrar onde fica o banco e abrir a pasta.
+
+**Feito:** a janela 📁 Banco de dados, com o caminho do arquivo, um botão para copiar e outro para abrir no Finder com o arquivo selecionado.
+
+## 6. Modo debug
+
+**Pedido:** ver tudo o que o programa faz por baixo do capô.
+
+**Feito:**
+- registro estruturado (logging) por categoria: Bluetooth, SQL (cada comando) e programa;
+- arquivo de log rotativo;
+- janela de debug ao vivo, com filtros, pausa, cópia e abertura do arquivo.
+
+## 7. Backup
+
+**Pedido:** backup numa pasta escolhida.
+
+**Feito:**
+- backup com a API do SQLite, seguro com o programa aberto;
+- verificação da cópia;
+- backup automático ao fechar, com rotação.
+
+## 8. Organização em módulos
+
+**Pedido:** organizar o projeto por módulos para facilitar a manutenção.
+
+**Feito:** os arquivos soltos (`app.py`, `banco.py`, `leitor.py`, `registro.py`) viraram o pacote `inventario/`, com camadas separadas (detalhes em [Arquitetura](ARQUITETURA.md)):
+- `bastao/`: protocolo e conexão;
+- `armazenamento/`: esquema, banco, integridade, planilhas;
+- `estoque.py`: regras;
+- `interface/`: com `abas/` e `dialogos/`.
+
+Também:
+- os dados do usuário foram para a pasta `dados/`, fora do código;
+- os testes automatizados ficaram em `testes/`.
+
+## 9. Verificação de integridade
+
+**Pedido:** verificar ao fim de cada sessão se o banco foi corrompido. A sugestão do usuário era usar uma função hash.
+
+**Feito:** um hash sozinho não distingue mudança legítima de corrupção. Por isso a verificação ficou em três camadas: `PRAGMA integrity_check`, consistência dos dados e selo SHA-256 do arquivo. A explicação completa está em [Integridade, backup e recuperação](INTEGRIDADE_E_RECUPERACAO.md).
+
+## 10. Botões que precisavam de dois cliques
+
+**Pedido:** os botões precisavam de dois cliques, o que dava a impressão de que o programa estava travado.
+
+**Diagnóstico:** um problema conhecido do Tk 8.6.12 (o do Python 3.10.8 da python.org) no macOS recente. O primeiro clique só ativa a janela.
+
+**Feito:** de início, uma mitigação que trazia a janela para a frente e dava foco a ela. Essa mitigação depois causou o travamento do item 15. A solução definitiva foi trocar o Tk (item 17).
+
+## 11. Brincos visuais (sem chip)
+
+**Pedido:** separar os brincos com chip dos brincos numerados a laser, sem chip. Os brincos numerados têm várias cores; usar uma lista começando pelas cores primárias.
+
+**Feito:**
+- dois tipos de brinco: `eletronico` e `visual`;
+- brinco visual identificado por cor e número (`V-AZUL-0077`, exibido como "Azul nº 0077");
+- cores: Amarelo, Azul e Vermelho (as primárias), depois Verde, Laranja, Branco, Preto, Rosa e Roxo;
+- entrada manual com escolha de tipo e cor;
+- filtro por tipo no cadastro e na conferência;
+- importação reconhece as colunas de cor e tipo;
+- migração automática do banco existente.
+
+## 12. Relatórios
+
+**Pedido:** emitir um relatório ao fim de cada sessão (o que foi feito) e outro ao fechar o programa (situação atual, quantidade de brincos, todos os brincos cadastrados).
+
+**Feito:** relatórios em HTML, que podem ser impressos ou salvos como PDF.
+- **Da sessão:** resumo dos resultados, todos os brincos lidos, faltantes e não cadastrados, integridade.
+- **Geral:** totais, sessões do uso, quantidades por situação, tipo, lote, local e cor, todos os brincos, selo e último backup.
+
+Também há uma janela 📄 com as opções e a pasta.
+
+## 13. Tela de carregamento
+
+**Pedido:** uma janela de carregamento ao iniciar, com opções de seleção úteis.
+
+**Feito:** a tela inicial, que mostra cada etapa (configuração, selo, banco, integridade, resumo) e oferece:
+- modo;
+- continuar a sessão aberta;
+- conectar ao bastão;
+- backup antes de começar;
+- modo debug;
+- não mostrar mais essa tela.
+
+## 14. Revisão de padrões profissionais
+
+**Pedido:** verificar se o código segue os padrões de software profissional: boas práticas, segurança, integridade.
+
+**Feito:** um revisor independente analisou o código e reproduziu os defeitos antes de relatá-los.
+
+O que já estava no padrão:
+- SQL sempre parametrizado;
+- camadas separadas;
+- threads comunicando só pela fila;
+- relatórios com escape de HTML;
+- `subprocess` sem `shell=True`;
+- logging estruturado.
+
+Achados corrigidos, cada um com teste novo:
+
+| Gravidade | Problema | Correção |
+|---|---|---|
+| alta | um erro de gravação parava de vez a leitura do bastão, e a tela continuava "Conectado" | `_processar_fila` trata cada evento separado e sempre se reagenda (`finally`) |
+| alta | a rotação de backups ordenava por nome e podia apagar backups manuais e até o recém-criado | prefixos separados (manual e automático), formato de nome estrito, ordenação pela data, proteção do recém-criado |
+| alta | uma inconsistência lógica bloqueava todos os backups e deixava cópias não verificadas | só um defeito de estrutura bloqueia (e a cópia é apagada); inconsistência vira aviso |
+| alta | uma planilha com "Ativo" (maiúsculo) tirava o brinco do estoque | situação normalizada e validada ao gravar |
+| média | a leitura fazia duas gravações separadas, e uma queda no meio deixava o estoque sem registro | transações (`Banco.transacao`) |
+| média | a interface mandava "restaurar o backup", mas não existia restauração | restauração verificada, com cópia do banco atual antes |
+| média | um selo truncado passava como "sem selo" | selo ilegível conta como "diferente"; gravação atômica |
+| média | um `config.json` corrompido era ignorado em silêncio | gravação atômica, erro no log e cópia do arquivo ruim |
+| média | versões soltas e instalação frágil | `requirements.txt` com versões fixas; o lançador confere o Python e o `bleak` |
+| baixa | troca de bastão podia mostrar o status errado, e a janela esperava o Bluetooth | `_trocar` assíncrono, que espera a conexão antiga terminar |
+| baixa | o diálogo de edição podia ficar travado após um erro | trava liberada em caso de erro |
+| baixa | duas cópias do programa podiam ser abertas | trava de instância única |
+| baixa | um texto como `=HYPERLINK(...)` na exportação virava fórmula no Excel | valores começando com `= + - @` vão como texto |
+
+## 15. O programa fechou sozinho
+
+**Pedido:** verificar por que o programa fechou.
+
+**Diagnóstico:** o relatório de travamento do macOS (`~/Library/Logs/DiagnosticReports`) mostrou uma falha de segmentação em `Tk_RaiseObjCmd`, ou seja, no comando `lift()` que traz uma janela para a frente. Ela ocorreu com a janela de cadastro aberta, logo após a leitura de um brinco visual. Era a mitigação do item 10, que no Tk 8.6.12 com macOS recente pode derrubar o processo. Nenhum dado foi perdido.
+
+**Feito:**
+- removidos todos os `lift()`/`-topmost`; as janelas só recebem foco;
+- `_processar_fila` blindado.
+
+## 16. Recuperação de sessão após travamento
+
+**Pedido:** salvar a sessão inacabada em caso de travamento e oferecer a opção de retomá-la.
+
+**Feito:**
+- marcador `sessao_em_andamento.json`, atualizado a cada leitura;
+- detecção de fechamento inesperado ao abrir;
+- quadro de recuperação na tela inicial, com as opções retomar e finalizar;
+- contador de interrupções por sessão, que aparece no relatório;
+- `faulthandler` para registrar falhas graves;
+- teste com `SIGKILL` real.
+
+## 17. Tk mais novo
+
+**Pedido:** instalar o Tk mais novo para resolver de vez o clique duplo.
+
+**Feito:**
+1. `brew install python-tk@3.13` falhou: o Homebrew ainda não reconhece o macOS 27 ("unknown or unsupported macOS version").
+2. Foi usado um Python 3.13.5 *standalone* já presente no Mac, com **Tk 8.6.14**, que traz correções de foco e clique no macOS.
+3. O ambiente `.venv` foi recriado com ele. O antigo ficou guardado como reserva.
+
+**Problemas encontrados e corrigidos:**
+- **Erro de módulo na cópia aberta:** a cópia antiga do programa ainda estava aberta quando o ambiente foi renomeado. Ao tentar reconectar ao bastão, ela não achou o módulo de Bluetooth: `No module named 'bleak.backends.corebluetooth'`. **Solução:** fechar e reabrir com o ambiente novo.
+- **Tcl não encontrado:** o Python *standalone* dentro de um ambiente virtual às vezes não acha os arquivos do Tcl (`Can't find a usable init.tcl`). Isso fazia janelas falharem e um teste ficar parado. **Solução:** `inventario/interface/__init__.py` aponta `TCL_LIBRARY`/`TK_LIBRARY` para as pastas do Python base.
+- **Teste com o bastão real na versão nova:** conectou em 2 segundos, leu 6 brincos em conferência e finalizou a sessão com verificação, selo e relatório.
+
+## 18. Confirmação do relatório
+
+**Pedido:** ao finalizar, o relatório deve ser confirmado pelo usuário (emitir ou não).
+
+**Feito:**
+- Ao finalizar uma sessão e ao fechar o programa, o programa pergunta "Emitir o relatório…?".
+- A janela 📄 tem a opção "Perguntar antes de emitir". Desmarcada, o relatório é emitido sem perguntar.
+- Testado: com "não", nada é emitido; com "sim", o relatório é gerado.
+
+## 19. Documentação e GitHub
+
+**Pedido:** documentação completa de tudo e publicação no GitHub.
+
+**Feito:** README e esta pasta `docs/`. O repositório traz só o código e a documentação: dados, banco, logs e ambientes virtuais ficam de fora (`.gitignore`).

@@ -1,0 +1,92 @@
+# Testes automatizados
+
+## Como rodar
+
+```bash
+.venv/bin/python -m unittest discover -s testes -t .
+```
+
+Para ver o nome de cada teste, acrescente `-v`.
+
+Os testes **nunca mexem nos dados reais**:
+- `testes/__init__.py` aponta a pasta de dados (`INVENTARIO_DADOS`) para uma pasta temporária;
+- cada teste de interface usa um banco novo;
+- sons e a abertura de arquivos no Finder são simulados.
+
+A suíte tem **50 testes** e leva cerca de 5 segundos.
+
+## O que é coberto
+
+### `test_protocolo.py`: leitura do bastão
+| Teste | Confere |
+|---|---|
+| `test_linha_real_do_bastao` | linha real `UFDXB    901 025000195597*BBC5` vira `901025000195597`, tipo FDXB |
+| `test_formatos_alternativos` | número com separadores diferentes e o formato de 16 dígitos |
+| `test_rejeita_invalidos` | textos sem número válido devolvem nada |
+| `test_formatar` | exibição `901 025000195597` |
+| `test_reconhece_bastao` | nomes comuns de bastões na busca |
+
+### `test_estoque.py`: regras dos modos
+| Teste | Confere |
+|---|---|
+| `test_entrada` | novo é adicionado, repetido avisa, brinco que estava fora volta |
+| `test_saida` | sai com o motivo; já fora avisa; não cadastrado não remove nada |
+| `test_conferencia_e_conciliacao` | encontrados, faltando, não cadastrados, fora do estoque |
+| `test_definir_situacao` | ações em lote da janela "lidos fora do estoque" |
+| `test_falha_ao_registrar_leitura_desfaz_entrada` | erro de disco no meio da leitura **desfaz tudo** (transação) |
+| `test_status_e_normalizado` | "Ativo" vira "ativo"; situação inválida é recusada |
+
+### `test_identificacao.py`: tipos de brinco e cores
+| Teste | Confere |
+|---|---|
+| `test_chave_visual` / `test_formatar_e_decompor` / `test_validacao` | chaves `V-COR-NÚMERO`, exibição, validação |
+| `test_cores_primarias_primeiro` | a lista começa por Amarelo, Azul e Vermelho |
+| `test_entrada_cadastra_com_cor_e_numero` | brinco visual entra com tipo, cor e número |
+| `test_conferencia_filtrada_por_tipo` | conferência só de chips ou só de visuais |
+| `test_planilha_com_brinco_visual` | importação reconhece brinco visual pela cor e pelo número |
+
+### `test_integridade.py`: integridade, backup e restauração
+| Teste | Confere |
+|---|---|
+| `test_banco_novo_e_integro` / `test_detecta_inconsistencia` / `test_detecta_arquivo_corrompido` | as camadas de verificação |
+| `test_selo_confere_e_detecta_alteracao` / `test_sem_selo` / `test_selo_ilegivel_conta_como_diferente` | selo SHA-256 |
+| `test_backup_verificado_e_rotacao` | nomes únicos; a rotação só apaga automáticos antigos e preserva os manuais e outros arquivos |
+| `test_rotacao_nunca_apaga_o_recem_criado` | mesmo com arquivos de "data futura" na pasta |
+| `test_inconsistencia_nao_impede_backup` | backup feito com aviso |
+| `test_restaurar` / `test_restaurar_arquivo_corrompido_nao_altera` | restauração e recusa de arquivo corrompido |
+| `test_transacao_desfaz_tudo_em_erro` | rollback |
+| `test_brinco_visual_e_consistente` | tipo e chave precisam combinar |
+
+### `test_planilhas.py`: CSV
+| Teste | Confere |
+|---|---|
+| `test_com_cabecalho` / `test_coluna_numero_do_brinco_nao_confunde` / `test_sem_cabecalho` | reconhecimento de colunas |
+| `test_exportar` | separador `;` e acentos (UTF-8 com BOM) |
+| `test_situacao_com_maiuscula_vira_minuscula` | normalização |
+| `test_exportar_neutraliza_formula` | `=HYPERLINK(...)` sai como texto |
+| `test_importacao_e_tudo_ou_nada` | erro no meio não grava nada |
+
+### `test_interface.py`: a janela de verdade (sem bastão)
+| Teste | Confere |
+|---|---|
+| `test_fluxo_entrada_saida_conferencia` | os três modos pela interface: textos e cores do painel, contador, estoque, finalização |
+| `test_entrada_manual_visual` | digitar um brinco visual (cor + número) |
+| `test_janelas_abrem_sem_erro` | banco de dados, cadastro e debug abrem |
+| `test_relatorios_gerados` | relatório da sessão e relatório geral, com todos os brincos e o selo |
+| `test_erro_num_evento_nao_para_a_leitura` | um erro de gravação não interrompe a fila do bastão |
+| `test_relatorio_so_com_confirmacao` | "não" → nenhum relatório; "sim" → relatório emitido |
+| `test_carrega_e_entrega_preparacao` | tela inicial carrega e entrega a escolha de modo |
+
+### `test_recuperacao.py`: recuperação após travamento
+| Teste | Confere |
+|---|---|
+| `test_retomar_depois_de_sigkill` | processo morto com `SIGKILL` no meio de uma saída: detecção, leituras preservadas, banco íntegro, retomada no modo e no motivo certos, continuação na mesma sessão, fim do aviso após fechar normalmente |
+| `test_finalizar_depois_de_sigkill` | a opção "finalizar" encerra a sessão e gera o relatório |
+| `test_tela_inicial_oferece_retomar` | quadro de recuperação com o número certo de brincos |
+| `test_janela_grava_marcador` | a janela atualiza o marcador a cada leitura |
+| `test_falha_grave_fica_registrada` | falha de segmentação provocada é registrada em `travamentos.log` |
+
+## Observações
+
+- O processo morto com `SIGKILL` não abre janela. No macOS, um processo em segundo plano pode ficar esperando indefinidamente ao criar uma janela Tk. O fato de a janela gravar o marcador é conferido à parte, em `test_janela_grava_marcador`.
+- **O que não é coberto por testes automáticos:** o Bluetooth de verdade e a aparência das janelas. Esses foram verificados com o bastão real: conexão, leituras em conferência, finalização com verificação, selo e relatório.

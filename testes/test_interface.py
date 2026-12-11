@@ -1,0 +1,162 @@
+"""Teste da interface completa, sem bastão: simula leituras e confere o que aparece na tela."""
+
+import os
+import tempfile
+import tkinter as tk
+import unittest
+from unittest import mock
+
+import testes  # noqa: F401
+from inventario import caminhos
+from inventario.interface import janela_principal as J
+
+
+def achar(widget, classe):
+    for filho in widget.winfo_children():
+        if isinstance(filho, classe):
+            yield filho
+        yield from achar(filho, classe)
+
+
+class TestInterface(unittest.TestCase):
+    def setUp(self):
+        pasta = tempfile.mkdtemp()      # banco novo para cada teste
+        mock.patch.object(caminhos, "ARQ_BANCO", os.path.join(pasta, "inventario.db")).start()
+        mock.patch.object(caminhos, "ARQ_CONFIG", os.path.join(pasta, "config.json")).start()
+        self.root = tk.Tk()
+        self.root.withdraw()
+        mock.patch("inventario.interface.janela_principal.tocar_som").start()
+        # a pergunta "emitir relatório?" responde sim sozinha nos testes
+        self.resposta_auto = mock.patch.object(J.App, "_perguntar_relatorio", return_value=True)
+        self.resposta_auto.start()
+        mock.patch("inventario.interface.util.subprocess.Popen").start()
+        self.app = J.App(self.root, iniciar_bastao=False)
+
+    def tearDown(self):
+        mock.patch.stopall()
+        self.app.cancelar_tarefas()
+        self.root.destroy()
+
+    def ler(self, tag):
+        self.app._ultimo_evento = ("", 0)
+        self.app.registrar_tag(tag, "FDXB", tag)
+        self.root.update()
+        return self.app.painel.lbl_info.cget("text")
+
+    def test_fluxo_entrada_saida_conferencia(self):
+        app = self.app
+        app.var_modo.set("entrada")
+        app.trocar_modo()
+        self.assertIn("ADICIONADO", self.ler("901025000000001"))
+        self.assertIn("Já lido", self.ler("901025000000001"))
+        self.assertEqual(app.painel.lbl_estoque.cget("text"), "Em estoque: 1")
+
+        app.var_modo.set("saida")
+        app.trocar_modo()
+        self.assertIn("REMOVIDO", self.ler("901025000000001"))
+        self.assertIn("NÃO ESTÁ NO CADASTRO", self.ler("901025000000009"))
+
+        app.var_modo.set("conferencia")
+        app.trocar_modo()
+        self.assertIn("fora do estoque", self.ler("901025000000001"))
+        with mock.patch("inventario.interface.janela_principal.lidos_fora.abrir") as janela:
+            app.finalizar_sessao()
+            janela.assert_called_once()
+        self.assertIn("Íntegro", app.ultima_verificacao)
+
+    def test_entrada_manual_visual(self):
+        app = self.app
+        app.var_modo.set("entrada")
+        app.trocar_modo()
+        app.cb_tipo_manual.set("Visual")
+        app._tipo_manual_mudou()
+        app.cb_cor_manual.set("Azul")
+        app.ent_manual.insert(0, "0077")
+        app._entrada_manual()
+        self.assertEqual(app.painel.lbl_tag.cget("text"), "Azul nº 0077")
+        self.assertEqual(app.db.brinco("V-AZUL-0077")["cor"], "Azul")
+        self.assertIn("V-AZUL-0077", app.aba_cadastro.tv.get_children())
+
+    def test_janelas_abrem_sem_erro(self):
+        from inventario.interface.dialogos import banco_dados
+        banco_dados.abrir(self.app)
+        self.app.editar_brinco(None)
+        self.app.dialogo_aberto = False
+        self.app.abrir_debug()
+        self.root.update()
+        titulos = {w.title() for w in achar(self.root, tk.Toplevel)}
+        self.assertTrue({"Banco de dados", "Cadastrar brinco"} <= titulos, titulos)
+
+    def test_relatorios_gerados(self):
+        app = self.app
+        app.config["pasta_relatorios"] = tempfile.mkdtemp()
+        app.var_modo.set("entrada")
+        app.trocar_modo()
+        self.ler("901025000000001")
+        app.finalizar_sessao()
+        from inventario.interface.dialogos import relatorios
+        relatorios.gerar_geral(app, app.db.verificar_integridade(), "abc123")
+        arquivos = sorted(os.listdir(app.config["pasta_relatorios"]))
+        self.assertEqual(len(arquivos), 2, arquivos)
+        with open(os.path.join(app.config["pasta_relatorios"], arquivos[-1]), encoding="utf-8") as f:
+            geral = f.read()
+        self.assertIn("901 025000000001", geral)
+        self.assertIn("abc123", geral)
+
+    def test_erro_num_evento_nao_para_a_leitura(self):
+        app = self.app
+        app.root.after_cancel(app._id_fila)
+        with mock.patch.object(app, "registrar_tag", side_effect=[RuntimeError("disk I/O error"), None]) as reg:
+            app.fila.put(("tag", "901025000000001", "FDXB", "bruto"))
+            app.fila.put(("tag", "901025000000002", "FDXB", "bruto"))
+            app._processar_fila()
+            self.assertEqual(reg.call_count, 2, "o segundo brinco tem de ser processado")
+        self.assertIn("Erro", app.painel.lbl_tag.cget("text"))
+        app.root.after_cancel(app._id_fila)
+
+    def test_relatorio_so_com_confirmacao(self):
+        self.resposta_auto.stop()                              # aqui vale a pergunta de verdade
+        app = self.app
+        app.config["pasta_relatorios"] = tempfile.mkdtemp()
+        app.config["abrir_relatorio"] = False
+        app.var_modo.set("entrada")
+        app.trocar_modo()
+        self.ler("901025000000001")
+        with mock.patch("inventario.interface.janela_principal.messagebox.askyesno", return_value=False) as p:
+            app._encerrar_sessao(verificar=False)
+        p.assert_called_once()
+        self.assertEqual(os.listdir(app.config["pasta_relatorios"]), [], "usuário disse não: nada emitido")
+        app.var_modo.set("saida")
+        app.trocar_modo()
+        self.ler("901025000000001")
+        with mock.patch("inventario.interface.janela_principal.messagebox.askyesno", return_value=True):
+            app._encerrar_sessao(verificar=False)
+        self.assertEqual(len(os.listdir(app.config["pasta_relatorios"])), 1, "usuário disse sim: emitido")
+
+
+class TestTelaInicial(unittest.TestCase):
+    def test_carrega_e_entrega_preparacao(self):
+        from inventario.interface.inicio import TelaInicial
+        pasta = tempfile.mkdtemp()
+        with mock.patch.object(caminhos, "ARQ_BANCO", os.path.join(pasta, "inventario.db")), \
+                mock.patch.object(caminhos, "ARQ_CONFIG", os.path.join(pasta, "config.json")):
+            root = tk.Tk()
+            root.withdraw()
+            recebido = []
+            tela = TelaInicial(root, recebido.append)
+            for _ in range(60):
+                root.update()
+                if hasattr(tela, "var_modo"):
+                    break
+                root.after(50)
+            tela.var_modo.set("saida")
+            tela._comecar()
+            self.assertEqual(len(recebido), 1)
+            self.assertTrue(recebido[0].verificacao["ok"])
+            self.assertEqual(recebido[0].config["modo"], "saida")
+            recebido[0].db.fechar()
+            root.destroy()
+
+
+if __name__ == "__main__":
+    unittest.main()

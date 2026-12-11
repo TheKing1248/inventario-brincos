@@ -1,0 +1,10 @@
+# Dependências do Inventário de Brincos (Python 3.10 ou mais novo, com Tkinter).
+# Versões fixas: a instalação sai igual em qualquer computador.
+bleak==3.1.0
+# dependências do bleak:
+async-timeout==5.0.1
+pyobjc-core==12.2.2
+pyobjc-framework-Cocoa==12.2.2
+pyobjc-framework-CoreBluetooth==12.2.2
+pyobjc-framework-libdispatch==12.2.2
+typing_extensions==4.16.0

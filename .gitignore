@@ -1,0 +1,15 @@
+# ambientes virtuais
+.venv/
+.venv*/
+# Python
+__pycache__/
+*.pyc
+# dados do usuário: banco, configuração, logs, relatórios, backups (nunca vão para o git)
+dados/
+*.db
+*.db-wal
+*.db-shm
+*.selo
+*.log
+# macOS
+.DS_Store

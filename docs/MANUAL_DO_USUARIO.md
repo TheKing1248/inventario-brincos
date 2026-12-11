@@ -1,0 +1,230 @@
+# Manual do usuário
+
+## 1. Abrindo o programa
+
+Dê dois cliques em **`Iniciar Inventário.command`**. Uma janela do Terminal se abre e, logo depois, a tela inicial.
+
+> **Por que pelo Terminal?** No macOS, só programas com permissão de Bluetooth podem falar com o bastão. Essa permissão é dada ao app Terminal, não ao Python. Por isso o atalho abre o programa por ele. Não feche a janela do Terminal enquanto usa o programa.
+
+### Tela inicial
+
+A tela inicial mostra o carregamento em etapas, cada uma com ✓ (certo) ou ⚠ (atenção):
+
+1. Preparando a pasta de dados
+2. Lendo as configurações
+3. Conferindo o selo SHA-256 do banco (avisa se o arquivo mudou desde o último fechamento)
+4. Abrindo o banco de dados
+5. Verificando a integridade do banco
+6. Conferindo se a última execução terminou bem (detecta travamentos)
+7. Carregando o resumo (brincos cadastrados e em estoque)
+
+Depois vêm as opções em **Como começar**:
+
+| Opção | Para que serve |
+|---|---|
+| Modo de leitura | Entrada, Saída ou Conferência |
+| Continuar a sessão aberta | Se a última sessão ficou aberta, continua nela. Desmarcado, ela é encerrada. |
+| Conectar ao bastão automaticamente | Conecta ao último bastão usado |
+| Fazer backup antes de começar | Só aparece habilitado se já houver pasta de backup escolhida |
+| Abrir com o modo debug | Abre junto a janela que mostra tudo o que o programa faz |
+| Mostrar estas opções ao iniciar | Desmarcado, o programa começa direto. Se houver problema no banco ou um travamento, as opções aparecem de qualquer jeito. |
+
+Aperte **Enter** ou clique em **Começar**.
+
+### Se o programa tinha fechado sozinho
+
+Se a última execução foi interrompida (travamento, queda de energia, computador desligado), aparece um quadro laranja com:
+
+- quando foi a última atividade;
+- a sessão que estava aberta e o modo;
+- quantos brincos já estavam salvos;
+- a última leitura gravada;
+- as opções em uso (lote, local, motivo de saída).
+
+Você escolhe:
+
+- **Retomar a sessão de onde parou:** volta no mesmo modo, com as mesmas opções. É só continuar lendo.
+- **Finalizar essa sessão agora:** encerra a sessão, gera o relatório e, se for conferência, mostra o que está faltando.
+
+Nenhuma leitura que apareceu na tela se perde. Se o último brinco lido antes da queda não aparecer como "última leitura", leia-o de novo.
+
+## 2. A janela principal
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│ ● Conectado: RFID_UART  [ ]Pedir cadastro [x]Som [ ]Modo debug     │  barra superior
+│        [Procurar bastão] [Desconectar] [📄 Relatórios] [📁 Banco]  │
+├────────────────────────────────────────────────────────────────────┤
+│ O que fazer com cada brinco lido:                                  │  modos
+│ (•) ➕ Entrada   ( ) ➖ Saída   ( ) 🔍 Conferência                 │
+│ opções do modo (lote/local, motivo da saída…)                      │
+│ Sessão aberta: …                     [Nova sessão] [Finalizar]     │
+├────────────────────────────────────────────────────────────────────┤
+│   901 025000195597                          │    12                │  painel da
+│   ADICIONADO ao estoque · Lote A            │  lidos nesta sessão  │  última leitura
+│                                             │  Em estoque: 340     │
+├────────────────────────────────────────────────────────────────────┤
+│ [Cadastrar/editar (F2)]  Digitar brinco: [Chip ▾][cor ▾][____] [Registrar] │
+├────────────────────────────────────────────────────────────────────┤
+│ Leituras | Cadastro | Conferência | Sessões | Monitor              │  abas
+└────────────────────────────────────────────────────────────────────┘
+```
+
+### Barra superior
+
+- **Situação do bastão:** procurando, conectando, conectado ou desconectado. Se o bastão desligar ou sair do alcance, o programa tenta reconectar sozinho.
+- **Procurar bastão:** procura aparelhos Bluetooth por 8 segundos e mostra a lista para você escolher. O escolhido fica salvo para as próximas vezes.
+- **Som:** liga ou desliga os sons de cada leitura.
+- **Pedir cadastro ao ler brinco novo:** quando um brinco novo é lido, abre a janela de cadastro.
+- **Modo debug**, **📄 Relatórios** e **📁 Banco de dados:** explicados adiante.
+- **Cadastrar / editar este brinco (F2):** abre o cadastro do último brinco lido.
+
+### O painel da última leitura
+
+O painel muda de cor e toca um som diferente para cada resultado. Assim dá para trabalhar olhando o animal, não a tela:
+
+| Cor | Som | Significa |
+|---|---|---|
+| 🟩 verde | Glass | deu certo: adicionado, removido, encontrado |
+| 🟨 amarelo | Tink | repetido: já lido nesta sessão, já estava no estoque, já estava fora |
+| 🟦 azul | Hero | brinco não cadastrado |
+| 🟪 roxo | Glass | saiu do estoque |
+| 🟥 vermelho | Basso | problema: consta como fora do estoque numa conferência, ou erro |
+
+À direita ficam o **contador da sessão** e o **total em estoque**.
+
+## 3. Os três modos
+
+Cada modo tem sua própria sessão. Trocar de modo encerra a sessão atual, e a próxima leitura abre uma nova automaticamente.
+
+### ➕ Entrada
+
+Para brincos que chegaram e vão para o estoque.
+
+- **Brinco novo:** é cadastrado e entra no estoque com o **lote** e o **local** preenchidos nas opções do modo (opcionais).
+- **Brinco que estava fora** (vendido, removido…): volta ao estoque.
+- **Brinco que já estava no estoque:** aviso amarelo, nada muda.
+
+### ➖ Saída
+
+Para brincos que saem do estoque. Escolha antes o **motivo**: removido, vendido, morto ou perdido.
+
+- **Brinco no estoque:** sai com o motivo escolhido.
+- **Brinco que já estava fora:** aviso amarelo.
+- **Brinco não cadastrado:** aviso vermelho, nada é removido.
+
+### 🔍 Conferência
+
+Para contar o estoque. Leia todos os brincos em sequência e clique em **Finalizar sessão**.
+
+O programa abre a aba **Conferência** com:
+
+- ✅ **Encontrados:** no estoque e lidos;
+- ❌ **Faltando:** no estoque, mas não lidos;
+- 🆕 **Não cadastrados:** lidos, mas desconhecidos;
+- ⚠️ **Fora do estoque:** lidos, mas cadastrados como vendido, perdido etc.
+
+Em seguida abre a janela **"Brincos lidos que não estão no estoque"**. Marque os brincos e escolha:
+
+- **➕ Adicionar selecionados ao estoque:** cadastra se preciso e coloca como "ativo", com lote e local opcionais;
+- **Só cadastrar, como perdido (fora do estoque);**
+- **Editar um a um…;**
+- **Deixar como está.**
+
+## 4. Brincos visuais (sem chip)
+
+Os brincos numerados a laser não têm chip e não são lidos pelo bastão. Para registrá-los:
+
+1. Em **Digitar brinco**, troque **Chip** por **Visual**.
+2. Escolha a **cor**. A lista começa pelas cores primárias e segue com as cores comuns em brincos: Amarelo, Azul, Vermelho, Verde, Laranja, Branco, Preto, Rosa, Roxo.
+3. Digite o **número** e aperte Enter (ou clique em **Registrar**).
+
+O brinco visual passa pelo mesmo processo de um brinco lido, valendo o modo atual (entrada, saída ou conferência).
+
+Internamente, ele é guardado como `V-COR-NÚMERO` (por exemplo `V-AZUL-0077`) e aparece como **"Azul nº 0077"**. O mesmo número em cores diferentes são brincos diferentes.
+
+O campo também aceita chips digitados, se o bastão falhar: troque para **Chip** e digite os 15 dígitos.
+
+## 5. As abas
+
+| Aba | Conteúdo |
+|---|---|
+| **Leituras** | brincos lidos na sessão atual, com resultado, horário e quantas vezes foram lidos |
+| **Cadastro** | todos os brincos; busca por número, descrição, lote, local ou cor; filtro por tipo; **F2** ou duplo clique para editar; importar e exportar planilha |
+| **Conferência** | resultado da última conferência, com filtros e exportação |
+| **Sessões** | histórico de todas as sessões; selecione e clique em **Abrir** para ver, conferir ou continuar uma sessão antiga |
+| **Monitor** | o texto bruto que chega do bastão, útil para diagnóstico |
+
+### Planilhas
+
+- **Exportar:** gera um CSV separado por `;`, com acentos corretos, que abre direto no Excel.
+- **Importar:** aceita CSV separado por `;`, `,` ou tabulação. As colunas são reconhecidas pelo nome no cabeçalho: brinco, número, descrição, lote, local, situação, cor, tipo, observação. Sem cabeçalho, a primeira coluna é tratada como o número do brinco.
+  - Uma linha sem chip, mas com número e cor da lista, vira brinco visual.
+  - A importação é "tudo ou nada": se der erro no meio, nada é gravado.
+
+## 6. Relatórios (📄)
+
+Os relatórios são arquivos HTML. Abrem no navegador e podem ser impressos ou salvos como PDF (Arquivo → Imprimir → Salvar como PDF).
+
+- **Relatório da sessão** (ao finalizar cada sessão):
+  - tipo, horários, duração e local;
+  - resumo por resultado;
+  - todos os brincos lidos;
+  - na conferência, os faltantes e os não cadastrados;
+  - resultado da verificação de integridade;
+  - se a sessão foi retomada após um travamento.
+- **Relatório da situação geral** (ao fechar o programa):
+  - totais;
+  - sessões feitas nesse uso;
+  - quantidades por situação, tipo, lote, local e cor;
+  - **lista de todos os brincos cadastrados**;
+  - integridade, selo SHA-256 e último backup.
+
+Na janela 📄 você liga ou desliga cada relatório automático, escolhe se ele abre sozinho, escolhe a pasta (padrão: `dados/relatorios`) e gera relatórios na hora.
+
+## 7. Banco de dados, integridade e backup (📁)
+
+- **Localização:** mostra o caminho do arquivo do banco. Dá para copiar o caminho e **abrir no Finder**.
+- **Integridade:** mostra a última verificação e o selo SHA-256. O botão **🔎 Verificar integridade agora** roda a verificação completa.
+- **Backup:**
+  - escolha uma pasta (pen drive, iCloud, Google Drive…);
+  - **💾 Fazer backup agora:** cópia verificada, com nome `inventario_backup_…`; esses **nunca são apagados**;
+  - **Backup automático ao fechar:** nome `inventario_auto_…`; guarda os 30 mais recentes e apaga os mais antigos;
+  - **♻️ Restaurar backup…:** escolha o arquivo; ele é verificado antes. Uma cópia do banco atual é guardada em `dados/antes_de_restaurar/` e só então o conteúdo é substituído.
+
+Detalhes técnicos em [Integridade, backup e recuperação](INTEGRIDADE_E_RECUPERACAO.md).
+
+## 8. Modo debug
+
+Abre uma janela que mostra, ao vivo, tudo o que o programa faz:
+
+- **Bluetooth:** busca, conexão, cada pacote recebido do bastão;
+- **Banco (SQL):** cada comando executado;
+- **Programa:** cada leitura, decisão, troca de modo, backup, relatório.
+
+Dá para filtrar por nível (DEBUG, INFO, WARNING, ERROR), categoria e texto; **Pausar**, **Limpar**, **Salvar cópia…** e **Abrir arquivo de log** (`dados/inventario.log`). A escolha de ligar ou desligar o modo debug fica salva.
+
+## 9. Onde ficam os dados
+
+Tudo fica na pasta `dados/`, ao lado do programa:
+
+| Arquivo | O que é |
+|---|---|
+| `inventario.db` | o banco de dados (SQLite) |
+| `inventario.db.selo` | o selo SHA-256 do último fechamento |
+| `config.json` | suas preferências |
+| `sessao_em_andamento.json` | contexto da sessão, para recuperação após travamento |
+| `inventario.log` | registro de tudo o que aconteceu (até 3 arquivos de 1 MB) |
+| `travamentos.log` | rastro técnico de falhas graves |
+| `relatorios/` | relatórios HTML |
+| `antes_de_restaurar/` | cópias do banco feitas antes de cada restauração |
+
+## 10. Problemas comuns
+
+| Problema | O que fazer |
+|---|---|
+| Bastão não conecta | Ligue o bastão, deixe-o perto do Mac e clique em **Procurar bastão**. Confira se o Bluetooth do Mac está ligado e se o Terminal tem permissão de Bluetooth (Ajustes do Sistema → Privacidade e Segurança → Bluetooth). |
+| "O programa já está aberto em outra janela" | Já existe uma cópia aberta. Use essa (só uma pode usar o banco por vez). |
+| Botões precisam de dois cliques | Acontece com Tk 8.6.12 ou mais antigo. Use um Python com Tk 8.6.13 ou mais novo (veja o README). |
+| Aviso "o banco mudou desde o último fechamento" | O programa não foi fechado normalmente, ou o arquivo foi alterado por fora. A integridade é verificada logo em seguida. Se estiver íntegro, pode seguir. |
+| "Banco com problemas" | Abra 📁 Banco de dados → **Restaurar backup…** e escolha o backup mais recente. |
