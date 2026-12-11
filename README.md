@@ -1,4 +1,5 @@
 # Inventário de Brincos
+Totalmente vibecodado, no modelo mais top da Claude, aproveite
 
 Programa para Mac que faz o inventário de brincos de identificação de gado. Ele é feito em Python, com interface gráfica e banco de dados local, e trabalha com dois tipos de brinco:
 
