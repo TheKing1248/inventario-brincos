@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 1.1.1 (11/12/2026)
+
+**Correção:** o comando de nova versão traz antes as alterações feitas direto no GitHub
+
+
 ## 1.1.0 (11/12/2026)
 
 **Recurso novo:** aplicativo empacotado para macOS (.app e .dmg), versões numeradas e comando único para gerar cada versão

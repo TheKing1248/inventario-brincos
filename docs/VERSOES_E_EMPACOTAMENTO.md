@@ -12,7 +12,7 @@ Pelo terminal, o mesmo comando é:
 .venv/bin/python ferramentas/nova_versao.py recurso "relatório por lote"
 ```
 
-O que acontece, nesta ordem:
+Antes de começar, ele traz as alterações que estiverem no GitHub e ainda não estiverem no computador (por exemplo, uma edição do README feita no site). Depois, nesta ordem:
 
 1. **Testes:** roda a suíte inteira. Se um teste falhar, para aqui e nada muda.
 2. **Número:** troca `VERSAO` em `inventario/__init__.py` e anota a mudança no topo de [VERSOES.md](../VERSOES.md).

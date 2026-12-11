@@ -12,7 +12,8 @@ opções:
     --sem-enviar     não envia ao GitHub (só commit e etiqueta locais)
     --rodape TEXTO   linha extra no fim da mensagem do commit
 
-O que acontece, nesta ordem (qualquer falha desfaz a troca de número e para tudo):
+Antes de tudo, traz as alterações que estiverem no GitHub e ainda não estiverem aqui.
+O que acontece depois, nesta ordem (qualquer falha desfaz a troca de número e para tudo):
     1. roda todos os testes;
     2. troca o número em inventario/__init__.py e anota a mudança em VERSOES.md;
     3. empacota com o PyInstaller  ->  dist/Inventario de Brincos.app;
@@ -126,6 +127,25 @@ def main():
         raise SystemExit("Diga em uma frase o que mudou.")
     if sys.platform != "darwin":
         raise SystemExit("O empacotamento para macOS só funciona num Mac.")
+
+    if not a.sem_enviar:
+        # alterações feitas direto no GitHub (por exemplo, uma edição do README no site) entram antes,
+        # senão o envio do final seria recusado
+        try:
+            git("fetch", "-q", "origin")
+            if git("rev-list", "--count", "HEAD..@{upstream}", capturar=True) != "0":
+                if git("status", "--porcelain", capturar=True):
+                    git("stash", "-q", "--include-untracked")
+                    try:
+                        git("merge", "-q", "--no-edit", "@{upstream}")
+                    finally:
+                        git("stash", "pop", "-q")
+                else:
+                    git("merge", "-q", "--no-edit", "@{upstream}")
+                print("Alterações que estavam no GitHub foram trazidas para cá.")
+        except RuntimeError as erro:
+            raise SystemExit(f"Não consegui juntar as alterações do GitHub ({erro}). Resolva isso antes "
+                             "de gerar a versão, ou use --sem-enviar.")
 
     print("1/6  Testes")
     if rodar([sys.executable, "-W", "ignore", "-m", "unittest", "discover", "-s", "testes", "-t", "."],
