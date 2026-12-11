@@ -1,0 +1,15 @@
+# Versões
+
+Cada versão tem um número `GRANDE.RECURSO.CORRECAO`, uma etiqueta no git (`v1.2.3`) e um instalador para macOS.
+As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma versão: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md).
+
+<!-- versões novas entram aqui -->
+
+## 1.1.0 (11/12/2026)
+
+**Recurso novo:** aplicativo empacotado para macOS (.app e .dmg), versões numeradas e comando único para gerar cada versão
+
+
+## 1.0 (11/12/2026)
+
+Primeira versão: leitura por bastão BLE, modos Entrada, Saída e Conferência, brincos com chip e visuais, relatórios, integridade, backup, recuperação após travamento. Rodava só pelo código-fonte, sem aplicativo empacotado.

@@ -1,0 +1,8 @@
+# Só para gerar versões (empacotamento). O programa em si usa apenas requirements.txt.
+-r requirements.txt
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+altgraph==0.17.5
+macholib==1.16.4
+packaging==26.4
+setuptools==84.2.1

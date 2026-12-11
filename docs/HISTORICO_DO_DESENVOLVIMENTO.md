@@ -236,3 +236,17 @@ Achados corrigidos, cada um com teste novo:
 **Pedido:** documentação completa de tudo e publicação no GitHub.
 
 **Feito:** README e esta pasta `docs/`. O repositório traz só o código e a documentação: dados, banco, logs e ambientes virtuais ficam de fora (`.gitignore`).
+
+## 21. Versões e empacotamento para macOS
+
+**Pedido:** empacotar o programa a cada alteração, numerar as versões e fazer o controle de versão.
+
+**O que foi feito:**
+- `ferramentas/nova_versao.py` (e `Gerar nova versão.command`): testa, numera, empacota, autotesta o aplicativo, monta o `.dmg`, faz commit, etiqueta e envia.
+- Empacotamento com PyInstaller: `empacotamento/inventario.spec`, com ícone próprio e o texto de permissão de Bluetooth. O aplicativo pede o Bluetooth em nome próprio, sem depender do Terminal.
+- No aplicativo empacotado os dados ficam em `~/Library/Application Support/Inventário de Brincos/`. Os dados que existiam em `dados/` foram copiados para lá.
+- Histórico de versões em `VERSOES.md`.
+
+**Problema encontrado:** o aplicativo chamado `Inventário de Brincos.app` não abria ("Can't find a usable init.tcl"). Testando o mesmo pacote com outros nomes e pastas, a causa era o acento no nome do arquivo: o Tcl/Tk embutido não abre de um caminho com letra acentuada. Com o nome antigo a assinatura também saía inválida. **Correção:** o arquivo chama-se `Inventario de Brincos.app`; o nome com acento continua dentro do programa.
+
+Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).

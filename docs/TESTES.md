@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **57 testes** e leva cerca de 5 segundos.
+A suíte tem **61 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -97,3 +97,14 @@ A suíte tem **57 testes** e leva cerca de 5 segundos.
 
 - O processo morto com `SIGKILL` não abre janela. No macOS, um processo em segundo plano pode ficar esperando indefinidamente ao criar uma janela Tk. O fato de a janela gravar o marcador é conferido à parte, em `test_janela_grava_marcador`.
 - **O que não é coberto por testes automáticos:** o Bluetooth de verdade e a aparência das janelas. Esses foram verificados com o bastão real: conexão, leituras em conferência, finalização com verificação, selo e relatório.
+
+## `test_versao.py` (4 testes)
+
+| Teste | O que confere |
+|---|---|
+| `test_proxima_versao` | a numeração: correção, recurso e mudança grande |
+| `test_versao_do_programa_e_lida_e_esta_no_historico` | a versão do programa tem formato válido e está anotada em `VERSOES.md` |
+| `test_anotar_historico_poe_a_versao_nova_no_topo` | a entrada nova entra no topo do histórico |
+| `test_pasta_de_dados` | pasta `dados/` pelo código, `Application Support` no aplicativo empacotado |
+
+O aplicativo empacotado tem ainda o seu próprio autoteste (`--autoteste`), executado a cada versão gerada.

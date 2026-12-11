@@ -13,3 +13,7 @@ dados/
 *.log
 # macOS
 .DS_Store
+# empacotamento: pastas de trabalho e instaladores gerados
+build/
+dist/
+versoes/
