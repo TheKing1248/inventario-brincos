@@ -57,7 +57,7 @@ class App:
 
         root.title("Inventário de Brincos")
         root.geometry("1100x780")
-        root.minsize(900, 600)
+        root.minsize(1040, 640)
         tema.aplicar_estilos()
         self._montar()
 
@@ -96,27 +96,30 @@ class App:
 
     # ======================= montagem da tela =======================
     def _montar(self):
+        """A tela, de cima para baixo: bastão e menus · modo · sessão · painel da última leitura ·
+        digitação manual · abas. Todas as faixas usam a mesma margem lateral (tema.ESPACO)."""
         r = self.root
+        m = tema.ESPACO
         self._montar_barra_superior(r)
+        ttk.Separator(r).pack(fill="x")
         self._montar_modos(r)
 
-        inv = ttk.Frame(r, padding=(10, 0))
-        inv.pack(fill="x")
-        self.lbl_sessao = ttk.Label(inv, font=("Helvetica", 13))
+        sessao = ttk.Frame(r, padding=(m, 0, m, 6))
+        sessao.pack(fill="x")
+        self.lbl_sessao = ttk.Label(sessao, font=("Helvetica", 13))
         self.lbl_sessao.pack(side="left")
-        ttk.Button(inv, text="Finalizar sessão", command=self.finalizar_sessao).pack(side="right")
-        ttk.Button(inv, text="Nova sessão", command=self.nova_sessao).pack(side="right", padx=6)
+        ttk.Button(sessao, text="Finalizar sessão", command=self.finalizar_sessao).pack(side="right")
+        ttk.Button(sessao, text="Nova sessão", command=self.nova_sessao).pack(side="right", padx=6)
 
         self.painel = PainelLeitura(r)
-        self.painel.pack(fill="x", padx=10, pady=8)
+        self.painel.pack(fill="x", padx=m)
 
-        acoes = ttk.Frame(r, padding=(10, 0))
+        acoes = ttk.Frame(r, padding=(m, 8, m, 0))
         acoes.pack(fill="x")
-        ttk.Button(acoes, text="Cadastrar / editar este brinco (F2)", command=self._editar_ultima).pack(side="left")
-        ttk.Label(acoes, text="   Digitar brinco:").pack(side="left")
-        self.cb_tipo_manual = ttk.Combobox(acoes, width=8, state="readonly", values=("Chip", "Visual"))
+        ttk.Label(acoes, text="Digitar brinco:").pack(side="left")
+        self.cb_tipo_manual = ttk.Combobox(acoes, width=7, state="readonly", values=("Chip", "Visual"))
         self.cb_tipo_manual.set("Chip")
-        self.cb_tipo_manual.pack(side="left", padx=(4, 2))
+        self.cb_tipo_manual.pack(side="left", padx=(6, 2))
         self.cb_cor_manual = ttk.Combobox(acoes, width=9, state="readonly", values=identificacao.CORES_BRINCO)
         self.cb_cor_manual.set(self.config.get("cor_manual", identificacao.CORES_BRINCO[0]))
         self.cb_tipo_manual.bind("<<ComboboxSelected>>", lambda e: self._tipo_manual_mudou())
@@ -125,10 +128,12 @@ class App:
         self._acoes = acoes
         self.ent_manual.bind("<Return>", self._entrada_manual)
         ttk.Button(acoes, text="Registrar", command=self._entrada_manual).pack(side="left")
+        ttk.Button(acoes, text="Cadastrar / editar o último brinco (F2)",
+                   command=self._editar_ultima).pack(side="right")
         r.bind("<F2>", lambda e: self._editar_ultima())
 
         self.abas = ttk.Notebook(r)
-        self.abas.pack(fill="both", expand=True, padx=10, pady=(8, 10))
+        self.abas.pack(fill="both", expand=True, padx=m, pady=(8, m))
         self.aba_leituras = AbaLeituras(self.abas, self)
         self.aba_cadastro = AbaCadastro(self.abas, self)
         self.aba_conferencia = AbaConferencia(self.abas, self)
@@ -138,57 +143,65 @@ class App:
             self.abas.add(aba, text=aba.titulo)
 
     def _montar_barra_superior(self, r):
-        topo = ttk.Frame(r, padding=(10, 8))
+        """Esquerda: o bastão (estado e os dois botões dele). Direita: relatórios, banco e opções."""
+        topo = ttk.Frame(r, padding=(tema.ESPACO, 8))
         topo.pack(fill="x")
         self.lbl_conexao = tk.Label(topo, text="○ Bastão desconectado", fg=tema.COR_NEUTRA,
                                     font=("Helvetica", 14, "bold"))
         self.lbl_conexao.pack(side="left")
-        ttk.Button(topo, text="📁 Banco de dados", command=lambda: banco_dados.abrir(self)).pack(side="right", padx=(6, 0))
-        ttk.Button(topo, text="📄 Relatórios", command=lambda: relatorios.abrir(self)).pack(side="right", padx=(6, 0))
-        ttk.Button(topo, text="Desconectar", command=self.desconectar_bastao).pack(side="right")
-        ttk.Button(topo, text="Procurar bastão", command=self.procurar_bastao).pack(side="right", padx=6)
+        ttk.Button(topo, text="Procurar bastão", command=self.procurar_bastao).pack(side="left", padx=(14, 6))
+        ttk.Button(topo, text="Desconectar", command=self.desconectar_bastao).pack(side="left")
+
         self.var_som = tk.BooleanVar(value=self.config.get("som", True))
         self.var_pedir = tk.BooleanVar(value=self.config.get("pedir_cadastro", False))
         self.var_debug = tk.BooleanVar(value=self.config.get("debug", False))
-        ttk.Checkbutton(topo, text="Modo debug", variable=self.var_debug,
-                        command=self._alternar_debug).pack(side="right", padx=8)
-        ttk.Checkbutton(topo, text="Som", variable=self.var_som, command=self.salvar_config).pack(side="right", padx=8)
-        ttk.Checkbutton(topo, text="Pedir cadastro ao ler brinco novo", variable=self.var_pedir,
-                        command=self.salvar_config).pack(side="right", padx=8)
+        bt_opcoes = ttk.Menubutton(topo, text="⚙️ Opções")
+        menu = tk.Menu(bt_opcoes, tearoff=False)
+        menu.add_checkbutton(label="Som a cada leitura", variable=self.var_som, command=self.salvar_config)
+        menu.add_checkbutton(label="Pedir cadastro ao ler brinco novo", variable=self.var_pedir,
+                             command=self.salvar_config)
+        menu.add_separator()
+        menu.add_checkbutton(label="Modo debug (mostrar tudo o que o programa faz)", variable=self.var_debug,
+                             command=self._alternar_debug)
+        bt_opcoes["menu"] = menu
+        self.menu_opcoes = menu
+        bt_opcoes.pack(side="right")
+        ttk.Button(topo, text="📁 Banco de dados", command=lambda: banco_dados.abrir(self)).pack(side="right", padx=6)
+        ttk.Button(topo, text="📄 Relatórios", command=lambda: relatorios.abrir(self)).pack(side="right")
 
     def _montar_modos(self, r):
-        caixa = ttk.LabelFrame(r, text=" O que fazer com cada brinco lido ", padding=(10, 4))
-        caixa.pack(fill="x", padx=10, pady=(0, 6))
-        self.var_modo = tk.StringVar(value=self.config.get("modo", "conferencia"))
-        linha = ttk.Frame(caixa)
+        """Uma linha só: os três modos à esquerda e, ao lado, a opção do modo escolhido."""
+        linha = ttk.Frame(r, padding=(tema.ESPACO, 8, tema.ESPACO, 6))
         linha.pack(fill="x")
+        self.var_modo = tk.StringVar(value=self.config.get("modo", "conferencia"))
+        ttk.Label(linha, text="Modo:", font=("Helvetica", 13)).pack(side="left", padx=(0, 8))
         for modo in estoque.MODOS:
             ttk.Radiobutton(linha, text=tema.MODOS[modo][0], value=modo, variable=self.var_modo,
-                            style="Modo.TRadiobutton", command=self.trocar_modo).pack(side="left", padx=(0, 24))
-        opcoes = ttk.Frame(caixa)
-        opcoes.pack(fill="x", pady=(2, 0))
+                            style="Modo.TRadiobutton", command=self.trocar_modo).pack(side="left", padx=(0, 16))
+        ttk.Separator(linha, orient="vertical").pack(side="left", fill="y", padx=(4, 14), pady=4)
+        opcoes = ttk.Frame(linha)
+        opcoes.pack(side="left", fill="x", expand=True)
         lotes, locais = self.db.lotes_e_locais()
 
         self.op_entrada = ttk.Frame(opcoes)
-        ttk.Label(self.op_entrada, text="Brincos novos entram no lote:").pack(side="left")
-        self.cb_ent_lote = ttk.Combobox(self.op_entrada, width=14, values=lotes)
+        ttk.Label(self.op_entrada, text="Adiciona ao estoque. Brincos novos entram no lote:").pack(side="left")
+        self.cb_ent_lote = ttk.Combobox(self.op_entrada, width=12, values=lotes)
         self.cb_ent_lote.set(self.config.get("entrada_lote", ""))
         self.cb_ent_lote.pack(side="left", padx=4)
         ttk.Label(self.op_entrada, text="local:").pack(side="left")
-        self.cb_ent_local = ttk.Combobox(self.op_entrada, width=14, values=locais)
+        self.cb_ent_local = ttk.Combobox(self.op_entrada, width=12, values=locais)
         self.cb_ent_local.set(self.config.get("entrada_local", ""))
         self.cb_ent_local.pack(side="left", padx=4)
-        ttk.Label(self.op_entrada, text="(opcional)").pack(side="left")
+        ttk.Label(self.op_entrada, text="(opcional)", style="Discreto.TLabel").pack(side="left")
 
         self.op_saida = ttk.Frame(opcoes)
-        ttk.Label(self.op_saida, text="Motivo da saída:").pack(side="left")
-        self.cb_motivo = ttk.Combobox(self.op_saida, width=14, values=estoque.MOTIVOS_SAIDA, state="readonly")
+        ttk.Label(self.op_saida, text="Remove do estoque. Motivo da saída:").pack(side="left")
+        self.cb_motivo = ttk.Combobox(self.op_saida, width=12, values=estoque.MOTIVOS_SAIDA, state="readonly")
         self.cb_motivo.set(self.config.get("motivo_saida", "removido"))
         self.cb_motivo.pack(side="left", padx=4)
 
         self.op_conf = ttk.Frame(opcoes)
-        ttk.Label(self.op_conf, text="Leia todos os brincos em sequência. Ao finalizar, "
-                                     "o programa mostra o que está faltando no estoque.").pack(side="left")
+        ttk.Label(self.op_conf, text="Não muda o estoque. Leia tudo; ao finalizar, veja o que falta.").pack(side="left")
         for cb in (self.cb_ent_lote, self.cb_ent_local, self.cb_motivo):
             cb.bind("<<ComboboxSelected>>", lambda e: self.salvar_config())
             cb.bind("<FocusOut>", lambda e: self.salvar_config())

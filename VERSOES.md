@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 1.2.0 (11/12/2026)
+
+**Recurso novo:** interface reorganizada, seleção e exclusão de vários brincos no Cadastro, tabelas ordenáveis e seleção que não se perde a cada leitura
+
+
 ## 1.1.1 (11/12/2026)
 
 **Correção:** o comando de nova versão traz antes as alterações feitas direto no GitHub

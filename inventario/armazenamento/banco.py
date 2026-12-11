@@ -121,6 +121,13 @@ class Banco:
         self.con.execute("DELETE FROM brincos WHERE tag=?", (tag,))
         self._gravar()
 
+    def excluir_brincos(self, tags):
+        """Exclui vários brincos do cadastro de uma vez: ou saem todos, ou nenhum."""
+        with self.transacao():
+            for tag in tags:
+                self.excluir_brinco(tag)
+        return len(tags)
+
     def listar_brincos(self, busca="", tipo=""):
         """Brincos que contêm o texto buscado; tipo='' traz os dois tipos."""
         busca = f"%{busca.strip().replace(' ', '')}%"

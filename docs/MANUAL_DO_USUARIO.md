@@ -51,33 +51,46 @@ Nenhuma leitura que apareceu na tela se perde. Se o último brinco lido antes da
 ## 2. A janela principal
 
 ```
-┌────────────────────────────────────────────────────────────────────┐
-│ ● Conectado: RFID_UART  [ ]Pedir cadastro [x]Som [ ]Modo debug     │  barra superior
-│        [Procurar bastão] [Desconectar] [📄 Relatórios] [📁 Banco]  │
-├────────────────────────────────────────────────────────────────────┤
-│ O que fazer com cada brinco lido:                                  │  modos
-│ (•) ➕ Entrada   ( ) ➖ Saída   ( ) 🔍 Conferência                 │
-│ opções do modo (lote/local, motivo da saída…)                      │
-│ Sessão aberta: …                     [Nova sessão] [Finalizar]     │
-├────────────────────────────────────────────────────────────────────┤
-│   901 025000195597                          │    12                │  painel da
-│   ADICIONADO ao estoque · Lote A            │  lidos nesta sessão  │  última leitura
-│                                             │  Em estoque: 340     │
-├────────────────────────────────────────────────────────────────────┤
-│ [Cadastrar/editar (F2)]  Digitar brinco: [Chip ▾][cor ▾][____] [Registrar] │
-├────────────────────────────────────────────────────────────────────┤
-│ Leituras | Cadastro | Conferência | Sessões | Monitor              │  abas
-└────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────┐
+│ ● Conectado: RFID_UART [Procurar bastão] [Desconectar]                 │  bastão e menus
+│                              [📄 Relatórios] [📁 Banco] [⚙️ Opções ▾]  │
+├────────────────────────────────────────────────────────────────────────┤
+│ Modo: (•) ➕ Entrada  ( ) ➖ Saída  ( ) 🔍 Conferência │ opção do modo │  modo
+│ Sessão aberta: …                     [Nova sessão] [Finalizar sessão]  │  sessão
+├────────────────────────────────────────────────────────────────────────┤
+│   901 025000195597                          │    12                    │  painel da
+│   ADICIONADO ao estoque · Lote A            │  adicionados             │  última leitura
+│                                             │  Em estoque: 340         │
+├────────────────────────────────────────────────────────────────────────┤
+│ Digitar brinco: [Chip ▾][cor ▾][____] [Registrar]   [Cadastrar/editar o último brinco (F2)] │
+├────────────────────────────────────────────────────────────────────────┤
+│ Leituras da sessão | Cadastro | Conferência | Sessões anteriores | Monitor │  abas
+└────────────────────────────────────────────────────────────────────────┘
 ```
+
+A tela é lida de cima para baixo: primeiro o bastão, depois o modo e a sessão, o painel grande com a última leitura e, embaixo, as abas com as listas.
 
 ### Barra superior
 
 - **Situação do bastão:** procurando, conectando, conectado ou desconectado. Se o bastão desligar ou sair do alcance, o programa tenta reconectar sozinho.
 - **Procurar bastão:** procura aparelhos Bluetooth por 8 segundos e mostra a lista para você escolher. O escolhido fica salvo para as próximas vezes.
-- **Som:** liga ou desliga os sons de cada leitura.
-- **Pedir cadastro ao ler brinco novo:** quando um brinco novo é lido, abre a janela de cadastro.
-- **Modo debug**, **📄 Relatórios** e **📁 Banco de dados:** explicados adiante.
-- **Cadastrar / editar este brinco (F2):** abre o cadastro do último brinco lido.
+- **📄 Relatórios** e **📁 Banco de dados:** explicados adiante.
+- **⚙️ Opções:** um menu com três itens de ligar e desligar:
+  - **Som a cada leitura;**
+  - **Pedir cadastro ao ler brinco novo:** quando um brinco novo é lido, abre a janela de cadastro;
+  - **Modo debug:** explicado adiante.
+
+### Modo e sessão
+
+- **Modo:** Entrada, Saída ou Conferência. Ao lado aparece só a opção do modo escolhido (lote e local na Entrada, motivo na Saída).
+- **Cadastrar / editar o último brinco (F2):** abre o cadastro do último brinco lido.
+
+### As tabelas
+
+Vale para todas as abas:
+
+- **Ordenar:** clique no título de uma coluna para ordenar por ela. Clique de novo para inverter. Uma seta no título mostra a ordem.
+- **Seleção:** a linha selecionada fica azul e continua selecionada mesmo quando chegam leituras novas.
 
 ### O painel da última leitura
 
@@ -150,7 +163,7 @@ O campo também aceita chips digitados, se o bastão falhar: troque para **Chip*
 | Aba | Conteúdo |
 |---|---|
 | **Leituras** | brincos lidos na sessão atual, com resultado, horário e quantas vezes foram lidos |
-| **Cadastro** | todos os brincos; busca por número, descrição, lote, local ou cor; filtro por tipo; **F2** ou duplo clique para editar; importar e exportar planilha |
+| **Cadastro** | todos os brincos; busca por número, descrição, lote, local ou cor; filtro por tipo; duplo clique ou **Editar** para alterar; **Novo**; excluir um ou vários; importar e exportar planilha CSV |
 | **Conferência** | resultado da última conferência, com filtros e exportação |
 | **Sessões** | histórico de todas as sessões; selecione e clique em **Abrir** para ver, conferir ou continuar uma sessão antiga |
 | **Monitor** | o texto bruto que chega do bastão, útil para diagnóstico |
@@ -161,6 +174,18 @@ O campo também aceita chips digitados, se o bastão falhar: troque para **Chip*
 - **Importar:** aceita CSV separado por `;`, `,` ou tabulação. As colunas são reconhecidas pelo nome no cabeçalho: brinco, número, descrição, lote, local, situação, cor, tipo, observação. Sem cabeçalho, a primeira coluna é tratada como o número do brinco.
   - Uma linha sem chip, mas com número e cor da lista, vira brinco visual.
   - A importação é "tudo ou nada": se der erro no meio, nada é gravado.
+
+### Selecionar e excluir vários brincos no Cadastro
+
+- **Um brinco:** clique na linha.
+- **Vários seguidos:** clique no primeiro e, segurando **Shift**, clique no último.
+- **Vários salteados:** segure **Cmd** e clique em cada um.
+- **Todos os da lista:** botão **Selecionar todos** ou **Cmd+A**. Use antes a busca ou o filtro de tipo para ficar só com os que interessam.
+- **Limpar seleção:** tira a marcação de todos.
+
+A linha de cima mostra quantos estão selecionados. O botão **Excluir** muda para "Excluir N selecionados", mostra a lista e pede confirmação antes de apagar. A tecla **Delete** faz o mesmo. As leituras antigas desses brincos continuam guardadas.
+
+**Editar** só fica disponível com um único brinco selecionado.
 
 ## 6. Relatórios (📄)
 

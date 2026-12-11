@@ -13,29 +13,31 @@ class AbaLeituras(ttk.Frame):
     titulo = "Leituras da sessão"
 
     def __init__(self, pai, app):
-        super().__init__(pai, padding=6)
+        super().__init__(pai, padding=8)
         self.app = app
         barra = ttk.Frame(self)
         barra.pack(fill="x", pady=(0, 6))
-        ttk.Label(barra, text="Brincos lidos nesta sessão. Duplo clique numa linha para cadastrar/editar.").pack(side="left")
+        ttk.Label(barra, text="Brincos lidos nesta sessão, o mais recente primeiro. Duplo clique abre o cadastro.",
+                  style="Discreto.TLabel").pack(side="left")
         ttk.Button(barra, text="Exportar planilha", command=self.exportar).pack(side="right")
         self.tv = tema.criar_tabela(self, ("Brinco", "Resultado", "Nº visual", "Descrição", "Lote", "Local",
                                            "Leituras", "Primeira", "Última"),
-                                    (160, 170, 70, 180, 80, 100, 60, 115, 115))
+                                    (140, 175, 60, 115, 55, 75, 55, 108, 108))
         self.tv.bind("<Double-1>", lambda e: app.editar_selecionado(self.tv))
 
     def atualizar(self):
         app = self.app
-        tema.limpar(self.tv)
         linhas = app.db.leituras_sessao(app.sessao_id) if app.sessao_id else []
+        conteudo = []
         for l in linhas:
             res = tema.RESULTADOS.get(l["resultado"] or "")
             texto = res[2] if res else ("" if l["cadastrado"] else "NÃO CADASTRADO")
             estilo = res[3] if res else ("" if l["cadastrado"] else "novo")
-            self.tv.insert("", "end", iid=l["tag"], values=(formatar(l["tag"]), texto, l["numero_visual"] or "",
-                                              l["descricao"] or "", l["lote"] or "", l["local"] or "",
-                                              l["vezes"], data_br(l["primeira"]), data_br(l["ultima"])),
-                           tags=(estilo,) if estilo else ())
+            conteudo.append((l["tag"], (formatar(l["tag"]), texto, l["numero_visual"] or "",
+                                        l["descricao"] or "", l["lote"] or "", l["local"] or "",
+                                        l["vezes"], data_br(l["primeira"]), data_br(l["ultima"])),
+                             (estilo,) if estilo else ()))
+        tema.preencher(self.tv, conteudo)
         modo = app.var_modo.get()
         com_efeito = sum(1 for l in linhas if l["resultado"] in EFEITO_DO_MODO[modo])
         app.painel.contador(com_efeito, tema.MODOS[modo][2], len(linhas))

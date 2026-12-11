@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **61 testes** e leva cerca de 5 segundos.
+A suíte tem **65 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -80,6 +80,10 @@ A suíte tem **61 testes** e leva cerca de 5 segundos.
 | `test_relatorio_so_com_confirmacao` | "não" → nenhum relatório; "sim" → relatório emitido |
 | `test_carrega_e_entrega_preparacao` | tela inicial carrega e entrega a escolha de modo |
 | `test_banco_ilegivel_oferece_restaurar` | com o banco ilegível, a tela inicial oferece restaurar e depois continua o início |
+| `test_cadastro_seleciona_varios_e_a_leitura_nao_desmarca` | seleção de vários brincos, contador e botões; uma leitura nova não desfaz a seleção |
+| `test_cadastro_exclui_os_selecionados_de_uma_vez` | a exclusão pede confirmação com a quantidade e apaga só os selecionados |
+| `test_tabela_ordena_pelo_titulo_e_mantem_a_ordem` | ordenar pelo título da coluna, inverter, manter após atualizar; números e datas em ordem certa |
+| `test_menu_opcoes_liga_e_desliga` | os itens do menu Opções mudam e salvam a configuração |
 | `test_novo_com_numero_existente_nao_apaga_o_cadastro` | **Novo** com número já cadastrado avisa e não grava por cima |
 | `test_fechamento_silencioso_e_unico` | fechamento a pedido do sistema não abre perguntas, marca o fechamento normal e ignora um segundo pedido |
 | `test_sinal_do_sistema_fecha_direito` | um `SIGHUP` de verdade (como fechar a janela do Terminal) leva ao fechamento limpo |

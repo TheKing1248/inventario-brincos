@@ -133,6 +133,67 @@ class TestInterface(unittest.TestCase):
             app._encerrar_sessao(verificar=False)
         self.assertEqual(len(os.listdir(app.config["pasta_relatorios"])), 1, "usuário disse sim: emitido")
 
+    def test_cadastro_seleciona_varios_e_a_leitura_nao_desmarca(self):
+        app = self.app
+        tags = [f"90102500000000{i}" for i in range(1, 6)]
+        for t in tags:
+            app.db.salvar_brinco(t, descricao=t[-1])
+        app.atualizar_tudo()
+        aba = app.aba_cadastro
+        self.assertEqual(str(aba.tv.cget("selectmode")), "extended")
+        aba.tv.selection_set(tags[1:4])
+        self.root.update()
+        self.assertIn("3 selecionado(s)", aba.lbl_total.cget("text"))
+        self.assertIn("Excluir 3", aba.bt_excluir.cget("text"))
+        self.assertTrue(aba.bt_editar.instate(["disabled"]), "editar só com um brinco selecionado")
+        self.ler(tags[0])                    # uma leitura refaz as tabelas: a seleção tem de ficar
+        self.assertEqual(sorted(aba.tv.selection()), tags[1:4])
+
+    def test_cadastro_exclui_os_selecionados_de_uma_vez(self):
+        app = self.app
+        tags = [f"90102500000000{i}" for i in range(1, 6)]
+        for t in tags:
+            app.db.salvar_brinco(t)
+        app.atualizar_tudo()
+        aba = app.aba_cadastro
+        aba.tv.selection_set(tags[1:4])
+        with mock.patch("inventario.interface.abas.cadastro.messagebox.askyesno", return_value=False) as pergunta:
+            aba.excluir()
+        self.assertIn("Excluir 3 brincos", pergunta.call_args[0][1])
+        self.assertEqual(app.db.contagens()[0], 5, "sem confirmar, nada é excluído")
+        with mock.patch("inventario.interface.abas.cadastro.messagebox.askyesno", return_value=True):
+            aba.excluir()
+        self.assertEqual([b["tag"] for b in app.db.listar_brincos()], [tags[0], tags[4]])
+        self.assertEqual(aba.tv.selection(), ())
+        aba.selecionar_todos()
+        self.assertEqual(len(aba.tv.selection()), 2)
+
+    def test_tabela_ordena_pelo_titulo_e_mantem_a_ordem(self):
+        from inventario.interface import tema
+        app = self.app
+        for t, nome in (("901025000000001", "Zebu"), ("901025000000002", "Amora"), ("901025000000003", "Mimosa")):
+            app.db.salvar_brinco(t, descricao=nome)
+        app.atualizar_tudo()
+        tv = app.aba_cadastro.tv
+        tema.ordenar(tv, "Descrição")
+        self.assertEqual([tv.set(i, "Descrição") for i in tv.get_children()], ["Amora", "Mimosa", "Zebu"])
+        tema.ordenar(tv, "Descrição")
+        self.assertEqual([tv.set(i, "Descrição") for i in tv.get_children()], ["Zebu", "Mimosa", "Amora"])
+        app.atualizar_tudo()                 # a ordem escolhida continua depois de atualizar
+        self.assertEqual([tv.set(i, "Descrição") for i in tv.get_children()], ["Zebu", "Mimosa", "Amora"])
+        self.assertEqual(tema.cabecalhos(tv)[4], "Descrição", "a seta da ordenação não vai para a planilha")
+        self.assertLess(tema._chave_de_ordem("9"), tema._chave_de_ordem("10"))
+        self.assertLess(tema._chave_de_ordem("31/01/2026 10:00"), tema._chave_de_ordem("01/02/2026 09:00"))
+
+    def test_menu_opcoes_liga_e_desliga(self):
+        app = self.app
+        antes = app.var_som.get()
+        app.menu_opcoes.invoke(0)                       # "Som a cada leitura"
+        self.assertEqual(app.var_som.get(), not antes)
+        self.assertEqual(app.config["som"], not antes)
+        app.menu_opcoes.invoke(1)                       # "Pedir cadastro ao ler brinco novo"
+        self.assertTrue(app.config["pedir_cadastro"])
+
     def test_novo_com_numero_existente_nao_apaga_o_cadastro(self):
         app = self.app
         app.db.salvar_brinco("901025000000005", descricao="Mimosa", lote="A")

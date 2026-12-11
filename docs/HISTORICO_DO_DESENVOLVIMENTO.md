@@ -250,3 +250,21 @@ Achados corrigidos, cada um com teste novo:
 **Problema encontrado:** o aplicativo chamado `Inventário de Brincos.app` não abria ("Can't find a usable init.tcl"). Testando o mesmo pacote com outros nomes e pastas, a causa era o acento no nome do arquivo: o Tcl/Tk embutido não abre de um caminho com letra acentuada. Com o nome antigo a assinatura também saía inválida. **Correção:** o arquivo chama-se `Inventario de Brincos.app`; o nome com acento continua dentro do programa.
 
 Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
+
+## 22. Interface reorganizada e seleção no Cadastro
+
+**Pedido:** melhorar a interface, organizar a disposição dos itens e corrigir a seleção na aba Cadastro (não dava para escolher quais brincos excluir).
+
+**Causas do problema de seleção**, vistas numa foto da janela real:
+- a tabela só aceitava uma linha selecionada, e **Excluir** apagava só a primeira;
+- a cada leitura as tabelas eram apagadas e refeitas, o que desmarcava tudo;
+- com a janela no tamanho padrão, o botão **Novo** ficava espremido, sem texto;
+- a linha selecionada tinha pouco contraste.
+
+**O que mudou:**
+- Cadastro: seleção de vários (Shift, Cmd, Cmd+A, **Selecionar todos**, **Limpar seleção**), contador de selecionados, **Excluir N selecionados** com confirmação, tecla Delete. `Banco.excluir_brincos` apaga todos numa transação.
+- `tema.preencher` substitui "limpar e inserir" em todas as abas: mantém seleção, rolagem e ordenação.
+- Ordenação por clique no título da coluna, em todas as tabelas.
+- Tela: bastão e seus botões à esquerda; Relatórios, Banco de dados e o menu **Opções** (Som, Pedir cadastro, Modo debug) à direita; modo e opção do modo numa linha só; painel um pouco mais baixo, para sobrar espaço para as listas; mesma margem em todas as faixas.
+- Botões das abas reagrupados para caber no tamanho mínimo da janela (1040×640), conferido por foto em cada aba.
+

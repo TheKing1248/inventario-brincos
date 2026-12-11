@@ -9,9 +9,10 @@ class AbaMonitor(ttk.Frame):
     titulo = "Monitor do bastão"
 
     def __init__(self, pai, app):
-        super().__init__(pai, padding=6)
+        super().__init__(pai, padding=8)
         ttk.Label(self, text="Tudo o que o bastão envia aparece aqui. "
-                             "Para ver ainda mais detalhes, ligue o Modo debug.").pack(anchor="w")
+                             "Para ver ainda mais detalhes, ligue o Modo debug (menu Opções).",
+                  style="Discreto.TLabel").pack(anchor="w", pady=(0, 6))
         self.txt = tk.Text(self, height=10, font=("Menlo", 12), state="disabled")
         self.txt.pack(fill="both", expand=True)
 
