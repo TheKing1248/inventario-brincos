@@ -50,6 +50,15 @@ O_QUE_O_ENTER_FAZ = {
 }
 
 
+def em_maiusculas(var):
+    """Faz o campo mostrar em maiúsculas o que for digitado (r08 aparece R08, como é gravado)."""
+    def ajustar(*_):
+        texto = var.get()
+        if texto != texto.upper():
+            var.set(texto.upper())
+    var.trace_add("write", ajustar)
+
+
 def abrir(app, pai=None, sessao=False):
     """Abre a janela (uma por vez) e devolve o objeto que a controla."""
     if app.dialogo_aberto:
@@ -110,6 +119,7 @@ class CadastroRapido:
         self.lbl_numero = ttk.Label(frm, font=("Helvetica", 12))
         self.lbl_numero.pack(anchor="w", pady=(14, 2))
         self.var_numero = tk.StringVar()
+        em_maiusculas(self.var_numero)
         self.ent = tk.Entry(frm, textvariable=self.var_numero, font=("Menlo", 34), justify="center", width=18)
         self.ent.pack(fill="x")
 
@@ -205,7 +215,7 @@ class CadastroRapido:
 
     def _pintar_cores(self):
         visual = self.tipo == ID.VISUAL
-        self.lbl_numero.config(text=f"Número gravado no brinco  ·  cor: {self.cor}" if visual
+        self.lbl_numero.config(text=f"Número gravado no brinco (pode ter letras, ex.: R08)  ·  cor: {self.cor}" if visual
                                else "Número do chip (15 dígitos)")
         for cor, a in self.amostras.items():
             fundo, texto = CORES_TELA[cor]
@@ -420,6 +430,8 @@ class JanelaLote:
         ttk.Label(frm, text="Número inicial").grid(row=0, column=0, sticky="w")
         ttk.Label(frm, text="Número final").grid(row=0, column=1, sticky="w", padx=(12, 0))
         self.var_inicial, self.var_final = tk.StringVar(), tk.StringVar()
+        em_maiusculas(self.var_inicial)
+        em_maiusculas(self.var_final)
         self.ent_inicial = tk.Entry(frm, textvariable=self.var_inicial, font=fonte, width=10, justify="center")
         self.ent_inicial.grid(row=1, column=0)
         self.ent_final = tk.Entry(frm, textvariable=self.var_final, font=fonte, width=10, justify="center")
@@ -476,7 +488,8 @@ class JanelaLote:
             numeros = self.faixa()
         except ValueError as erro:
             vazio = not (self.var_inicial.get().strip() and self.var_final.get().strip())
-            self.lbl_previa.config(text="Digite o número inicial e o final." if vazio else str(erro),
+            self.lbl_previa.config(text="Digite o número inicial e o final (ex.: 0001 a 0100, ou R08 a R50)."
+                                   if vazio else str(erro),
                                    bg=tema.COR_NEUTRA if vazio else tema.COR_ERRO)
             self.bt_inserir.state(["disabled"])
             return

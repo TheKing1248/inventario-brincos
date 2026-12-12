@@ -353,3 +353,14 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 - janelinha **Inserir em lote** (F4 na janela "Digitar brincos"), com prévia do que será inserido enquanto se digita;
 - `App.registrar_lote`: todas as leituras do lote numa transação só, com a tela atualizada uma vez no fim. Mil brincos levam cerca de 0,2 s;
 - cada brinco do lote entra na lista da janela e pode ser apagado; pela aba Cadastro, o lote só cadastra e pula os existentes.
+
+## 30. Números com letra, também no lote
+
+**Pedido:** alguns brincos têm numeração que começa com uma letra; aceitar letras na digitação e no lote (há um lote de R08 a R50).
+
+**O que já valia:** o número de um brinco visual sempre aceitou letras e algarismos (até 20). O que não aceitava letras era a faixa do lote.
+
+**O que mudou (1.6.1):**
+- `identificacao.faixa_de_numeros` separa as letras da frente da parte numérica do fim: as letras são mantidas e só o número varia. As letras do inicial e do final têm de ser as mesmas; no final, podem ser omitidas;
+- os campos de número mostram em maiúsculas o que é digitado, como fica gravado;
+- a legenda do campo avisa que o número pode ter letras.

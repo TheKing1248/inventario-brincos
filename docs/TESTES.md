@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **81 testes** e leva cerca de 5 segundos.
+A suíte tem **83 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -84,6 +84,8 @@ A suíte tem **81 testes** e leva cerca de 5 segundos.
 | `test_cadastro_exclui_os_selecionados_de_uma_vez` | a exclusão pede confirmação com a quantidade e apaga só os selecionados |
 | `test_cadastro_rapido_insere_em_sequencia_so_com_o_teclado` | cadastro rápido: grava e esvazia o campo, troca de cor dando a volta na lista, recusa repetido e chip sem 15 dígitos sem abrir aviso, desfaz o último, aplica lote, lembra as escolhas ao reabrir |
 | `test_inserir_em_lote_na_sessao` | F4 abre o lote; a prévia mostra a faixa e acusa faixa inválida; cada brinco vira uma leitura; zeros à esquerda mantidos; o já lido conta como sem efeito; faixa grande demais não grava nada |
+| `test_brincos_com_letra_digitados_e_em_lote` | número com letra digitado em minúsculas aparece e é gravado em maiúsculas; lote de R08 a R50 insere 43; letras diferentes no inicial e no final são recusadas; a busca acha pelo número com letra |
+| `test_faixa_com_letras_na_frente` (em `test_identificacao.py`) | faixas com letras na frente, com e sem zeros, e final sem repetir a letra |
 | `test_inserir_em_lote_no_cadastro_pula_os_que_existem` | pelo cadastro, o lote não mexe em brinco existente, aplica o lote/local e não abre sessão |
 | `test_faixa_simples_e_com_zeros_a_esquerda`, `test_faixas_invalidas_explicam_o_motivo` (em `test_identificacao.py`) | geração da faixa de números e os motivos de recusa |
 | `test_cmd_q_passa_pelo_fechamento_normal` | o comando de sair do macOS (Cmd+Q, Dock) chama o fechamento normal do programa |

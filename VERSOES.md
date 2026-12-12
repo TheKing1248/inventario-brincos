@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 1.6.1 (11/12/2026)
+
+**Correção:** o lote aceita números com letra na frente (por exemplo R08 a R50) e os campos mostram em maiúsculas o que é digitado
+
+
 ## 1.6.0 (11/12/2026)
 
 **Recurso novo:** inserção de brincos em lote: número inicial, número final e cor (F4 na janela Digitar brincos)

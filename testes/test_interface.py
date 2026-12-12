@@ -440,6 +440,35 @@ class TestInterface(unittest.TestCase):
         self.assertEqual(j.cor, "Azul", "a janela fica na cor do lote")
         j.fechar()
 
+    def test_brincos_com_letra_digitados_e_em_lote(self):
+        app = self.app
+        app.var_modo.set("entrada")
+        app.trocar_modo()
+        j = app.digitar_brincos()
+        j.var_numero.set("r07")                     # digitado em minúsculas
+        self.assertEqual(j.var_numero.get(), "R07", "o campo mostra em maiúsculas")
+        j.inserir()
+        self.assertEqual(app.db.brinco("V-AMARELO-R07")["numero_visual"], "R07")
+        j.abrir_lote()
+        lote = j.janela_lote
+        lote.var_inicial.set("r08")
+        lote.var_final.set("R50")
+        self.assertEqual(lote.var_inicial.get(), "R08")
+        self.assertIn("43 brinco(s): Amarelo nº R08 a R50", lote.lbl_previa.cget("text"))
+        lote.var_final.set("S50")
+        self.assertIn("as letras têm de ser as mesmas", lote.lbl_previa.cget("text"))
+        lote.var_final.set("50")                    # sem repetir a letra
+        lote.confirmar()
+        self.assertEqual(app.db.em_estoque(), 44)
+        self.assertEqual(app.painel.lbl_info.cget("text"), "Amarelo nº R08 a Amarelo nº R50")
+        self.assertIn("Lote Amarelo nº R08 a R50: 43 adicionados", j.lbl_resultado.cget("text"))
+        numeros = [app.aba_cadastro.tv.set(i, "Nº visual") for i in app.aba_cadastro.tv.get_children()]
+        self.assertEqual(sorted(numeros)[:3], ["R07", "R08", "R09"])
+        app.aba_cadastro.var_busca.set("r5")        # a busca acha pelo número com letra
+        self.root.update()
+        self.assertEqual(len(app.aba_cadastro.tv.get_children()), 1)
+        j.fechar()
+
     def test_inserir_em_lote_no_cadastro_pula_os_que_existem(self):
         app = self.app
         app.db.salvar_brinco("V-VERDE-11", descricao="já existia", lote="X")

@@ -77,8 +77,20 @@ class TestFaixaDeNumeros(unittest.TestCase):
         self.assertEqual(ID.faixa_de_numeros(" 5 ", "5"), ["5"])
         self.assertEqual(ID.faixa_de_numeros("098", "1001")[-1], "1001", "o final pode ter mais algarismos")
 
+    def test_faixa_com_letras_na_frente(self):
+        faixa = ID.faixa_de_numeros("R08", "R50")
+        self.assertEqual((len(faixa), faixa[:3], faixa[-1]), (43, ["R08", "R09", "R10"], "R50"))
+        self.assertEqual(ID.faixa_de_numeros("r08", "50"), faixa, "minúsculas e final sem as letras também valem")
+        self.assertEqual(ID.faixa_de_numeros("AB9", "AB11"), ["AB9", "AB10", "AB11"])
+        self.assertEqual(ID.faixa_de_numeros("R098", "R101"), ["R098", "R099", "R100", "R101"])
+        self.assertEqual(ID.faixa_de_numeros("2A07", "2A09"), ["2A07", "2A08", "2A09"], "só o número do fim varia")
+        for numero in faixa:
+            self.assertEqual(ID.decompor_visual(ID.chave_visual("Azul", numero)), ("Azul", numero))
+
     def test_faixas_invalidas_explicam_o_motivo(self):
-        for inicial, final, trecho in (("", "10", "Informe"), ("A1", "A9", "algarismos"), ("10", "5", "menor"),
+        for inicial, final, trecho in (("", "10", "Informe"), ("R08", "RX", "algarismos"), ("10", "5", "menor"),
+                                       ("R08", "S50", "as letras têm de ser as mesmas"), ("8", "R50", "letras"),
+                                       ("R50", "R08", "menor"), ("A" * 19 + "8", "A" * 19 + "12", "comprido"),
                                        ("1", str(ID.LIMITE_DO_LOTE + 1), "máximo")):
             with self.assertRaises(ValueError) as erro:
                 ID.faixa_de_numeros(inicial, final)

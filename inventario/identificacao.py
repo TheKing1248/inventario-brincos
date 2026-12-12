@@ -41,25 +41,39 @@ def chave_visual(cor, numero):
 LIMITE_DO_LOTE = 5000        # brincos numa faixa só; acima disso é mais provável um erro de digitação
 
 
-def faixa_de_numeros(inicial, final):
-    """'0098', '0102' -> ['0098', '0099', '0100', '0101', '0102'].
+_PREFIXO_E_NUMERO = re.compile(r"^([0-9A-Z]*?)(\d+)$")
 
-    Os zeros à esquerda do número inicial são mantidos (0001 a 0100 dá 0001, 0002, …, 0100).
+
+def faixa_de_numeros(inicial, final):
+    """Os números de uma faixa, do inicial ao final.
+
+        '7', '12'       -> 7, 8, …, 12
+        '0098', '0102'  -> 0098, 0099, 0100, 0101, 0102     (zeros à esquerda mantidos)
+        'R08', 'R50'    -> R08, R09, …, R50                 (letras na frente mantidas)
+        'r08', '50'     -> R08, …, R50                      (no final, as letras podem ser omitidas)
+
+    O que varia é a parte numérica do fim; o que vem antes dela (as letras) tem de ser igual nos dois.
     Levanta ValueError, com a explicação para o usuário, se a faixa não fizer sentido."""
     inicial, final = normalizar_numero(inicial), normalizar_numero(final)
     if not inicial or not final:
         raise ValueError("Informe o número inicial e o número final.")
-    if not (inicial.isdigit() and final.isdigit()):
-        raise ValueError("Para inserir em lote, os números só podem ter algarismos.")
-    primeiro, ultimo = int(inicial), int(final)
+    m_ini, m_fim = _PREFIXO_E_NUMERO.match(inicial), _PREFIXO_E_NUMERO.match(final)
+    if not m_ini or not m_fim:
+        raise ValueError("Use só letras e algarismos, terminando em algarismos (ex.: 0150 ou R08).")
+    prefixo, digitos = m_ini.groups()
+    prefixo_final, digitos_final = m_fim.groups()
+    if prefixo_final and prefixo_final != prefixo:
+        raise ValueError(f"O inicial começa com “{prefixo or 'número'}” e o final com “{prefixo_final}”: "
+                         "as letras têm de ser as mesmas.")
+    primeiro, ultimo = int(digitos), int(digitos_final)
     if ultimo < primeiro:
         raise ValueError("O número final é menor que o inicial.")
     if ultimo - primeiro + 1 > LIMITE_DO_LOTE:
         raise ValueError(f"São {ultimo - primeiro + 1} brincos; o máximo por lote é {LIMITE_DO_LOTE}.")
-    largura = len(inicial) if inicial.startswith("0") else 0
-    if largura and len(final) > 20:
-        raise ValueError("O número final é comprido demais (até 20 algarismos).")
-    return [str(n).zfill(largura) for n in range(primeiro, ultimo + 1)]
+    largura = len(digitos) if digitos.startswith("0") else 0
+    if len(prefixo) + max(largura, len(digitos_final)) > 20:
+        raise ValueError("O número final é comprido demais (até 20 letras e algarismos).")
+    return [prefixo + str(n).zfill(largura) for n in range(primeiro, ultimo + 1)]
 
 
 def e_visual(chave):

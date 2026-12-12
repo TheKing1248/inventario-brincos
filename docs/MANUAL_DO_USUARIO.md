@@ -178,7 +178,9 @@ O resultado de cada brinco aparece numa faixa colorida na própria janela e na l
 3. Digite o **número final**. Se precisar, troque a **cor** com as setas.
 4. Confira a faixa azul, que mostra quantos brincos serão inseridos e de qual número a qual, e aperte **Enter**.
 
-Cada brinco do lote vale como um brinco digitado, no modo atual. Os zeros à esquerda do número inicial são mantidos: de 0098 a 0102 saem 0098, 0099, 0100, 0101 e 0102. O máximo é de 5.000 brincos por lote. Se a faixa não fizer sentido (final menor que o inicial, letras no número), a faixa fica vermelha com o motivo e nada é gravado. Depois do lote, a lista mostra o resultado de cada brinco, e qualquer um deles pode ser apagado. Pela aba Cadastro, o lote só cadastra, e pula os números que já existem nessa cor.
+Cada brinco do lote vale como um brinco digitado, no modo atual. Os zeros à esquerda do número inicial são mantidos: de 0098 a 0102 saem 0098, 0099, 0100, 0101 e 0102. O máximo é de 5.000 brincos por lote. Se a faixa não fizer sentido (final menor que o inicial, letras diferentes no inicial e no final), a faixa fica vermelha com o motivo e nada é gravado.
+
+**Números com letra.** O número do brinco pode ter letras, como R08. No lote, as letras da frente são mantidas e só a parte numérica varia: de **R08** a **R50** saem R08, R09, …, R50 (43 brincos). No número final a letra pode ser omitida (R08 a 50 dá o mesmo). Tanto faz digitar em maiúsculas ou minúsculas: o campo mostra e grava em maiúsculas. Depois do lote, a lista mostra o resultado de cada brinco, e qualquer um deles pode ser apagado. Pela aba Cadastro, o lote só cadastra, e pula os números que já existem nessa cor.
 
 **Apagar um brinco inserido.** Serve para corrigir um número digitado errado ou uma leitura feita por engano:
 
