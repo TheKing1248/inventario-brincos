@@ -268,3 +268,18 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 - Tela: bastão e seus botões à esquerda; Relatórios, Banco de dados e o menu **Opções** (Som, Pedir cadastro, Modo debug) à direita; modo e opção do modo numa linha só; painel um pouco mais baixo, para sobrar espaço para as listas; mesma margem em todas as faixas.
 - Botões das abas reagrupados para caber no tamanho mínimo da janela (1040×640), conferido por foto em cada aba.
 
+
+## 23. Cadastro rápido pelo teclado
+
+**Pedido:** abrir uma janela própria para inserir brincos; depois de digitar o número no teclado numérico, o Enter confirma; as setas escolhem a próxima cor; e já dá para digitar o próximo número. O objetivo é inserir com o mínimo de interação.
+
+**O que foi feito:** `interface/dialogos/cadastro_rapido.py`, aberto pelo botão **➕ Inserir brincos** da aba Cadastro (no lugar do antigo **Novo**).
+- Enter (comum ou numérico) grava, esvazia o campo e mantém o foco nele.
+- Setas trocam a cor; F2 alterna visual/chip; Cmd+Z desfaz o último; Esc fecha.
+- Nenhuma caixa de aviso: número repetido ou inválido aparece numa faixa vermelha e fica selecionado para ser corrigido por cima.
+- Lote e local opcionais valem para todos; tipo, cor, lote e local ficam guardados em `config.json`.
+- Enquanto a janela está aberta, o pedido automático de cadastro ao ler brinco novo fica suspenso, para não abrir outra janela por cima.
+
+**Como foi conferido:** além dos testes, um ensaio com a janela visível enviou as teclas de verdade (dígitos, dígitos do teclado numérico, Enter, Enter numérico, as quatro setas, Cmd+Z, F2, Esc) e a janela foi fotografada nos estados "gravou" e "recusou".
+
+**Limite conhecido:** nos testes automáticos a janela fica escondida e não recebe teclas; eles conferem que as teclas estão ligadas e chamam as mesmas funções.

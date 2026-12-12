@@ -55,7 +55,7 @@ inventario/
     ├── tema.py            cores, sons, textos de cada resultado, tabela padrão
     ├── util.py            datas, abrir no Finder, tocar som, escolher CSV
     ├── abas/              leituras, cadastro, conferência, histórico (sessões), monitor
-    └── dialogos/          editar brinco, escolher bastão, lidos fora do estoque,
+    └── dialogos/          editar brinco, cadastro rápido, escolher bastão, lidos fora do estoque,
                            banco de dados/backup, relatórios, debug
 ```
 
@@ -229,6 +229,7 @@ Para onde vai cada registro:
 | `endereco`, `nome` | bastão escolhido |
 | `som`, `pedir_cadastro`, `debug` | opções da barra |
 | `modo`, `entrada_lote`, `entrada_local`, `motivo_saida` | modo e opções |
+| `rapido_tipo`, `rapido_cor`, `rapido_lote`, `rapido_local` | últimas escolhas no cadastro rápido |
 | `pasta_backup`, `backup_auto`, `ultimo_backup` | backup |
 | `relatorio_sessao_auto`, `relatorio_geral_auto`, `abrir_relatorio`, `pasta_relatorios` | relatórios |
 | `mostrar_inicio`, `conectar_auto` | tela inicial |

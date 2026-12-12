@@ -38,7 +38,7 @@ class AbaCadastro(ttk.Frame):
         # 2ª linha: o que fazer com os brincos (esquerda) e planilhas (direita)
         acoes = ttk.Frame(self)
         acoes.pack(fill="x", pady=(0, 6))
-        ttk.Button(acoes, text="Novo", command=lambda: app.editar_brinco(None)).pack(side="left")
+        ttk.Button(acoes, text="➕ Inserir brincos", command=app.cadastro_rapido).pack(side="left")
         self.bt_editar = ttk.Button(acoes, text="Editar", command=self.editar)
         self.bt_editar.pack(side="left", padx=(6, 0))
         self.bt_excluir = ttk.Button(acoes, text="Excluir", command=self.excluir)

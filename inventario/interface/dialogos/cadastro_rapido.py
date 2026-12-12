@@ -1,0 +1,249 @@
+"""Janela "Cadastro rápido": inserir vários brincos em sequência, só com o teclado.
+
+    digitar o número  ->  Enter grava e já deixa o campo pronto para o próximo
+    setas             ->  trocam a cor (brinco visual)
+    F2                ->  alterna entre brinco visual e brinco com chip
+    Cmd/Ctrl+Z        ->  desfaz o último inserido
+    Esc               ->  fecha
+
+Nenhum aviso em janela separada: o resultado de cada inserção aparece na própria janela,
+para não ser preciso tirar a mão do teclado numérico.
+"""
+
+import logging
+import tkinter as tk
+from tkinter import ttk
+
+from inventario import identificacao as ID
+from inventario.bastao.protocolo import extrair_tag
+from inventario.interface import tema
+
+log = logging.getLogger("inventario.app")
+
+# cor de fundo e cor do texto de cada cor de brinco
+CORES_TELA = {
+    "Amarelo": ("#f4c20d", "black"), "Azul": ("#1a5fb4", "white"), "Vermelho": ("#c5221f", "white"),
+    "Verde": ("#1e8e3e", "white"), "Laranja": ("#e8710a", "black"), "Branco": ("#f5f5f5", "black"),
+    "Preto": ("#202124", "white"), "Rosa": ("#f28cb1", "black"), "Roxo": ("#6a1b9a", "white"),
+}
+
+COR_DESTAQUE = "#00b7ff"      # contorno da cor escolhida: aparece no modo claro e no escuro
+
+
+def abrir(app, pai=None):
+    """Abre a janela (uma por vez) e devolve o objeto que a controla."""
+    if app.dialogo_aberto:
+        return None
+    app.dialogo_aberto = True
+    try:
+        return CadastroRapido(app, pai)
+    except Exception:
+        app.dialogo_aberto = False
+        raise
+
+
+class CadastroRapido:
+    def __init__(self, app, pai=None):
+        self.app = app
+        self.inseridos = []                     # chaves gravadas nesta janela, na ordem
+        cfg = app.config
+        self.tipo = cfg.get("rapido_tipo") if cfg.get("rapido_tipo") in ID.TIPOS else ID.VISUAL
+        self.cor = cfg.get("rapido_cor") if cfg.get("rapido_cor") in ID.CORES_BRINCO else ID.CORES_BRINCO[0]
+
+        self.win = win = tk.Toplevel(pai or app.root)
+        win.title("Cadastro rápido de brincos")
+        win.transient(pai or app.root)
+        win.resizable(False, False)
+        frm = ttk.Frame(win, padding=16)
+        frm.pack(fill="both", expand=True)
+
+        # --- tipo ---
+        topo = ttk.Frame(frm)
+        topo.pack(fill="x")
+        self.var_tipo = tk.StringVar(value=self.tipo)
+        for chave, rotulo in ((ID.VISUAL, "Visual (número + cor)"), (ID.ELETRONICO, "Com chip (15 dígitos)")):
+            ttk.Radiobutton(topo, text=rotulo, value=chave, variable=self.var_tipo, takefocus=0,
+                            command=lambda: self.definir_tipo(self.var_tipo.get())).pack(side="left", padx=(0, 14))
+        ttk.Label(topo, text="F2 troca o tipo", style="Discreto.TLabel").pack(side="right")
+
+        # --- cor: uma faixa com todas as cores; a escolhida fica destacada ---
+        self.caixa_cores = ttk.Frame(frm)
+        self.caixa_cores.pack(fill="x", pady=(12, 0))
+        self.amostras = {}
+        for cor in ID.CORES_BRINCO:
+            fundo, texto = CORES_TELA[cor]
+            a = tk.Label(self.caixa_cores, text=cor, bg=fundo, fg=texto, width=10, pady=6, bd=0,
+                         highlightthickness=4, font=("Helvetica", 12))
+            a.pack(side="left", padx=2)
+            a.bind("<Button-1>", lambda e, c=cor: self.definir_cor(c))
+            self.amostras[cor] = a
+
+        # --- número ---
+        self.lbl_numero = ttk.Label(frm, font=("Helvetica", 12))
+        self.lbl_numero.pack(anchor="w", pady=(14, 2))
+        self.var_numero = tk.StringVar()
+        self.ent = tk.Entry(frm, textvariable=self.var_numero, font=("Menlo", 34), justify="center", width=18)
+        self.ent.pack(fill="x")
+
+        # --- resultado da última inserção ---
+        self.lbl_resultado = tk.Label(frm, text="Digite o número e aperte Enter.", fg="white", bg=tema.COR_NEUTRA,
+                                      font=("Helvetica", 15, "bold"), pady=8)
+        self.lbl_resultado.pack(fill="x", pady=(10, 0))
+
+        # --- o que vale para todos os inseridos ---
+        extra = ttk.Frame(frm)
+        extra.pack(fill="x", pady=(12, 0))
+        lotes, locais = app.db.lotes_e_locais()
+        ttk.Label(extra, text="Lote:").pack(side="left")
+        self.cb_lote = ttk.Combobox(extra, width=14, values=lotes, takefocus=0)
+        self.cb_lote.pack(side="left", padx=(4, 14))
+        ttk.Label(extra, text="Local:").pack(side="left")
+        self.cb_local = ttk.Combobox(extra, width=14, values=locais, takefocus=0)
+        self.cb_local.pack(side="left", padx=4)
+        self.cb_lote.set(cfg.get("rapido_lote", ""))
+        self.cb_local.set(cfg.get("rapido_local", ""))
+        ttk.Label(extra, text="(opcionais; valem para todos)", style="Discreto.TLabel").pack(side="left", padx=8)
+
+        # --- inseridos nesta janela ---
+        cab = ttk.Frame(frm)
+        cab.pack(fill="x", pady=(14, 4))
+        self.lbl_contador = ttk.Label(cab, font=("Helvetica", 13, "bold"))
+        self.lbl_contador.pack(side="left")
+        ttk.Button(cab, text="Fechar (Esc)", command=self.fechar, takefocus=0).pack(side="right")
+        self.bt_desfazer = ttk.Button(cab, text="Desfazer último", command=self.desfazer, takefocus=0)
+        self.bt_desfazer.pack(side="right", padx=6)
+        caixa = ttk.Frame(frm, height=150)
+        caixa.pack(fill="both", expand=True)
+        caixa.pack_propagate(False)
+        self.tv = tema.criar_tabela(caixa, ("Brinco", "Lote", "Local"), (300, 120, 120))
+        self.tv.configure(takefocus=0)
+
+        ttk.Label(frm, text="Enter grava e passa para o próximo  ·  setas trocam a cor  ·  "
+                            "Cmd+Z desfaz o último  ·  Esc fecha",
+                  style="Discreto.TLabel").pack(anchor="w", pady=(8, 0))
+
+        # --- teclado ---
+        for tecla in ("<Return>", "<KP_Enter>"):
+            win.bind(tecla, self.inserir)
+        for tecla, passo in (("<Down>", 1), ("<Right>", 1), ("<Up>", -1), ("<Left>", -1)):
+            self.ent.bind(tecla, lambda e, p=passo: self._seta(p))
+        win.bind("<F2>", lambda e: self.alternar_tipo())
+        for tecla in ("<Command-z>", "<Control-z>"):
+            win.bind(tecla, lambda e: self.desfazer())
+        win.bind("<Escape>", self.fechar)
+        win.protocol("WM_DELETE_WINDOW", self.fechar)
+
+        self.definir_tipo(self.tipo)
+        self._contar()
+        app.ativar_janela(win)
+        self.ent.focus_set()
+
+    # ------------------------- tipo e cor -------------------------
+    def definir_tipo(self, tipo):
+        self.tipo = tipo
+        self.var_tipo.set(tipo)
+        visual = tipo == ID.VISUAL
+        self._pintar_cores()
+        self.ent.focus_set()
+
+    def alternar_tipo(self):
+        self.definir_tipo(ID.ELETRONICO if self.tipo == ID.VISUAL else ID.VISUAL)
+        return "break"
+
+    def definir_cor(self, cor):
+        if self.tipo != ID.VISUAL:
+            return
+        self.cor = cor
+        self._pintar_cores()
+        self.ent.focus_set()
+
+    def mudar_cor(self, passo):
+        """Passa para a cor seguinte (passo=1) ou anterior (passo=-1), dando a volta na lista."""
+        i = ID.CORES_BRINCO.index(self.cor)
+        self.definir_cor(ID.CORES_BRINCO[(i + passo) % len(ID.CORES_BRINCO)])
+
+    def _seta(self, passo):
+        self.mudar_cor(passo)
+        return "break"          # a seta não mexe no cursor do campo
+
+    def _pintar_cores(self):
+        visual = self.tipo == ID.VISUAL
+        self.lbl_numero.config(text=f"Número gravado no brinco  ·  cor: {self.cor}" if visual
+                               else "Número do chip (15 dígitos)")
+        for cor, a in self.amostras.items():
+            fundo, texto = CORES_TELA[cor]
+            escolhida = visual and cor == self.cor
+            a.config(bg=fundo if visual else "#9aa0a6", fg=texto if visual else "#e8eaed",
+                     highlightbackground=COR_DESTAQUE if escolhida else self.win.cget("bg"),
+                     highlightcolor=COR_DESTAQUE if escolhida else self.win.cget("bg"),
+                     font=("Helvetica", 12, "bold" if escolhida else "normal"),
+                     text=f"▶ {cor}" if escolhida else cor)
+
+    # ------------------------- inserir e desfazer -------------------------
+    def inserir(self, _=None):
+        texto = self.var_numero.get().strip()
+        if not texto:
+            return "break"
+        if self.tipo == ID.VISUAL:
+            chave = ID.chave_visual(self.cor, texto)
+            problema = "Número inválido: use só letras e números (até 20)."
+        else:
+            chave = extrair_tag(texto) if len(ID.normalizar_numero(texto)) == 15 else None
+            problema = "O chip precisa ter exatamente 15 dígitos."
+        if not chave:
+            return self._recusar(problema)
+        if self.app.db.brinco(chave):
+            return self._recusar(f"{ID.formatar(chave)} já está cadastrado. Nada foi gravado.")
+        lote, local = self.cb_lote.get().strip(), self.cb_local.get().strip()
+        self.app.db.salvar_brinco(chave, lote=lote, local=local, status="ativo")
+        log.info("Cadastro rápido: %s (lote=%r, local=%r)", chave, lote, local)
+        self.inseridos.append(chave)
+        self.tv.insert("", 0, iid=chave, values=(ID.formatar(chave), lote, local))
+        self.var_numero.set("")
+        self._avisar(tema.COR_OK, f"✓ {ID.formatar(chave)} cadastrado")
+        self._contar()
+        self.app.som("ok")
+        self.app.atualizar_tudo()
+        self.ent.focus_set()
+        return "break"
+
+    def _recusar(self, motivo):
+        self._avisar(tema.COR_ERRO, motivo)
+        self.ent.focus_set()
+        self.ent.selection_range(0, "end")      # o próximo dígito já substitui o número recusado
+        self.ent.icursor("end")
+        self.app.som("erro")
+        return "break"
+
+    def desfazer(self):
+        if not self.inseridos:
+            return "break"
+        chave = self.inseridos.pop()
+        self.app.db.excluir_brinco(chave)
+        log.info("Cadastro rápido desfeito: %s", chave)
+        if self.tv.exists(chave):
+            self.tv.delete(chave)
+        self._avisar(tema.COR_REPETIDO, f"Desfeito: {ID.formatar(chave)} foi removido do cadastro")
+        self._contar()
+        self.app.atualizar_tudo()
+        self.ent.focus_set()
+        return "break"
+
+    def _avisar(self, cor, texto):
+        self.lbl_resultado.config(text=texto, bg=cor)
+
+    def _contar(self):
+        n = len(self.inseridos)
+        self.lbl_contador.config(text=f"{n} brinco(s) inserido(s) agora")
+        self.bt_desfazer.state(["!disabled"] if n else ["disabled"])
+
+    # ------------------------- fechar -------------------------
+    def fechar(self, _=None):
+        cfg = self.app.config
+        cfg.update(rapido_tipo=self.tipo, rapido_cor=self.cor,
+                   rapido_lote=self.cb_lote.get().strip(), rapido_local=self.cb_local.get().strip())
+        cfg.salvar()
+        self.app.dialogo_aberto = False
+        self.win.destroy()
+        self.app.atualizar_tudo()
+        self.app.focar_entrada()

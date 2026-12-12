@@ -168,6 +168,68 @@ class TestInterface(unittest.TestCase):
         aba.selecionar_todos()
         self.assertEqual(len(aba.tv.selection()), 2)
 
+    def test_cadastro_rapido_insere_em_sequencia_so_com_o_teclado(self):
+        from inventario import identificacao as ID
+        app = self.app
+        j = app.cadastro_rapido()
+        self.root.update()
+        self.assertEqual((j.tipo, j.cor), (ID.VISUAL, "Amarelo"))
+        j.var_numero.set("101")
+        j.inserir()                                 # Enter grava...
+        self.assertEqual(j.var_numero.get(), "", "...e o campo fica pronto para o próximo")
+        j.mudar_cor(1)                              # seta: próxima cor
+        j.var_numero.set("102")
+        j.inserir()
+        j.mudar_cor(-2)                             # dá a volta na lista
+        self.assertEqual(j.cor, "Roxo")
+        j.var_numero.set("103")
+        j.inserir()
+        self.assertEqual(j.inseridos, ["V-AMARELO-101", "V-AZUL-102", "V-ROXO-103"])
+        self.assertEqual([b["status"] for b in app.db.listar_brincos()], ["ativo"] * 3)
+        self.assertEqual(len(app.aba_cadastro.tv.get_children()), 3, "a aba Cadastro acompanha")
+
+        j.var_numero.set("101")                     # repetido na mesma cor: recusa sem janela de aviso
+        j.mudar_cor(1)
+        self.assertEqual(j.cor, "Amarelo")
+        j.inserir()
+        self.assertIn("já está cadastrado", j.lbl_resultado.cget("text"))
+        self.assertEqual(app.db.contagens()[0], 3)
+        self.assertEqual(j.var_numero.get(), "101", "o número recusado fica para corrigir")
+
+        j.desfazer()
+        self.assertIsNone(app.db.brinco("V-ROXO-103"))
+        self.assertEqual(len(j.inseridos), 2)
+
+        j.alternar_tipo()                           # F2: brinco com chip
+        j.var_numero.set("12345")
+        j.inserir()
+        self.assertIn("15 dígitos", j.lbl_resultado.cget("text"))
+        j.var_numero.set("901025000000777")
+        j.cb_lote.set("L9")
+        j.inserir()
+        self.assertEqual(app.db.brinco("901025000000777")["lote"], "L9")
+        self.assertEqual(app.db.brinco("901025000000777")["tipo"], ID.ELETRONICO)
+
+        j.fechar()
+        self.assertFalse(app.dialogo_aberto)
+        j2 = app.cadastro_rapido()                  # lembra as últimas escolhas
+        self.assertEqual((j2.tipo, j2.cor, j2.cb_lote.get()), (ID.ELETRONICO, "Amarelo", "L9"))
+        j2.fechar()
+
+    def test_cadastro_rapido_teclas_ligadas_e_setas_trocam_a_cor(self):
+        j = self.app.cadastro_rapido()
+        self.root.update()
+        # a janela de teste fica escondida e não recebe teclas: confere as ligações e chama o que elas chamam
+        for tecla in ("<Return>", "<KP_Enter>", "<F2>", "<Escape>", "<Command-z>"):
+            self.assertTrue(j.win.bind(tecla), tecla)
+        for tecla in ("<Down>", "<Right>", "<Up>", "<Left>"):
+            self.assertTrue(j.ent.bind(tecla), tecla)
+        self.assertEqual(j._seta(1), "break", "a seta não pode mexer no cursor do campo")
+        self.assertEqual(j.cor, "Azul")
+        j._seta(-1)
+        self.assertEqual(j.cor, "Amarelo")
+        j.fechar()
+
     def test_tabela_ordena_pelo_titulo_e_mantem_a_ordem(self):
         from inventario.interface import tema
         app = self.app

@@ -22,8 +22,8 @@ from inventario.interface.abas.conferencia import AbaConferencia
 from inventario.interface.abas.historico import AbaHistorico
 from inventario.interface.abas.leituras import AbaLeituras
 from inventario.interface.abas.monitor import AbaMonitor
-from inventario.interface.dialogos import (banco_dados, debug, editar_brinco, escolher_bastao, lidos_fora,
-                                          relatorios)
+from inventario.interface.dialogos import (banco_dados, cadastro_rapido, debug, editar_brinco, escolher_bastao,
+                                          lidos_fora, relatorios)
 from inventario.interface.inicio import TelaInicial, preparar_sem_tela
 from inventario.interface.painel import PainelLeitura
 from inventario.interface.util import tocar_som
@@ -220,6 +220,10 @@ class App:
 
     def editar_brinco(self, tag, pai=None, ao_salvar=None):
         editar_brinco.abrir(self, tag, pai=pai, ao_salvar=ao_salvar)
+
+    def cadastro_rapido(self, pai=None):
+        """Janela para inserir vários brincos em sequência, só com o teclado."""
+        return cadastro_rapido.abrir(self, pai=pai)
 
     def editar_selecionado(self, tv):
         """As tabelas usam a chave do brinco como identificador da linha."""
@@ -427,6 +431,9 @@ class App:
             detalhe = "aperte F2 para cadastrar"
         self.painel.mostrar(cor, identificacao.formatar(tag), f"{titulo}  ·  {detalhe}" if detalhe else titulo)
         self._som(som)
+
+    def som(self, tipo):
+        self._som(tipo)
 
     def _som(self, tipo):
         if self.var_som.get():

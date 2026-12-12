@@ -163,7 +163,7 @@ O campo também aceita chips digitados, se o bastão falhar: troque para **Chip*
 | Aba | Conteúdo |
 |---|---|
 | **Leituras** | brincos lidos na sessão atual, com resultado, horário e quantas vezes foram lidos |
-| **Cadastro** | todos os brincos; busca por número, descrição, lote, local ou cor; filtro por tipo; duplo clique ou **Editar** para alterar; **Novo**; excluir um ou vários; importar e exportar planilha CSV |
+| **Cadastro** | todos os brincos; busca por número, descrição, lote, local ou cor; filtro por tipo; duplo clique ou **Editar** para alterar; **➕ Inserir brincos** (cadastro rápido); excluir um ou vários; importar e exportar planilha CSV |
 | **Conferência** | resultado da última conferência, com filtros e exportação |
 | **Sessões** | histórico de todas as sessões; selecione e clique em **Abrir** para ver, conferir ou continuar uma sessão antiga |
 | **Monitor** | o texto bruto que chega do bastão, útil para diagnóstico |
@@ -186,6 +186,29 @@ O campo também aceita chips digitados, se o bastão falhar: troque para **Chip*
 A linha de cima mostra quantos estão selecionados. O botão **Excluir** muda para "Excluir N selecionados", mostra a lista e pede confirmação antes de apagar. A tecla **Delete** faz o mesmo. As leituras antigas desses brincos continuam guardadas.
 
 **Editar** só fica disponível com um único brinco selecionado.
+
+### Cadastro rápido: inserir vários brincos só com o teclado
+
+Na aba Cadastro, **➕ Inserir brincos** abre uma janela feita para digitar um brinco atrás do outro, sem mouse:
+
+1. Digite o número (o teclado numérico serve).
+2. Aperte **Enter**. O brinco é gravado como ativo, o campo esvazia e já está pronto para o próximo número.
+
+| Tecla | O que faz |
+|---|---|
+| **Enter** (o comum ou o do teclado numérico) | grava o brinco e passa para o próximo |
+| **Setas** ↓ → / ↑ ← | próxima cor / cor anterior (dá a volta na lista) |
+| **F2** | alterna entre brinco visual (número + cor) e brinco com chip (15 dígitos) |
+| **Cmd+Z** | desfaz o último brinco inserido nesta janela |
+| **Esc** | fecha a janela |
+
+- A cor escolhida fica marcada com ▶ e vale para os próximos brincos até você trocar.
+- **Lote** e **Local** são opcionais e valem para todos os brincos inseridos em seguida.
+- O resultado de cada inserção aparece numa faixa na própria janela: verde quando gravou, vermelha quando recusou (número já cadastrado nessa cor, ou chip sem 15 dígitos). Não abre aviso para confirmar. O número recusado fica selecionado: basta digitar o certo por cima.
+- A lista de baixo mostra o que foi inserido agora, do mais recente para o mais antigo.
+- Ao reabrir, a janela lembra o tipo, a cor, o lote e o local usados da última vez.
+
+Para preencher descrição ou observação de um brinco, use **Editar** na aba Cadastro.
 
 ## 6. Relatórios (📄)
 
@@ -254,5 +277,5 @@ Tudo fica na pasta `dados/`, ao lado do programa:
 | Aviso "o banco mudou desde o último fechamento" | O programa não foi fechado normalmente, ou o arquivo foi alterado por fora. A integridade é verificada logo em seguida. Se estiver íntegro, pode seguir. |
 | "Banco com problemas" | Abra 📁 Banco de dados → **Restaurar backup…** e escolha o backup mais recente. |
 | A tela inicial para em "✗ Abrindo o banco de dados" | O arquivo do banco está ilegível. Clique em **♻️ Restaurar um backup…** ali mesmo e escolha o backup mais recente. Os arquivos com defeito ficam guardados em `dados/banco_com_defeito_<data>/`. |
-| "O brinco … já está cadastrado" ao usar **Novo** | Esse número já existe. Procure por ele na aba Cadastro e use **Editar**. |
+| "… já está cadastrado. Nada foi gravado." no cadastro rápido | Esse número já existe nessa cor. Confira a cor escolhida, ou procure o brinco na aba Cadastro e use **Editar**. |
 | Fechei a janela do Terminal sem querer | O programa fecha direito sozinho (verifica, sela e marca o fechamento). Só o relatório geral não é emitido, a menos que "Perguntar antes de emitir" esteja desligado. |
