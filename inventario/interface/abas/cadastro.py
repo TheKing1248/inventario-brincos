@@ -110,8 +110,12 @@ class AbaCadastro(ttk.Frame):
                                f"{pergunta}\n\nAs leituras antigas continuam guardadas.\n"
                                "Dica: para animal vendido ou morto, prefira mudar a Situação.",
                                parent=self, icon="warning"):
-            self.app.db.excluir_brincos(tags)
-            log.info("%d brinco(s) excluído(s) do cadastro: %s", len(tags), tags)
+            excluidos = self.app.db.excluir_brincos(tags)
+            log.info("%d brinco(s) excluído(s) do cadastro: %s", excluidos, tags)
+            if excluidos < len(tags):
+                messagebox.showinfo("Excluir do cadastro",
+                                    f"{len(tags) - excluidos} brinco(s) não foram excluídos porque estão em "
+                                    "animais do rebanho.", parent=self)
             self.app.atualizar_tudo()
 
     def importar(self):

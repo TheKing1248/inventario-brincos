@@ -25,11 +25,14 @@ from inventario.interface.dialogos import (banco_dados, cadastro_rapido, debug, 
                                           lidos_fora, relatorios)
 from inventario.interface.inicio import TelaInicial, preparar_sem_tela
 from inventario.interface.painel import PainelLeitura
+from inventario.interface.rebanho.modulo import ModuloRebanho
 from inventario.interface.util import tocar_som
 
 log = logging.getLogger("inventario.app")
 
 INTERVALO_FILA_MS = 100
+# os módulos do programa, na ordem da barra do topo: (chave, rótulo)
+MODULOS = (("estoque", "🏷  Estoque de brincos"), ("rebanho", "🐄  Rebanho"))
 IGNORAR_REPETICAO_S = 1.5   # o bastão às vezes repete a mesma leitura em sequência
 
 
@@ -50,6 +53,7 @@ class App:
         self.ultima_tag = None
         self.dialogo_aberto = False
         self._janela_digitar = None
+        self.modulo = "estoque"
         self.ultimo_registro = None
         self.ultima_verificacao = ""
         self._ultimo_evento = ("", 0.0)
@@ -65,6 +69,7 @@ class App:
         aberta = self.db.sessao_aberta()
         retomada = prep.interrupcao and prep.interrupcao["sessao"] is not None
         if retomada:
+            self.mostrar_modulo("estoque", guardar=False)    # a sessão interrompida é do estoque
             self._recuperar(prep)
         elif aberta and prep.continuar_sessao:
             self.sessao_id = aberta["id"]
@@ -101,12 +106,16 @@ class App:
 
     # ======================= montagem da tela =======================
     def _montar(self):
-        """A tela, de cima para baixo: bastão e menus · modo · sessão · painel da última leitura ·
-        digitação manual · abas. Todas as faixas usam a mesma margem lateral (tema.ESPACO)."""
-        r = self.root
+        """A tela, de cima para baixo: os módulos · bastão e menus (comuns aos módulos) · o módulo
+        escolhido. O módulo Estoque tem: modo · sessão · resumo da última leitura · digitação · abas.
+        Todas as faixas usam a mesma margem lateral (tema.ESPACO)."""
         m = tema.ESPACO
-        self._montar_barra_superior(r)
-        ttk.Separator(r).pack(fill="x")
+        self._montar_modulos(self.root)
+        self._montar_barra_superior(self.root)
+        ttk.Separator(self.root).pack(fill="x")
+        self.area_rebanho = ModuloRebanho(self.root, self)
+        self.area_estoque = ttk.Frame(self.root)
+        r = self.area_estoque               # daqui para baixo, tudo pertence ao módulo Estoque
         self._montar_modos(r)
 
         sessao = ttk.Frame(r, padding=(m, 0, m, 6))
@@ -127,10 +136,10 @@ class App:
         self.bt_digitar.pack(side="left")
         ttk.Label(acoes, text="digitar ou ler com o bastão: tudo aparece nessa janela, que abre sozinha na leitura",
                   style="Discreto.TLabel").pack(side="left", padx=10)
-        r.bind("<F3>", lambda e: self.digitar_brincos())
+        self.root.bind("<F3>", lambda e: self.modulo == "estoque" and self.digitar_brincos())
         ttk.Button(acoes, text="Cadastrar / editar o último brinco (F2)",
                    command=self._editar_ultima).pack(side="right")
-        r.bind("<F2>", lambda e: self._editar_ultima())
+        self.root.bind("<F2>", lambda e: self.modulo == "estoque" and self._editar_ultima())
 
         self.abas = ttk.Notebook(r)
         self.abas.pack(fill="both", expand=True, padx=m, pady=(8, m))
@@ -141,6 +150,52 @@ class App:
         self.aba_monitor = AbaMonitor(self.abas, self)
         for aba in self._abas():
             self.abas.add(aba, text=aba.titulo)
+        self.mostrar_modulo(self.config.get("modulo", "estoque"), guardar=False)
+
+    def _montar_modulos(self, r):
+        """A barra de módulos, no alto da janela: um botão grande para cada módulo."""
+        barra = tk.Frame(r, bg=tema.COR_BARRA_MODULOS)
+        barra.pack(fill="x")
+        self.botoes_modulo = {}
+        for i, (chave, rotulo) in enumerate(MODULOS, start=1):
+            b = tk.Label(barra, text=rotulo, font=("Helvetica", 15, "bold"), padx=22, pady=9, cursor="hand2")
+            b.pack(side="left")
+            b.bind("<Button-1>", lambda e, c=chave: self.mostrar_modulo(c))
+            self.botoes_modulo[chave] = b
+            for tecla in (f"<Command-Key-{i}>", f"<Control-Key-{i}>"):
+                r.bind(tecla, lambda e, c=chave: self.mostrar_modulo(c))
+        tk.Label(barra, text="Cmd+1 e Cmd+2 trocam de módulo", bg=tema.COR_BARRA_MODULOS, fg="#c9d1dc",
+                 font=("Helvetica", 11)).pack(side="right", padx=tema.ESPACO)
+
+    def mostrar_modulo(self, nome, guardar=True):
+        """Troca o módulo que ocupa a janela. As leituras do bastão passam a ir para ele."""
+        if nome not in dict(MODULOS):
+            nome = "estoque"
+        if self._janela_digitar and self._janela_digitar.aberta:
+            self._janela_digitar.fechar()           # a janela de digitar brincos é do módulo Estoque
+        if self.dialogo_aberto:
+            self.root.bell()                        # há uma ficha ou outra janela aberta: feche-a antes
+            return
+        self.modulo = nome
+        for chave, botao in self.botoes_modulo.items():
+            escolhido = chave == nome
+            botao.config(bg=tema.COR_MODULO_ATIVO if escolhido else tema.COR_BARRA_MODULOS,
+                         fg="white" if escolhido else "#c9d1dc")
+        areas = {"estoque": self.area_estoque, "rebanho": self.area_rebanho}
+        for chave, area in areas.items():
+            if chave != nome:
+                area.pack_forget()
+        areas[nome].pack(fill="both", expand=True)
+        if nome == "rebanho":
+            self.area_rebanho.atualizar()
+            self.area_rebanho.focar()
+        elif hasattr(self, "var_modo"):
+            self.atualizar_tudo()
+            self.focar_entrada()
+        if guardar:
+            self.config["modulo"] = nome
+            self.config.salvar()
+            log.info("Módulo na tela: %s", nome)
 
     def _montar_barra_superior(self, r):
         """Esquerda: o bastão (estado e os dois botões dele). Direita: relatórios, banco e opções."""
@@ -214,6 +269,8 @@ class App:
         lotes, locais = self.db.lotes_e_locais()
         self.cb_ent_lote["values"] = lotes
         self.cb_ent_local["values"] = locais
+        if self.modulo == "rebanho":
+            self.area_rebanho.atualizar()
 
     def editar_brinco(self, tag, pai=None, ao_salvar=None):
         editar_brinco.abrir(self, tag, pai=pai, ao_salvar=ao_salvar)
@@ -375,7 +432,11 @@ class App:
         """Brinco lido pelo bastão: registra e mostra na janela "Digitar brincos", abrindo-a se preciso.
 
         Se outra janela estiver aberta (a ficha de um brinco, por exemplo), a leitura é registrada do
-        mesmo jeito e aparece só na faixa de resumo da tela principal."""
+        mesmo jeito e aparece só na faixa de resumo da tela principal.
+
+        Com o módulo Rebanho na tela, a leitura vai para ele e não mexe no estoque."""
+        if self.modulo == "rebanho":
+            return self.area_rebanho.leitura_do_bastao(tag)
         janela = self._janela_digitar if self._janela_digitar and self._janela_digitar.aberta else None
         if janela is None and not self.dialogo_aberto:
             janela = self.digitar_brincos()

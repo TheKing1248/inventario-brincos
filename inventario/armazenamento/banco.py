@@ -17,7 +17,7 @@ from datetime import datetime
 from inventario import identificacao
 from inventario.armazenamento import integridade
 from inventario.armazenamento.esquema import aplicar_esquema
-from inventario.estoque import STATUS
+from inventario.estoque import APLICADO_NO_ANIMAL, STATUS
 
 log = logging.getLogger("inventario.sql")
 
@@ -63,6 +63,7 @@ class Banco:
         self.caminho = caminho
         self.con = sqlite3.connect(caminho)
         self.con.row_factory = sqlite3.Row
+        self._guardar_copia_antes_do_rebanho()
         # cada comando SQL executado aparece no modo debug
         self.con.set_trace_callback(lambda sql: log.isEnabledFor(logging.DEBUG) and log.debug(sql.strip()))
         log.info("Banco aberto: %s", caminho)
@@ -92,16 +93,41 @@ class Banco:
             self.con.commit()
 
     # ------------------------- brincos -------------------------
+    def _guardar_copia_antes_do_rebanho(self):
+        """Um banco da versão 1 (só estoque) ganha as tabelas do Rebanho ao ser aberto pela versão 2.
+        Antes disso, guarda uma cópia dele ao lado, uma única vez: <banco>.antes-do-rebanho."""
+        tabelas = {r[0] for r in self.con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        copia = self.caminho + ".antes-do-rebanho"
+        if "brincos" not in tabelas or "animais" in tabelas or os.path.exists(copia):
+            return
+        alvo = sqlite3.connect(copia)
+        try:
+            self.con.backup(alvo)
+        finally:
+            alvo.close()
+        log.warning("Banco da versão anterior: cópia guardada em %s antes de criar as tabelas do Rebanho", copia)
+
     def brinco(self, tag):
         return self.con.execute("SELECT * FROM brincos WHERE tag=?", (tag,)).fetchone()
 
-    def salvar_brinco(self, tag, **campos):
+    def salvar_brinco(self, tag, pelo_rebanho=False, **campos):
+        """Cadastra ou altera um brinco.
+
+        A situação "aplicado" (brinco num animal) só é posta e tirada pelo módulo Rebanho
+        (pelo_rebanho=True). Vinda de qualquer outro lugar (ficha do brinco, planilha importada,
+        modos do estoque), uma mudança de situação que mexeria nesse vínculo é ignorada."""
         dados = {k: (campos.get(k) or "").strip() for k in CAMPOS_BRINCO if k in campos}
+        existente = self.brinco(tag)
         if "status" in dados:
             dados["status"] = dados["status"].lower() or "ativo"
             if dados["status"] not in STATUS:
                 raise ValueError(f"situação inválida: {dados['status']!r}")
-        if self.brinco(tag):
+            if not pelo_rebanho:
+                if existente is not None and existente["status"] == APLICADO_NO_ANIMAL:
+                    del dados["status"]
+                elif dados["status"] == APLICADO_NO_ANIMAL:
+                    del dados["status"]
+        if existente:
             if dados:
                 sets = ", ".join(f"{k}=?" for k in dados)
                 self.con.execute(f"UPDATE brincos SET {sets}, atualizado_em=? WHERE tag=?",
@@ -122,11 +148,14 @@ class Banco:
         self._gravar()
 
     def excluir_brincos(self, tags):
-        """Exclui vários brincos do cadastro de uma vez: ou saem todos, ou nenhum."""
+        """Exclui vários brincos do cadastro de uma vez: ou saem todos, ou nenhum.
+
+        Brinco que está num animal não é excluído. Devolve quantos foram excluídos."""
+        livres = [t for t in tags if (self.brinco(t) or {"status": ""})["status"] != APLICADO_NO_ANIMAL]
         with self.transacao():
-            for tag in tags:
+            for tag in livres:
                 self.excluir_brinco(tag)
-        return len(tags)
+        return len(livres)
 
     def listar_brincos(self, busca="", tipo=""):
         """Brincos que contêm o texto buscado; tipo='' traz os dois tipos."""
@@ -207,7 +236,10 @@ class Banco:
         with self.transacao():
             for leitura_id in ids:
                 self.con.execute("DELETE FROM leituras WHERE id=?", (leitura_id,))
-            if anterior is None:
+            atual = self.brinco(tag)
+            if atual is not None and atual["status"] == APLICADO_NO_ANIMAL:
+                pass        # nesse meio-tempo o brinco foi posto num animal: o cadastro dele fica como está
+            elif anterior is None:
                 self.con.execute("DELETE FROM brincos WHERE tag=?", (tag,))
             else:
                 colunas = [c for c in anterior if c not in ("id", "tag")]

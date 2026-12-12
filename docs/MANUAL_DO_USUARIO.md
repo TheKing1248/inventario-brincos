@@ -50,6 +50,10 @@ Nenhuma leitura que apareceu na tela se perde. Se o último brinco lido antes da
 
 ## 2. A janela principal
 
+No alto da janela fica a **barra de módulos**: **🏷 Estoque de brincos** e **🐄 Rebanho**. Clique num deles, ou use **Cmd+1** e **Cmd+2**. O bastão, os relatórios, o banco de dados e as opções valem para os dois. As leituras do bastão vão para o módulo que estiver na tela. O programa abre no módulo usado por último.
+
+O módulo Rebanho tem o seu próprio guia: [REBANHO.md](REBANHO.md). O restante deste manual trata do módulo Estoque.
+
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
 │ ● Conectado: RFID_UART [Procurar bastão] [Desconectar]                 │  bastão e menus

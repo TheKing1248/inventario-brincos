@@ -1,0 +1,360 @@
+"""Regras do módulo Rebanho: animais, fazendas, brincos aplicados e a linha do tempo de cada animal.
+
+Ideias centrais:
+    * Identificar um animal e dar saída no brinco são a MESMA ação: ao gravar o animal, os brincos dele
+      saem do estoque com a situação "aplicado" e ficam ligados a ele. Tudo numa transação.
+    * O histórico nunca é sobrescrito. O que acontece com o animal vira um evento com data
+      (tabela eventos_animal). Mudar de fazenda não troca um campo: cria um evento de transferência.
+      A coluna animais.fazenda_id é só o "onde está agora", e a verificação de integridade confere
+      se ela bate com o último movimento.
+    * Corrigir um dado da ficha é permitido, e a correção fica anotada na linha do tempo.
+
+Nada aqui depende da interface: dá para usar e testar sem abrir janela.
+"""
+
+import logging
+
+from inventario import identificacao as ID
+from inventario.armazenamento.banco import agora
+from inventario.estoque import APLICADO_NO_ANIMAL
+
+log = logging.getLogger("inventario.rebanho")
+
+SEXOS = {"M": "Macho", "F": "Fêmea"}
+CATEGORIAS = ("Bezerro", "Bezerra", "Garrote", "Novilha", "Vaca", "Boi", "Touro")
+ORIGENS = ("Nascido na fazenda", "Comprado")
+SITUACOES = ("rebanho", "vendido", "morto", "desaparecido")
+
+# tipos de evento da linha do tempo
+ENTRADA = "entrada"
+IDENTIFICACAO = "identificacao"
+TRANSFERENCIA = "transferencia"
+CORRECAO = "correcao"
+NOMES_EVENTOS = {ENTRADA: "Entrada", IDENTIFICACAO: "Identificação", TRANSFERENCIA: "Transferência",
+                 CORRECAO: "Correção da ficha"}
+
+# campos da ficha que podem ser editados (a fazenda só muda por transferência)
+CAMPOS_ANIMAL = ("marca_fogo", "nome", "sexo", "raca", "categoria", "nascimento", "pelagem", "origem",
+                 "pasto", "lote", "observacao")
+ROTULOS = {"marca_fogo": "marca de fogo", "nome": "nome", "sexo": "sexo", "raca": "raça", "categoria": "categoria",
+           "nascimento": "nascimento", "pelagem": "pelagem", "origem": "origem", "pasto": "pasto", "lote": "lote",
+           "observacao": "observação"}
+
+
+class ErroRebanho(ValueError):
+    """Operação recusada; a mensagem é para o usuário."""
+
+
+# ------------------------- fazendas -------------------------
+def listar_fazendas(banco):
+    return banco.con.execute(
+        """SELECT f.*, (SELECT COUNT(*) FROM animais a WHERE a.fazenda_id=f.id AND a.situacao='rebanho') AS animais
+           FROM fazendas f ORDER BY f.nome COLLATE NOCASE""").fetchall()
+
+
+def fazenda(banco, fazenda_id):
+    return banco.con.execute("SELECT * FROM fazendas WHERE id=?", (fazenda_id,)).fetchone()
+
+
+def salvar_fazenda(banco, nome, municipio="", observacao="", fazenda_id=None):
+    """Cria (fazenda_id=None) ou altera uma fazenda. Devolve o id."""
+    nome = " ".join((nome or "").split())
+    if not nome:
+        raise ErroRebanho("Informe o nome da fazenda.")
+    outra = banco.con.execute("SELECT id FROM fazendas WHERE nome=? COLLATE NOCASE", (nome,)).fetchone()
+    if outra and outra["id"] != fazenda_id:
+        raise ErroRebanho(f"Já existe uma fazenda chamada “{nome}”.")
+    with banco.transacao():
+        if fazenda_id is None:
+            fazenda_id = banco.con.execute(
+                "INSERT INTO fazendas (nome, municipio, observacao, criado_em) VALUES (?,?,?,?)",
+                (nome, (municipio or "").strip(), (observacao or "").strip(), agora())).lastrowid
+            log.info("Fazenda %s criada: %r", fazenda_id, nome)
+        else:
+            banco.con.execute("UPDATE fazendas SET nome=?, municipio=?, observacao=? WHERE id=?",
+                              (nome, (municipio or "").strip(), (observacao or "").strip(), fazenda_id))
+            log.info("Fazenda %s alterada: %r", fazenda_id, nome)
+    return fazenda_id
+
+
+# ------------------------- consultas de animais -------------------------
+_SELECT_ANIMAL = """
+    SELECT a.*, f.nome AS fazenda,
+           (SELECT ab.tag FROM animal_brincos ab WHERE ab.animal_id=a.id AND ab.retirado_em IS NULL
+                                                   AND ab.tag NOT LIKE 'V-%' LIMIT 1) AS chip,
+           (SELECT ab.tag FROM animal_brincos ab WHERE ab.animal_id=a.id AND ab.retirado_em IS NULL
+                                                   AND ab.tag LIKE 'V-%' LIMIT 1) AS visual
+    FROM animais a LEFT JOIN fazendas f ON f.id=a.fazenda_id"""
+
+
+def animal(banco, animal_id):
+    return banco.con.execute(_SELECT_ANIMAL + " WHERE a.id=?", (animal_id,)).fetchone()
+
+
+def animal_do_brinco(banco, tag):
+    """O animal que está com este brinco agora, ou None."""
+    linha = banco.con.execute("SELECT animal_id FROM animal_brincos WHERE tag=? AND retirado_em IS NULL",
+                              (tag,)).fetchone()
+    return animal(banco, linha["animal_id"]) if linha else None
+
+
+def buscar_animais(banco, texto="", fazenda_id=None, situacao="rebanho"):
+    """Animais que combinam com o texto (chip, número do brinco, marca de fogo, nome, raça, lote, pasto)."""
+    onde, params = [], []
+    if fazenda_id:
+        onde.append("a.fazenda_id=?")
+        params.append(fazenda_id)
+    if situacao:
+        onde.append("a.situacao=?")
+        params.append(situacao)
+    texto = (texto or "").strip()
+    if texto:
+        t = f"%{texto}%"
+        sem_espaco = f"%{ID.normalizar_numero(texto)}%"
+        onde.append("""(a.marca_fogo LIKE ? OR a.nome LIKE ? OR a.raca LIKE ? OR a.lote LIKE ? OR a.pasto LIKE ?
+                        OR a.categoria LIKE ? OR CAST(a.id AS TEXT)=? OR EXISTS (
+                            SELECT 1 FROM animal_brincos ab WHERE ab.animal_id=a.id AND ab.retirado_em IS NULL
+                                                              AND ab.tag LIKE ?))""")
+        params += [t, t, t, t, t, t, texto, sem_espaco]
+    sql = _SELECT_ANIMAL + (" WHERE " + " AND ".join(onde) if onde else "") + " ORDER BY a.id DESC"
+    return banco.con.execute(sql, params).fetchall()
+
+
+def contar(banco):
+    """(animais no rebanho, total de animais cadastrados)."""
+    linha = banco.con.execute("SELECT SUM(situacao='rebanho'), COUNT(*) FROM animais").fetchone()
+    return linha[0] or 0, linha[1]
+
+
+def valores_usados(banco, coluna):
+    """Valores já digitados numa coluna da ficha (raça, lote, pasto…), para sugerir nas listas."""
+    if coluna not in CAMPOS_ANIMAL:
+        raise ValueError(coluna)
+    return [r[0] for r in banco.con.execute(
+        f"SELECT DISTINCT {coluna} FROM animais WHERE {coluna}<>'' ORDER BY {coluna} COLLATE NOCASE")]
+
+
+def linha_do_tempo(banco, animal_id):
+    """Os eventos do animal, do mais recente para o mais antigo, com os nomes das fazendas."""
+    return banco.con.execute(
+        """SELECT e.*, fo.nome AS fazenda_origem, fd.nome AS fazenda_destino
+           FROM eventos_animal e LEFT JOIN fazendas fo ON fo.id=e.fazenda_origem_id
+                                 LEFT JOIN fazendas fd ON fd.id=e.fazenda_destino_id
+           WHERE e.animal_id=? ORDER BY e.data DESC, e.id DESC""", (animal_id,)).fetchall()
+
+
+def fazendas_por_onde_passou(banco, animal_id):
+    """[{fazenda, pasto, desde, ate}], da atual para a mais antiga; 'ate' é None na fazenda atual."""
+    movimentos = banco.con.execute(
+        """SELECT e.data, e.pasto, f.nome FROM eventos_animal e JOIN fazendas f ON f.id=e.fazenda_destino_id
+           WHERE e.animal_id=? ORDER BY e.data, e.id""", (animal_id,)).fetchall()
+    passagens = []
+    for i, m in enumerate(movimentos):
+        proximo = movimentos[i + 1]["data"] if i + 1 < len(movimentos) else None
+        passagens.append({"fazenda": m["nome"], "pasto": m["pasto"], "desde": m["data"], "ate": proximo})
+    return passagens[::-1]
+
+
+def brincos_do_animal(banco, animal_id):
+    """Todos os brincos que o animal tem ou já teve, o atual primeiro."""
+    return banco.con.execute(
+        "SELECT * FROM animal_brincos WHERE animal_id=? ORDER BY retirado_em IS NOT NULL, colocado_em DESC, id DESC",
+        (animal_id,)).fetchall()
+
+
+# ------------------------- identificar (criar) um animal -------------------------
+def _evento(banco, animal_id, tipo, descricao, data, origem=None, destino=None, pasto=""):
+    return banco.con.execute(
+        """INSERT INTO eventos_animal (animal_id, data, tipo, descricao, fazenda_origem_id, fazenda_destino_id,
+                                       pasto, criado_em) VALUES (?,?,?,?,?,?,?,?)""",
+        (animal_id, data, tipo, descricao, origem, destino, pasto or "", agora())).lastrowid
+
+
+def conferir_brinco(banco, tag):
+    """Diz se o brinco pode ser posto num animal. Devolve 'estoque' (está no estoque) ou 'novo'
+    (não está cadastrado: será cadastrado na hora). Levanta ErroRebanho se não puder."""
+    if not ID.chave_valida(tag):
+        raise ErroRebanho("Identificação de brinco inválida.")
+    b = banco.brinco(tag)
+    if b is None:
+        return "novo"
+    if b["status"] == "ativo":
+        return "estoque"
+    if b["status"] == APLICADO_NO_ANIMAL:
+        dono = animal_do_brinco(banco, tag)
+        raise ErroRebanho(f"{ID.formatar(tag)} já está no animal nº {dono['id'] if dono else '?'}.")
+    raise ErroRebanho(f"{ID.formatar(tag)} consta como {b['status']} no estoque. "
+                      "Devolva-o ao estoque (modo Entrada) antes de usar.")
+
+
+def identificar_animal(banco, fazenda_id, chip=None, visual=None, **dados):
+    """Cria um animal, liga os brincos a ele e dá saída neles no estoque ("aplicado"). Devolve um dict
+    com 'animal_id' e 'brincos' ([(tag, 'estoque' ou 'novo')]), que serve para desfazer.
+
+    É preciso pelo menos uma identificação: chip, brinco numerado ou marca de fogo."""
+    campos = {k: " ".join(str(dados.get(k) or "").split()) for k in CAMPOS_ANIMAL}
+    campos["sexo"] = campos["sexo"].upper()[:1]
+    if campos["sexo"] not in ("", *SEXOS):
+        raise ErroRebanho("Sexo inválido: use M ou F.")
+    if fazenda(banco, fazenda_id) is None:
+        raise ErroRebanho("Escolha a fazenda onde o animal está.")
+    tags = [t for t in (chip, visual) if t]
+    if chip and ID.e_visual(chip):
+        raise ErroRebanho("O campo do chip recebeu um brinco numerado.")
+    if visual and not ID.e_visual(visual):
+        raise ErroRebanho("O campo do brinco numerado recebeu um chip.")
+    if not tags and not campos["marca_fogo"]:
+        raise ErroRebanho("Informe pelo menos uma identificação: chip, brinco numerado ou marca de fogo.")
+    origens = [(t, conferir_brinco(banco, t)) for t in tags]
+    quando = agora()
+    with banco.transacao():
+        colunas = ", ".join(campos)
+        animal_id = banco.con.execute(
+            f"INSERT INTO animais ({colunas}, fazenda_id, situacao, criado_em, atualizado_em) "
+            f"VALUES ({', '.join('?' for _ in campos)}, ?, 'rebanho', ?, ?)",
+            (*campos.values(), fazenda_id, quando, quando)).lastrowid
+        for tag, _origem in origens:
+            banco.salvar_brinco(tag, pelo_rebanho=True, status=APLICADO_NO_ANIMAL)
+            banco.con.execute("INSERT INTO animal_brincos (animal_id, tag, colocado_em) VALUES (?,?,?)",
+                              (animal_id, tag, quando))
+        _evento(banco, animal_id, ENTRADA, campos["origem"] or "Entrada no rebanho", quando,
+                destino=fazenda_id, pasto=campos["pasto"])
+        partes = [ID.formatar(t) for t in tags] + ([f"marca de fogo {campos['marca_fogo']}"]
+                                                   if campos["marca_fogo"] else [])
+        _evento(banco, animal_id, IDENTIFICACAO, ", ".join(partes), quando)
+    log.info("Animal %s identificado: %s (fazenda %s)", animal_id, partes, fazenda_id)
+    return {"animal_id": animal_id, "brincos": origens}
+
+
+def desfazer_identificacao(banco, feito):
+    """Apaga um animal recém-identificado e devolve os brincos ao que eram (ao estoque, ou fora do
+    cadastro se tinham sido criados junto). Só vale enquanto o animal não tiver outros eventos."""
+    animal_id = feito["animal_id"]
+    outros = banco.con.execute(
+        "SELECT COUNT(*) FROM eventos_animal WHERE animal_id=? AND tipo NOT IN (?,?)",
+        (animal_id, ENTRADA, IDENTIFICACAO)).fetchone()[0]
+    if outros:
+        raise ErroRebanho(f"O animal nº {animal_id} já tem histórico (transferência ou correção) "
+                          "e não pode mais ser apagado por aqui.")
+    with banco.transacao():
+        banco.con.execute("DELETE FROM eventos_animal WHERE animal_id=?", (animal_id,))
+        banco.con.execute("DELETE FROM animal_brincos WHERE animal_id=?", (animal_id,))
+        banco.con.execute("DELETE FROM animais WHERE id=?", (animal_id,))
+        for tag, origem in feito["brincos"]:
+            if origem == "novo":
+                banco.con.execute("DELETE FROM brincos WHERE tag=?", (tag,))
+            else:
+                banco.salvar_brinco(tag, pelo_rebanho=True, status="ativo")
+    log.info("Identificação do animal %s desfeita; brincos %s", animal_id, feito["brincos"])
+
+
+# ------------------------- ficha: correções -------------------------
+def corrigir_animal(banco, animal_id, **novos):
+    """Altera dados da ficha. Cada mudança fica anotada na linha do tempo. Devolve a lista do que mudou."""
+    atual = animal(banco, animal_id)
+    if atual is None:
+        raise ErroRebanho("Animal não encontrado.")
+    mudancas = {}
+    for campo in CAMPOS_ANIMAL:
+        if campo in novos:
+            valor = " ".join(str(novos[campo] or "").split())
+            if campo == "sexo":
+                valor = valor.upper()[:1]
+                if valor not in ("", *SEXOS):
+                    raise ErroRebanho("Sexo inválido: use M ou F.")
+            if valor != (atual[campo] or ""):
+                mudancas[campo] = valor
+    if not mudancas:
+        return []
+    if "marca_fogo" in mudancas and not mudancas["marca_fogo"] and not atual["chip"] and not atual["visual"]:
+        raise ErroRebanho("O animal ficaria sem nenhuma identificação.")
+    descricao = "; ".join(f"{ROTULOS[c]}: “{atual[c] or ''}” → “{v}”" for c, v in mudancas.items())
+    with banco.transacao():
+        sets = ", ".join(f"{c}=?" for c in mudancas)
+        banco.con.execute(f"UPDATE animais SET {sets}, atualizado_em=? WHERE id=?",
+                          (*mudancas.values(), agora(), animal_id))
+        _evento(banco, animal_id, CORRECAO, descricao, agora())
+    log.info("Animal %s corrigido: %s", animal_id, descricao)
+    return list(mudancas)
+
+
+# ------------------------- transferência entre fazendas -------------------------
+def transferir(banco, animal_id, fazenda_destino_id, pasto=""):
+    """Leva o animal para outra fazenda (ou outro pasto da mesma). Devolve o id do evento criado,
+    ou None se ele já estava nessa fazenda e nesse pasto."""
+    a = animal(banco, animal_id)
+    if a is None:
+        raise ErroRebanho("Animal não encontrado.")
+    if a["situacao"] != "rebanho":
+        raise ErroRebanho(f"O animal nº {animal_id} consta como {a['situacao']}.")
+    destino = fazenda(banco, fazenda_destino_id)
+    if destino is None:
+        raise ErroRebanho("Escolha a fazenda de destino.")
+    pasto = " ".join((pasto or "").split())
+    if a["fazenda_id"] == fazenda_destino_id and (not pasto or pasto == (a["pasto"] or "")):
+        return None
+    quando = agora()
+    with banco.transacao():
+        evento_id = _evento(banco, animal_id, TRANSFERENCIA, "", quando, origem=a["fazenda_id"],
+                            destino=fazenda_destino_id, pasto=pasto)
+        banco.con.execute("UPDATE animais SET fazenda_id=?, pasto=?, atualizado_em=? WHERE id=?",
+                          (fazenda_destino_id, pasto, quando, animal_id))
+    log.info("Animal %s transferido: fazenda %s -> %s (pasto %r)", animal_id, a["fazenda_id"],
+             fazenda_destino_id, pasto)
+    return evento_id
+
+
+def desfazer_transferencia(banco, evento_id):
+    """Apaga uma transferência recém-feita e devolve o animal para onde estava. Só vale se ela ainda
+    for o último movimento do animal."""
+    e = banco.con.execute("SELECT * FROM eventos_animal WHERE id=? AND tipo=?", (evento_id, TRANSFERENCIA)).fetchone()
+    if e is None:
+        raise ErroRebanho("Transferência não encontrada.")
+    ultimo = banco.con.execute(
+        "SELECT id FROM eventos_animal WHERE animal_id=? AND fazenda_destino_id IS NOT NULL "
+        "ORDER BY data DESC, id DESC LIMIT 1", (e["animal_id"],)).fetchone()
+    if ultimo["id"] != evento_id:
+        raise ErroRebanho("O animal já teve outro movimento depois dessa transferência.")
+    anterior = banco.con.execute(
+        "SELECT * FROM eventos_animal WHERE animal_id=? AND fazenda_destino_id IS NOT NULL AND id<>? "
+        "ORDER BY data DESC, id DESC LIMIT 1", (e["animal_id"], evento_id)).fetchone()
+    with banco.transacao():
+        banco.con.execute("DELETE FROM eventos_animal WHERE id=?", (evento_id,))
+        banco.con.execute("UPDATE animais SET fazenda_id=?, pasto=?, atualizado_em=? WHERE id=?",
+                          (anterior["fazenda_destino_id"], anterior["pasto"], agora(), e["animal_id"]))
+    log.info("Transferência %s do animal %s desfeita", evento_id, e["animal_id"])
+
+
+def descrever_evento(e):
+    """Texto de um evento para a linha do tempo."""
+    if e["tipo"] == TRANSFERENCIA:
+        if e["fazenda_origem_id"] == e["fazenda_destino_id"]:
+            return f"{e['fazenda_destino']}: mudou para o pasto {e['pasto'] or '(sem pasto)'}"
+        texto = f"{e['fazenda_origem'] or '?'} → {e['fazenda_destino'] or '?'}"
+        return texto + (f" (pasto {e['pasto']})" if e["pasto"] else "")
+    if e["tipo"] == ENTRADA:
+        onde = e["fazenda_destino"] or "?"
+        return f"{e['descricao']} · {onde}" + (f" (pasto {e['pasto']})" if e["pasto"] else "")
+    return e["descricao"]
+
+
+def resumo(a):
+    """Uma linha que identifica o animal: nº, brincos e marca de fogo."""
+    partes = [f"nº {a['id']}"]
+    partes += [ID.formatar(t) for t in (a["chip"], a["visual"]) if t]
+    if a["marca_fogo"]:
+        partes.append(f"marca {a['marca_fogo']}")
+    return " · ".join(partes)
+
+
+def achar_animais(banco, texto):
+    """Animais que o texto digitado identifica por inteiro: os 15 dígitos do chip, o número do brinco
+    numerado (de qualquer cor) ou a marca de fogo. Só os que estão no rebanho."""
+    limpo = ID.normalizar_numero(texto)
+    if not limpo:
+        return []
+    return banco.con.execute(
+        _SELECT_ANIMAL + """ WHERE a.situacao='rebanho' AND (UPPER(a.marca_fogo)=? OR EXISTS (
+               SELECT 1 FROM animal_brincos ab WHERE ab.animal_id=a.id AND ab.retirado_em IS NULL
+                                                 AND (ab.tag=? OR ab.tag LIKE ?)))
+           ORDER BY a.id""", (limpo, limpo, f"V-%-{limpo}")).fetchall()

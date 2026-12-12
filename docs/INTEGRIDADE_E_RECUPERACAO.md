@@ -23,10 +23,11 @@ Confere as regras do programa:
 
 - toda chave de brinco é válida (15 dígitos ou `V-COR-NÚMERO`), usando a mesma função do Python registrada no SQLite;
 - o tipo do brinco combina com a chave;
-- toda situação é uma das válidas (`ativo`, `removido`, `vendido`, `morto`, `perdido`);
+- toda situação é uma das válidas (`ativo`, `removido`, `vendido`, `morto`, `perdido`, `aplicado`);
 - toda leitura pertence a uma sessão que existe;
 - toda leitura tem chave válida;
-- existe no máximo uma sessão aberta.
+- existe no máximo uma sessão aberta;
+- no módulo Rebanho: todo brinco `aplicado` está em exatamente um animal e vice-versa, todo vínculo e todo evento pertencem a um animal que existe, todo animal tem fazenda, e a fazenda atual bate com o último movimento do histórico (ver [REBANHO.md](REBANHO.md)).
 
 ### Camada 3: selo SHA-256 (`integridade.selar` / `conferir_selo`)
 

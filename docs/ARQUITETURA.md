@@ -37,6 +37,7 @@ inventario/
 ├── registro.py            logging: arquivo rotativo + memória (para o modo debug)
 ├── identificacao.py       tipos de brinco, cores, chaves, validação, formatação
 ├── estoque.py             REGRAS: o que uma leitura faz em cada modo
+├── rebanho.py             REGRAS do módulo Rebanho: animais, fazendas, brincos aplicados, linha do tempo
 ├── relatorios.py          monta os relatórios HTML (independe da interface)
 ├── recuperacao.py         marcador de sessão em andamento e registro de travamentos
 ├── bastao/
@@ -151,7 +152,11 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 
 Índice: `ix_leituras_sessao (sessao_id, tag)`.
 
+**Módulo Rebanho:** `fazendas`, `animais`, `animal_brincos` e `eventos_animal`. Estão descritas em [REBANHO.md](REBANHO.md), seção 5.
+
 ### Migrações
+
+Um banco só com o estoque (versão 1) ganha as tabelas do Rebanho ao ser aberto. Antes disso, `Banco._guardar_copia_antes_do_rebanho` guarda uma cópia dele ao lado, uma única vez.
 
 Colunas novas são adicionadas com `ALTER TABLE` ao abrir o banco (`esquema.MIGRACOES`). Um banco criado por uma versão antiga é atualizado sozinho, e backups antigos restaurados também.
 
@@ -194,6 +199,10 @@ Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos n
 ### Detalhe de macOS: foco das janelas
 
 `App.ativar_janela` apenas dá foco (`focus_force`), sem `lift()`/`raise` nem `-topmost`. No Tk 8.6.12 com macOS recente, trazer a janela para a frente derrubou o programa com falha de segmentação (veja o [histórico](HISTORICO_DO_DESENVOLVIMENTO.md)). Os diálogos aparecem na frente por serem `transient` da janela principal.
+
+### Módulos na janela
+
+`App._montar_modulos` desenha a barra de módulos e `App.mostrar_modulo` troca o que ocupa a janela: `area_estoque` (tudo o que já existia) ou `area_rebanho` (`interface/rebanho/modulo.py`, com as abas Identificar animais, Transferir, Animais e Fazendas). A barra do bastão, relatórios, banco e opções é comum. `App.leitura_do_bastao` entrega a leitura ao módulo que está na tela: no Rebanho ela não vira leitura de estoque.
 
 ## 8. Registro (logging) e modo debug
 

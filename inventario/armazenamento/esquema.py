@@ -5,6 +5,12 @@ Tabelas:
               (tipos e chaves dos brincos: ver inventario/identificacao.py)
     sessoes   cada sessão de Entrada, Saída ou Conferência
     leituras  todas as leituras feitas, com o resultado que causaram (nunca são apagadas)
+
+Módulo Rebanho (regras em inventario/rebanho.py):
+    fazendas        cadastro das fazendas
+    animais         um registro por animal; guarda a fazenda ATUAL (o histórico está nos eventos)
+    animal_brincos  quais brincos cada animal tem ou já teve; o brinco atual é o que tem retirado_em vazio
+    eventos_animal  a linha do tempo: entrada, identificação, transferência, correção… Nunca é sobrescrita.
 """
 
 ESQUEMA = """
@@ -41,6 +47,54 @@ CREATE TABLE IF NOT EXISTS leituras (
     resultado  TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS ix_leituras_sessao ON leituras(sessao_id, tag);
+CREATE TABLE IF NOT EXISTS fazendas (
+    id          INTEGER PRIMARY KEY,
+    nome        TEXT NOT NULL UNIQUE,
+    municipio   TEXT DEFAULT '',
+    observacao  TEXT DEFAULT '',
+    criado_em   TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS animais (
+    id             INTEGER PRIMARY KEY,
+    marca_fogo     TEXT DEFAULT '',
+    nome           TEXT DEFAULT '',
+    sexo           TEXT DEFAULT '',           -- M, F ou vazio
+    raca           TEXT DEFAULT '',
+    categoria      TEXT DEFAULT '',
+    nascimento     TEXT DEFAULT '',           -- texto livre: 15/03/2025, 03/2025 ou 2025
+    pelagem        TEXT DEFAULT '',
+    origem         TEXT DEFAULT '',           -- nascido ou comprado
+    fazenda_id     INTEGER REFERENCES fazendas(id),   -- onde está AGORA
+    pasto          TEXT DEFAULT '',
+    lote           TEXT DEFAULT '',
+    situacao       TEXT DEFAULT 'rebanho',    -- rebanho, vendido, morto, desaparecido
+    observacao     TEXT DEFAULT '',
+    criado_em      TEXT NOT NULL,
+    atualizado_em  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS animal_brincos (
+    id           INTEGER PRIMARY KEY,
+    animal_id    INTEGER NOT NULL REFERENCES animais(id),
+    tag          TEXT NOT NULL,               -- chave do brinco (tabela brincos)
+    colocado_em  TEXT NOT NULL,
+    retirado_em  TEXT,                        -- vazio = é o brinco atual do animal
+    motivo       TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS ix_animal_brincos_tag ON animal_brincos(tag);
+CREATE INDEX IF NOT EXISTS ix_animal_brincos_animal ON animal_brincos(animal_id);
+CREATE TABLE IF NOT EXISTS eventos_animal (
+    id                  INTEGER PRIMARY KEY,
+    animal_id           INTEGER NOT NULL REFERENCES animais(id),
+    data                TEXT NOT NULL,
+    tipo                TEXT NOT NULL,        -- entrada, identificacao, transferencia, correcao…
+    descricao           TEXT DEFAULT '',
+    fazenda_origem_id   INTEGER REFERENCES fazendas(id),
+    fazenda_destino_id  INTEGER REFERENCES fazendas(id),
+    pasto               TEXT DEFAULT '',
+    manejo_id           INTEGER,              -- reservado para os manejos em lote
+    criado_em           TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_eventos_animal ON eventos_animal(animal_id, data);
 """
 
 # Colunas acrescentadas depois da primeira versão: (tabela, coluna, definição)

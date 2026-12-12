@@ -6,7 +6,7 @@ from tkinter import messagebox, ttk
 
 from inventario import identificacao as ID
 from inventario.bastao.protocolo import extrair_tag
-from inventario.estoque import STATUS
+from inventario.estoque import APLICADO_NO_ANIMAL, STATUS
 
 log = logging.getLogger("inventario.app")
 
@@ -71,10 +71,12 @@ def _montar(app, tag, pai, ao_salvar):
     linha(4, "Descrição / nome", "descricao", ttk.Entry(frm, width=34))
     linha(5, "Lote", "lote", ttk.Combobox(frm, width=32, values=lotes))
     linha(6, "Local", "local", ttk.Combobox(frm, width=32, values=locais))
-    cb_status = ttk.Combobox(frm, width=32, values=STATUS, state="readonly")
+    cb_status = ttk.Combobox(frm, width=32, values=[s for s in STATUS if s != APLICADO_NO_ANIMAL], state="readonly")
     ttk.Label(frm, text="Situação").grid(row=7, column=0, sticky="w", pady=3)
     cb_status.grid(row=7, column=1, pady=3, sticky="we")
     cb_status.set(b["status"] if b else "ativo")
+    if b and b["status"] == APLICADO_NO_ANIMAL:
+        cb_status.config(state="disabled")     # está num animal: só o módulo Rebanho muda a situação
     linha(8, "Observação", "observacao", ttk.Entry(frm, width=34))
 
     def mostrar_tipo():

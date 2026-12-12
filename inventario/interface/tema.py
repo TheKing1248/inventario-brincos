@@ -13,6 +13,8 @@ COR_SAIDA = "#6a1b9a"
 COR_ERRO = "#c5221f"
 COR_DISCRETA = "#8a9099"     # texto de apoio: legível no modo claro e no escuro
 COR_SELECAO = "#2a62c9"
+COR_BARRA_MODULOS = "#263445"   # faixa dos módulos, no alto da janela
+COR_MODULO_ATIVO = "#2a62c9"
 
 # sons do macOS (/System/Library/Sounds)
 SONS = {"ok": "Glass", "repetido": "Tink", "novo": "Hero", "erro": "Basso"}
@@ -36,6 +38,7 @@ RESULTADOS = {
     E.INATIVO: (COR_ERRO, "erro", "Consta como FORA do estoque", "falta"),
     E.NAO_CADASTRADO: (COR_NOVO, "novo", "NÃO CADASTRADO", "novo"),
     E.JA_LIDO: (COR_REPETIDO, "repetido", "Já lido nesta sessão", "aviso"),
+    E.NO_ANIMAL: (COR_ERRO, "erro", "ESTÁ NUM ANIMAL do rebanho  –  nada mudou", "falta"),
 }
 
 

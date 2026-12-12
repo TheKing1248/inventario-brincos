@@ -13,7 +13,7 @@ import os
 from collections import Counter
 from datetime import datetime
 
-from inventario import VERSAO, estoque
+from inventario import VERSAO, estoque, rebanho
 from inventario.identificacao import formatar
 
 log = logging.getLogger("inventario.app")
@@ -144,6 +144,22 @@ def relatorio_geral(banco, inicio_uso=None, sessoes_do_uso=(), verificacao=None,
         if coluna == "tipo":
             linhas = [("Visual (laser)" if l["valor"] == "visual" else "Eletrônico (chip)", l["n"]) for l in linhas]
         corpo += f"<h3>{_e(titulo)}</h3>" + _tabela(("Valor", "Brincos"), [tuple(l) for l in linhas], numericas=(1,))
+
+    no_rebanho, total_animais = rebanho.contar(banco)
+    fazendas = rebanho.listar_fazendas(banco)
+    if total_animais or fazendas:
+        corpo += "<h2>Rebanho</h2>" + _cards([("animais no rebanho", no_rebanho, "ok"),
+                                              ("animais cadastrados", total_animais, ""),
+                                              ("fazendas", len(fazendas), "")])
+        corpo += "<h3>Animais por fazenda</h3>" + _tabela(
+            ("Fazenda", "Município", "Animais no rebanho"),
+            [(f["nome"], f["municipio"], f["animais"]) for f in fazendas], numericas=(2,))
+        corpo += "<h3>Todos os animais</h3>" + _tabela(
+            ("Animal", "Chip", "Brinco numerado", "Marca de fogo", "Sexo", "Raça", "Categoria", "Fazenda", "Pasto",
+             "Situação"),
+            [(a["id"], formatar(a["chip"]) if a["chip"] else "", formatar(a["visual"]) if a["visual"] else "",
+              a["marca_fogo"], rebanho.SEXOS.get(a["sexo"], ""), a["raca"], a["categoria"], a["fazenda"] or "",
+              a["pasto"], a["situacao"]) for a in rebanho.buscar_animais(banco, situacao=None)], numericas=(0,))
 
     corpo += "<h2>Todos os brincos cadastrados</h2>" + _tabela(
         ("Brinco", "Tipo", "Cor", "Nº visual", "Descrição", "Lote", "Local", "Situação", "Última leitura"),

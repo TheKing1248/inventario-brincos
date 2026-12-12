@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 2.0.0 (11/12/2026)
+
+**Mudança grande:** segundo módulo, Rebanho: barra de módulos no alto da janela, tela de campo para identificar animais (chip, brinco numerado e marca de fogo) que já dá saída no brinco, fazendas, transferência entre fazendas e ficha com a linha do tempo de cada animal
+
+
 ## 1.6.1 (11/12/2026)
 
 **Correção:** o lote aceita números com letra na frente (por exemplo R08 a R50) e os campos mostram em maiúsculas o que é digitado

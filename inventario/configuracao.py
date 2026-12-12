@@ -10,6 +10,9 @@ Chaves usadas:
     relatorio_sessao_auto, relatorio_geral_auto, abrir_relatorio, pasta_relatorios
     mostrar_inicio, conectar_auto           tela inicial
     rapido_tipo, rapido_cor, rapido_lote, rapido_local      última escolha no cadastro rápido
+    modulo                  estoque | rebanho: o módulo que estava na tela
+    rebanho_fazenda, rebanho_pasto, rebanho_lote, rebanho_sexo, rebanho_raca, rebanho_categoria,
+    rebanho_origem, rebanho_nascimento, rebanho_cor, rebanho_pedir_marca    tela de identificar animais
 """
 
 import json

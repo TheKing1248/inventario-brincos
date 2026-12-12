@@ -41,9 +41,9 @@ class TestIntegridade(unittest.TestCase):
     def test_detecta_arquivo_corrompido(self):
         self.db.selar()
         self.db.fechar()
-        with open(self.caminho, "r+b") as f:     # estraga páginas no meio do arquivo
-            f.seek(1024)
-            f.write(b"\xff" * 2048)
+        with open(self.caminho, "r+b") as f:     # estraga duas páginas inteiras de tabelas (a 2ª e a 3ª)
+            f.seek(4096)
+            f.write(b"\xff" * 8192)
         try:
             r = integridade.verificar_arquivo(self.caminho)
             self.assertFalse(r["ok"])

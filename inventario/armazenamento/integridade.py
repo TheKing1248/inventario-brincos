@@ -68,6 +68,25 @@ def verificar_consistencia(con):
          "AND sessao_id NOT IN (SELECT id FROM sessoes)", ()),
         ("leitura(s) com identificação de brinco inválida",
          "SELECT COUNT(*) FROM leituras WHERE NOT chave_valida(tag)", ()),
+        # ---- módulo Rebanho ----
+        ("brinco(s) marcados como aplicados sem estar em nenhum animal",
+         "SELECT COUNT(*) FROM brincos WHERE status='aplicado' AND tag NOT IN "
+         "(SELECT tag FROM animal_brincos WHERE retirado_em IS NULL)", ()),
+        ("brinco(s) que estão num animal mas não constam como aplicados",
+         "SELECT COUNT(*) FROM animal_brincos ab WHERE ab.retirado_em IS NULL AND NOT EXISTS "
+         "(SELECT 1 FROM brincos b WHERE b.tag=ab.tag AND b.status='aplicado')", ()),
+        ("brinco(s) ligados a mais de um animal ao mesmo tempo",
+         "SELECT COUNT(*) FROM (SELECT tag FROM animal_brincos WHERE retirado_em IS NULL "
+         "GROUP BY tag HAVING COUNT(*) > 1)", ()),
+        ("vínculo(s) de brinco com um animal que não existe",
+         "SELECT COUNT(*) FROM animal_brincos WHERE animal_id NOT IN (SELECT id FROM animais)", ()),
+        ("evento(s) de um animal que não existe",
+         "SELECT COUNT(*) FROM eventos_animal WHERE animal_id NOT IN (SELECT id FROM animais)", ()),
+        ("animal(is) sem fazenda ou numa fazenda que não existe",
+         "SELECT COUNT(*) FROM animais WHERE fazenda_id IS NULL OR fazenda_id NOT IN (SELECT id FROM fazendas)", ()),
+        ("animal(is) cuja fazenda atual não bate com o último movimento do histórico",
+         "SELECT COUNT(*) FROM animais a WHERE a.fazenda_id IS NOT (SELECT e.fazenda_destino_id FROM eventos_animal e "
+         "WHERE e.animal_id=a.id AND e.fazenda_destino_id IS NOT NULL ORDER BY e.data DESC, e.id DESC LIMIT 1)", ()),
     )
     for descricao, sql, params in consultas:
         n = con.execute(sql, params).fetchone()[0]

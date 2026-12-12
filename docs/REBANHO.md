@@ -1,0 +1,127 @@
+# Módulo Rebanho
+
+O programa tem dois módulos, escolhidos na barra do alto da janela:
+
+- **🏷 Estoque de brincos:** entrada, saída e conferência dos brincos (o que existia até a versão 1.6).
+- **🐄 Rebanho:** os animais. Cada brinco aplicado representa um animal.
+
+Este documento descreve o módulo Rebanho: a ideia, as telas, as regras e o banco de dados. As regras ficam em `inventario/rebanho.py` e as telas em `inventario/interface/rebanho/`.
+
+## 1. A ideia central
+
+**Identificar um animal e dar saída no brinco são a mesma ação.** Ao gravar um animal na tela de campo, o programa, numa única transação:
+
+1. cria o animal;
+2. liga os brincos a ele (chip, brinco numerado, ou os dois);
+3. tira esses brincos do estoque, com a situação **aplicado**;
+4. escreve os dois primeiros eventos do histórico: *Entrada* e *Identificação*.
+
+Assim o estoque e o rebanho nunca ficam em desacordo e nada é digitado duas vezes.
+
+Um animal pode ter **brinco com chip**, **brinco numerado** e **marca de fogo**, em qualquer combinação. Basta um dos três.
+
+## 2. O histórico nunca é sobrescrito
+
+Tudo o que acontece com o animal vira um **evento com data** (tabela `eventos_animal`), e a ficha mostra esses eventos como um extrato, do mais recente para o mais antigo.
+
+| Evento | Quando é criado |
+|---|---|
+| Entrada | ao identificar o animal (traz a fazenda e o pasto) |
+| Identificação | ao identificar o animal (traz os brincos e a marca de fogo) |
+| Transferência | ao levar o animal para outra fazenda, ou outro pasto |
+| Correção da ficha | ao alterar um dado da ficha; o texto diz o que era e o que ficou |
+
+Mudar o animal de fazenda **não troca um campo**: cria uma transferência. A coluna `animais.fazenda_id` guarda só "onde está agora", e a verificação de integridade confere se ela bate com o último movimento do histórico.
+
+A ficha mostra também **as fazendas por onde o animal passou**, com a data de chegada e de saída de cada uma, e **os brincos** que ele tem ou já teve.
+
+## 3. As telas
+
+### Identificar animais (a tela de campo)
+
+Feita para o curral: letras grandes, só bastão e teclado.
+
+1. **Leia o chip** com o bastão. O campo do chip é preenchido sozinho e o cursor vai para o número.
+2. **Digite o número** do brinco numerado. As **setas** trocam a cor.
+3. **Enter** passa para a **marca de fogo**; digite e dê **Enter** de novo para gravar. Com a opção "usar marca de fogo" desmarcada, o primeiro Enter já grava.
+4. A tela esvazia os três campos e fica pronta para o próximo animal.
+
+- **Valem para os próximos:** fazenda, pasto, lote, nascimento, sexo, raça, categoria e origem ficam com o valor do animal anterior, e são lembrados ao reabrir o programa.
+- **Brinco fora do estoque:** se o brinco não está cadastrado, ele é cadastrado na hora e a tela avisa.
+- **Brinco que não pode ser usado:** um brinco que consta como vendido, perdido, etc. é recusado, com o motivo.
+- **Brinco que já está num animal:** a tela avisa em qual animal e não cria outro.
+- **Apagar:** `Cmd+Z` apaga o último animal gravado; *Apagar selecionado* apaga o da linha marcada. Os brincos voltam ao que eram. Só vale para animais gravados agora e que ainda não têm outros eventos.
+
+| Tecla | O que faz |
+|---|---|
+| Enter (comum ou do teclado numérico) | segue para o próximo campo, ou grava |
+| Setas, no campo do número | trocam a cor do brinco numerado |
+| Cmd+Z | apaga o último animal gravado |
+| Esc | limpa os três campos |
+
+### Transferir
+
+Escolha a **fazenda de destino** (e o pasto, se quiser) uma vez. Depois, cada animal lido com o bastão é transferido. Sem bastão, digite o chip, o número do brinco ou a marca de fogo e dê Enter.
+
+- Animal que já está no destino: a tela avisa e nada muda.
+- Número que serve para mais de um animal (a mesma numeração em cores diferentes): a tela pede o chip, ou a transferência pela aba Animais.
+- `Cmd+Z` desfaz a última transferência. Só a última de cada animal pode ser desfeita.
+
+### Animais
+
+A lista do rebanho, com busca (chip, número, marca de fogo, raça, lote, pasto) e filtro por fazenda. Dá para abrir a ficha (duplo clique), transferir vários animais selecionados de uma vez e exportar a lista para planilha.
+
+Com esta aba ou a aba Fazendas na tela, ler um chip abre a ficha do animal.
+
+### Fazendas
+
+Cadastro das fazendas (nome, município, observação) e quantos animais cada uma tem.
+
+### Ficha do animal
+
+À esquerda, os dados, que podem ser corrigidos. À direita, três abas: **Linha do tempo**, **Fazendas por onde passou** e **Brincos**. Clicar num evento mostra o texto inteiro dele.
+
+## 4. O que muda no módulo Estoque
+
+Um brinco aplicado tem a situação `aplicado` no cadastro. Enquanto ele estiver num animal:
+
+- os modos **Entrada** e **Saída** não mexem nele: a leitura responde "está num animal do rebanho";
+- ele não pode ser **excluído** do cadastro;
+- a ficha do brinco, a importação de planilha e a janela dos lidos fora do estoque **não mudam a situação** dele (o resto da ficha pode ser alterado);
+- na **Conferência**, ele não é esperado no estoque.
+
+Só o módulo Rebanho põe e tira a situação `aplicado` (`Banco.salvar_brinco(..., pelo_rebanho=True)`).
+
+## 5. Banco de dados
+
+As tabelas novas ficam no mesmo arquivo do estoque.
+
+| Tabela | Conteúdo |
+|---|---|
+| `fazendas` | nome (único), município, observação |
+| `animais` | marca de fogo, nome, sexo, raça, categoria, nascimento, pelagem, origem, fazenda atual, pasto, lote, situação, observação |
+| `animal_brincos` | quais brincos o animal tem ou já teve; o atual é o que tem `retirado_em` vazio |
+| `eventos_animal` | a linha do tempo: data, tipo, descrição, fazenda de origem e de destino, pasto |
+
+**Atualização de um banco antigo.** Um banco da versão 1 ganha essas tabelas ao ser aberto pela versão 2. Antes disso, o programa guarda uma cópia dele ao lado, uma única vez: `inventario.db.antes-do-rebanho`.
+
+**Integridade.** A verificação que já existia passou a conferir também:
+
+- brinco marcado como aplicado que não está em nenhum animal;
+- brinco que está num animal mas não consta como aplicado;
+- brinco ligado a mais de um animal ao mesmo tempo;
+- vínculo ou evento de um animal que não existe;
+- animal sem fazenda, ou numa fazenda que não existe;
+- animal cuja fazenda atual não bate com o último movimento do histórico.
+
+## 6. O que ainda não existe
+
+Planejado para as próximas fases:
+
+| Fase | O que entra |
+|---|---|
+| 2 | manejos em lote (vacina, medicamento, pesagem, observação), conexão com a balança, lista de produtos, conferência de manejo |
+| 3 | baixa de animais (venda, morte), troca de brinco perdido, relatórios do rebanho por fazenda, importação de planilha |
+| 4 | reprodução: mãe, pai, cobertura, parto |
+
+Hoje não há como dar baixa num animal nem trocar o brinco dele pela tela.

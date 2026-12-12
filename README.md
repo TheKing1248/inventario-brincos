@@ -6,6 +6,11 @@ Programa para Mac que faz o inventário de brincos de identificação de gado. E
 - **Brincos eletrônicos (com chip):** lidos com um bastão RFID por Bluetooth LE. O número do chip aparece na tela no momento da leitura.
 - **Brincos visuais (sem chip):** numerados a laser e de várias cores, digitados com cor e número.
 
+O programa tem dois módulos, escolhidos na barra do alto da janela:
+
+- **🏷 Estoque de brincos:** entrada, saída e conferência dos brincos.
+- **🐄 Rebanho:** os animais. Cada brinco aplicado representa um animal, com chip, brinco numerado e marca de fogo, a fazenda onde está, as fazendas por onde passou e todo o histórico. Identificar o animal já dá saída no brinco. Ver [docs/REBANHO.md](docs/REBANHO.md).
+
 O uso é pensado para o curral: você escolhe o modo e vai lendo os brincos em sequência, **sem confirmar nada no computador**. Cada leitura muda a cor do painel e toca um som diferente conforme o resultado.
 
 | Modo | O que cada leitura faz |
@@ -31,7 +36,7 @@ O uso é pensado para o curral: você escolhe o modo e vai lendo os brincos em s
 - Backup verificado numa pasta escolhida, inclusive automático, e restauração de backup.
 - **Recuperação após travamento:** retoma a sessão de onde parou, sem perder leituras.
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
-- 83 testes automatizados.
+- 104 testes automatizados.
 - Cada versão é publicada em **Releases** com o instalador `.dmg` e o hash SHA-256 dele (lista completa em `SHA256SUMS.txt`).
 - Aplicativo para macOS (`.app` num `.dmg`) e versões numeradas, geradas por um comando só: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
 
@@ -63,6 +68,7 @@ INVENTARIO_PYTHON=/caminho/do/python3.13 ./Iniciar\ Inventário.command
 | [Protocolo do bastão](docs/PROTOCOLO_DO_BASTAO.md) | como o bastão foi investigado e o formato dos dados que ele envia |
 | [Integridade, backup e recuperação](docs/INTEGRIDADE_E_RECUPERACAO.md) | como os dados são protegidos contra corrupção, perda e travamentos |
 | [Histórico do desenvolvimento](docs/HISTORICO_DO_DESENVOLVIMENTO.md) | tudo o que foi feito, em ordem: decisões, problemas encontrados e correções |
+| [Módulo Rebanho](docs/REBANHO.md) | animais, fazendas, histórico, tela de campo e transferência |
 | [Testes](docs/TESTES.md) | o que os testes automatizados cobrem e como rodá-los |
 
 ## Estrutura

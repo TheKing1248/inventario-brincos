@@ -364,3 +364,22 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 - `identificacao.faixa_de_numeros` separa as letras da frente da parte numérica do fim: as letras são mantidas e só o número varia. As letras do inicial e do final têm de ser as mesmas; no final, podem ser omitidas;
 - os campos de número mostram em maiúsculas o que é digitado, como fica gravado;
 - a legenda do campo avisa que o número pode ter letras.
+
+## 31. Segundo módulo: Rebanho (versão 2.0.0)
+
+**Pedido:** o programa passa a ter módulos. Além do estoque de brincos, um módulo de controle do gado: cada brinco recebe saída para o rebanho e representa um animal, que pode ter brinco de chip, brinco numerado e marca de fogo. Uma barra de módulos no alto, como em programa de contabilidade. Uma tela para usar no campo. Depois: é muito importante manter o histórico do animal, em qual fazenda está e por quais passou; e a melhor forma de lançar manejos. Por fim: conectar a uma balança.
+
+**Planejamento combinado (4 fases):** 1) barra de módulos, fazendas, tela de campo, saída automática do brinco, linha do tempo e transferência; 2) manejos em lote e balança; 3) baixa de animais, troca de brinco e relatórios; 4) reprodução.
+
+**Decisões de desenho:**
+- identificar o animal e dar saída no brinco são a mesma ação, numa transação;
+- o histórico nunca é sobrescrito: tudo vira evento com data; mudar de fazenda é uma transferência, e a correção de um dado fica anotada;
+- brinco aplicado ganha a situação `aplicado`, que só o módulo Rebanho põe e tira; Entrada, Saída, exclusão, ficha do brinco e planilha importada não mexem nesse vínculo;
+- tudo no mesmo banco, com uma cópia de segurança antes de criar as tabelas novas;
+- as leituras do bastão vão para o módulo que está na tela.
+
+**O que entrou na 2.0.0 (fase 1):** `inventario/rebanho.py` (regras), `inventario/interface/rebanho/` (abas Identificar animais, Transferir, Animais, Fazendas e a ficha), a barra de módulos em `janela_principal.py`, quatro tabelas, sete checagens novas de integridade, o rebanho no relatório geral e 21 testes.
+
+**Problemas no caminho:** um teste antigo estragava bytes num ponto do arquivo que, com o banco maior, passou a cair em área livre; passou a estragar páginas inteiras. Na primeira foto da janela, campos e colunas ficavam cortados no tamanho mínimo; foram reorganizados e estreitados.
+
+**Não entrou ainda:** manejos, balança, baixa de animal e troca de brinco.

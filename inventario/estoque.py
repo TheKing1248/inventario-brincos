@@ -14,7 +14,10 @@ import logging
 
 log = logging.getLogger("inventario.estoque")
 
-STATUS = ("ativo", "removido", "vendido", "morto", "perdido")
+# "aplicado" = o brinco está num animal do rebanho. Só o módulo Rebanho põe e tira essa situação
+# (ver inventario/rebanho.py): ela não é um motivo de saída que se escolhe na tela.
+APLICADO_NO_ANIMAL = "aplicado"
+STATUS = ("ativo", "removido", "vendido", "morto", "perdido", APLICADO_NO_ANIMAL)
 MOTIVOS_SAIDA = ("removido", "vendido", "morto", "perdido")
 MODOS = ("entrada", "saida", "conferencia")
 
@@ -28,6 +31,7 @@ ENCONTRADO = "encontrado"          # conferência: está no estoque
 INATIVO = "inativo"                # conferência: cadastrado, mas consta fora do estoque
 NAO_CADASTRADO = "nao_cadastrado"  # saída/conferência: brinco desconhecido
 JA_LIDO = "ja_lido"                # qualquer modo: já lido nesta sessão
+NO_ANIMAL = "no_animal"            # entrada/saída: o brinco está num animal; o estoque não mexe nele
 
 # Descrição de cada resultado, para relatórios
 DESCRICOES = {
@@ -40,6 +44,7 @@ DESCRICOES = {
     INATIVO: "Consta fora do estoque",
     NAO_CADASTRADO: "Não cadastrado",
     JA_LIDO: "Leitura repetida",
+    NO_ANIMAL: "Está num animal do rebanho",
 }
 NOMES_MODOS = {"entrada": "Entrada", "saida": "Saída", "conferencia": "Conferência"}
 
@@ -68,6 +73,8 @@ def _aplicar_leitura(banco, sessao_id, tag, modo, tipo_chip, bruto, motivo_saida
     b = banco.brinco(tag)
     if repetida:
         resultado = JA_LIDO
+    elif b is not None and b["status"] == APLICADO_NO_ANIMAL and modo != "conferencia":
+        resultado = NO_ANIMAL       # entrada ou saída não desfazem o vínculo com o animal
     elif modo == "entrada":
         if b is None:
             banco.salvar_brinco(tag, lote=lote, local=local, status="ativo")
@@ -104,5 +111,8 @@ def definir_situacao(banco, tags, status="ativo", lote="", local=""):
     extra = {k: v for k, v in (("lote", lote), ("local", local)) if v and v.strip()}
     with banco.transacao():
         for tag in tags:
+            atual = banco.brinco(tag)
+            if atual is not None and atual["status"] == APLICADO_NO_ANIMAL:
+                continue            # está num animal: só o módulo Rebanho muda isso
             banco.salvar_brinco(tag, status=status, **extra)
     log.info("%d brinco(s) definidos como %s %s", len(tags), status, extra or "")

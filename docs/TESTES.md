@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **83 testes** e leva cerca de 5 segundos.
+A suíte tem **104 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -107,6 +107,35 @@ A suíte tem **83 testes** e leva cerca de 5 segundos.
 | `test_tela_inicial_oferece_retomar` | quadro de recuperação com o número certo de brincos |
 | `test_janela_grava_marcador` | a janela atualiza o marcador a cada leitura |
 | `test_falha_grave_fica_registrada` | falha de segmentação provocada é registrada em `travamentos.log` |
+
+### `test_rebanho.py`: regras do módulo Rebanho (14 testes)
+| Teste | Confere |
+|---|---|
+| `test_fazendas` | criar, renomear, recusar nome repetido ou vazio |
+| `test_identificar_da_saida_nos_brincos_e_cria_a_linha_do_tempo` | o animal é criado, os brincos saem do estoque como aplicados e nascem os eventos de entrada e identificação |
+| `test_identificar_recusa_o_que_nao_pode` | sem identificação, sem fazenda, brinco vendido, brinco já em outro animal; nada fica gravado pela metade |
+| `test_brinco_fora_do_cadastro_e_cadastrado_na_hora_e_so_marca_de_fogo_basta` | brinco desconhecido é cadastrado junto; animal só com marca de fogo |
+| `test_desfazer_identificacao_devolve_os_brincos` | apagar o animal devolve os brincos; com histórico, não apaga mais |
+| `test_transferencia_guarda_por_onde_o_animal_passou` | fazendas em ordem, com datas e pasto; só a última transferência pode ser desfeita |
+| `test_correcao_da_ficha_fica_anotada` | a correção vira evento com o antes e o depois; o animal não fica sem identificação |
+| `test_busca` | busca por número, parte do chip, marca de fogo, raça e fazenda |
+| `test_estoque_nao_mexe_em_brinco_que_esta_num_animal` | Entrada e Saída respondem "está num animal" e nada muda |
+| `test_cadastro_do_estoque_nao_exclui_nem_muda_brinco_aplicado` | exclusão, ficha, planilha e apagar leitura não quebram o vínculo |
+| `test_achar_animais_pelo_que_foi_digitado` | chip, número (em duas cores) e marca de fogo, sempre por inteiro |
+| `test_relatorio_geral_traz_o_rebanho` | o relatório geral lista fazendas e animais |
+| `test_banco_da_versao_1_ganha_as_tabelas_e_uma_copia_de_seguranca` | banco antigo é atualizado e a cópia `.antes-do-rebanho` é feita uma vez só |
+| `test_integridade_acusa_vinculo_quebrado` | a verificação acusa brinco e fazenda alterados por fora |
+
+### `test_interface_rebanho.py`: o módulo Rebanho na janela (7 testes)
+| Teste | Confere |
+|---|---|
+| `test_barra_de_modulos_troca_a_tela_e_o_destino_do_bastao` | a barra troca a área da janela; no Rebanho a leitura não vira leitura de estoque |
+| `test_identificar_animal_com_bastao_e_teclado` | chip pelo bastão, número, Enter, marca de fogo, Enter; campos fixos; setas; Cmd+Z e apagar selecionado |
+| `test_identificar_recusa_e_explica` | sem fazenda, sem identificação, chip curto, chip repetido, brinco perdido |
+| `test_nova_fazenda_pela_tela` | a janelinha de fazenda |
+| `test_transferir_lendo_em_sequencia_e_desfazer` | bastão e digitação, já no destino, desconhecido, desfazer |
+| `test_lista_de_animais_busca_e_transferencia_dos_selecionados` | busca, filtro por fazenda e transferência dos selecionados |
+| `test_ficha_mostra_o_historico_e_anota_correcoes` | linha do tempo, fazendas por onde passou, brincos e correção |
 
 ## Observações
 
