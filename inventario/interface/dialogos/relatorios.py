@@ -30,6 +30,14 @@ def gerar_sessao(app, sessao_id, verificacao=None, abrir_depois=None):
     return destino
 
 
+def gerar_contagem(app, contagem_id, abrir_depois=None):
+    html = relatorios.relatorio_contagem(app.db, contagem_id)
+    destino = relatorios.salvar(html, pasta(app), f"contagem_{contagem_id}")
+    if opcao(app, "abrir_relatorio") if abrir_depois is None else abrir_depois:
+        abrir_no_finder(destino, selecionar=False)
+    return destino
+
+
 def gerar_geral(app, verificacao=None, selo=None, abrir_depois=None):
     html = relatorios.relatorio_geral(app.db, app.inicio_uso, app.sessoes_do_uso, verificacao, selo,
                                       app.config.get("ultimo_backup"))

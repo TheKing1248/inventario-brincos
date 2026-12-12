@@ -8,6 +8,7 @@ from unittest import mock
 
 import testes  # noqa: F401
 from inventario import caminhos
+from inventario import contagem as C
 from inventario import estoque as E
 from inventario import rebanho as R
 from inventario.interface import janela_principal as J
@@ -202,6 +203,89 @@ class TestInterfaceRebanho(unittest.TestCase):
         self.assertFalse(self.app.dialogo_aberto)
         self.assertEqual(R.animal(self.db, 1)["fazenda"], "Santa Rita")
         self.assertEqual(aba.tv.get_children(), (), "saiu do filtro da Boa Vista")
+
+    def test_contagem_passando_o_bastao(self):
+        for n, fazenda, lote in ((1, self.boa_vista, "L1"), (2, self.boa_vista, "L1"), (3, self.boa_vista, "L2"),
+                                 (4, self.santa_rita, "L1")):
+            R.identificar_animal(self.db, fazenda, chip=f"90102500000001{n}", lote=lote, marca_fogo=f"M{n}")
+        self.mod.abas.select(self.mod.aba_contagem)
+        self.root.update()
+        aba = self.mod.aba_contagem
+        self.bastao("901025000000011")              # sem contagem aberta
+        self.assertIn("Nenhuma contagem em andamento", aba.lbl_resultado.cget("text"))
+        aba.cb_fazenda.set("")
+        self.assertIsNone(aba.iniciar())            # sem fazenda
+        aba.cb_fazenda.set("Boa Vista")
+        aba._fazenda_mudou()
+        self.assertEqual(list(aba.cb_lote["values"]), ["(fazenda inteira)", "L1", "L2"])
+        aba.cb_lote.set("L1")
+        aba.ent_responsavel.insert(0, "Zé")
+        aba.ent_obs.insert(0, "curral novo")
+        cid = aba.iniciar_ou_finalizar()
+        self.assertEqual(aba.lbl_placar.cget("text"), "0 contados de 2   ·   faltam 2")
+        self.assertEqual(str(aba.cb_fazenda.cget("state")), "disabled", "com a contagem andando, a fazenda não muda")
+
+        self.bastao("901025000000011")
+        self.assertIn("CONTADO: nº 1", aba.lbl_resultado.cget("text"))
+        self.bastao("901025000000011")
+        self.assertIn("Já contado", aba.lbl_resultado.cget("text"))
+        self.bastao("901025000000013")
+        self.assertIn("DE OUTRO LOTE", aba.lbl_resultado.cget("text"))
+        self.bastao("901025000000014")
+        self.assertIn("DE OUTRA FAZENDA", aba.lbl_resultado.cget("text"))
+        self.bastao("901025000000099")
+        self.assertIn("CHIP SEM ANIMAL", aba.lbl_resultado.cget("text"))
+        self.assertEqual(aba.lbl_placar.cget("text"), "1 contados de 2   ·   faltam 1   ·   2 de fora   ·   1 sem animal")
+        self.assertEqual([aba.listas.tab(i, "text") for i in range(3)],
+                         ["Contados (1)", "Faltando (1)", "Fora do esperado (3)"])
+        self.assertEqual(len(aba.tv_faltando.get_children()), 1)
+
+        aba.apagar(ultimo=True)                     # Cmd+Z tira o chip sem animal
+        self.assertEqual(len(aba.tv_fora.get_children()), 2)
+        aba.var_texto.set("m2")                     # o que faltava, digitado pela marca de fogo
+        aba.digitado()
+        self.assertIn("TODOS OS 2 ESPERADOS FORAM CONTADOS", aba.lbl_resultado.cget("text"))
+
+        # o programa fecha e abre no meio da contagem: ela continua de onde parou
+        aba.contagem_id = None
+        aba.atualizar()
+        self.assertEqual(aba.contagem_id, cid)
+        self.assertEqual(aba.ent_responsavel.get(), "Zé")
+        self.assertIn("em andamento", aba.lbl_resultado.cget("text"))
+
+        with mock.patch("inventario.interface.rebanho.contagem.messagebox.askyesno", return_value=True):
+            self.assertEqual(aba.trazer_de_fora(), 2)
+        self.assertEqual(R.animal(self.db, 4)["fazenda"], "Boa Vista")
+        self.assertEqual(aba.lbl_placar.cget("text"), "4 contados de 4   ·   faltam 0")
+        aba.ent_obs.delete(0, "end")
+        aba.ent_obs.insert(0, "tudo certo")
+        with mock.patch("inventario.interface.rebanho.contagem.relatorios.gerar_contagem") as gerar:
+            totais = aba.iniciar_ou_finalizar()
+        gerar.assert_called_once_with(self.app, cid)
+        self.assertEqual((totais["contados"], totais["faltando"]), (4, 0))
+        c = C.contagem(self.db, cid)
+        self.assertTrue(c["fim"])
+        self.assertEqual(c["observacao"], "tudo certo")
+        self.assertIsNone(aba.contagem_id)
+        self.assertEqual(str(aba.cb_fazenda.cget("state")), "readonly")
+        win = aba.abrir_anteriores()
+        self.assertEqual(win.tv.item(win.tv.get_children()[0], "values")[7], "4")
+        win.fechar()
+        self.assertTrue(self.db.verificar_integridade()["ok"])
+
+    def test_finalizar_com_faltantes_pede_confirmacao(self):
+        R.identificar_animal(self.db, self.boa_vista, chip=CHIP)
+        aba = self.mod.aba_contagem
+        aba.atualizar()
+        aba.cb_fazenda.set("Boa Vista")
+        cid = aba.iniciar()
+        with mock.patch("inventario.interface.rebanho.contagem.messagebox.askyesno", return_value=False):
+            self.assertIsNone(aba.finalizar())
+        self.assertEqual(aba.contagem_id, cid, "sem confirmar, a contagem continua aberta")
+        with mock.patch("inventario.interface.rebanho.contagem.messagebox.askyesno", return_value=True), \
+                mock.patch("inventario.interface.rebanho.contagem.relatorios.gerar_contagem"):
+            self.assertEqual(aba.finalizar()["faltando"], 1)
+        self.assertEqual([a["id"] for a in C.faltando(self.db, cid)], [1])
 
     def test_ficha_mostra_o_historico_e_anota_correcoes(self):
         aid = R.identificar_animal(self.db, self.boa_vista, chip=CHIP, marca_fogo="47", raca="Nelore")["animal_id"]

@@ -11,6 +11,9 @@ Módulo Rebanho (regras em inventario/rebanho.py):
     animais         um registro por animal; guarda a fazenda ATUAL (o histórico está nos eventos)
     animal_brincos  quais brincos cada animal tem ou já teve; o brinco atual é o que tem retirado_em vazio
     eventos_animal  a linha do tempo: entrada, identificação, transferência, correção… Nunca é sobrescrita.
+    contagens       cada contagem do rebanho (balanço): fazenda, lote, quem contou, observações e totais
+    contagem_itens  o que foi lido em cada contagem e, ao finalizar, a lista de quem faltou
+                    (regras em inventario/contagem.py)
 """
 
 ESQUEMA = """
@@ -95,6 +98,32 @@ CREATE TABLE IF NOT EXISTS eventos_animal (
     criado_em           TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_eventos_animal ON eventos_animal(animal_id, data);
+CREATE TABLE IF NOT EXISTS contagens (
+    id           INTEGER PRIMARY KEY,
+    nome         TEXT NOT NULL,
+    fazenda_id   INTEGER NOT NULL REFERENCES fazendas(id),
+    lote         TEXT DEFAULT '',             -- vazio = a fazenda inteira
+    responsavel  TEXT DEFAULT '',
+    observacao   TEXT DEFAULT '',
+    inicio       TEXT NOT NULL,
+    fim          TEXT,                        -- vazio = contagem em andamento
+    esperados    INTEGER,                     -- os totais são gravados ao finalizar
+    contados     INTEGER,
+    faltando     INTEGER,
+    de_fora      INTEGER,
+    sem_animal   INTEGER
+);
+CREATE TABLE IF NOT EXISTS contagem_itens (
+    id           INTEGER PRIMARY KEY,
+    contagem_id  INTEGER NOT NULL REFERENCES contagens(id),
+    animal_id    INTEGER,                     -- vazio quando o chip lido não está em nenhum animal
+    tag          TEXT DEFAULT '',
+    lido_em      TEXT NOT NULL,
+    resultado    TEXT NOT NULL,               -- contado, outro_lote, outra_fazenda, sem_animal, faltando
+    detalhe      TEXT DEFAULT '',
+    evento_id    INTEGER                      -- o evento que esta leitura pôs na linha do tempo do animal
+);
+CREATE INDEX IF NOT EXISTS ix_contagem_itens ON contagem_itens(contagem_id, animal_id);
 """
 
 # Colunas acrescentadas depois da primeira versão: (tabela, coluna, definição)

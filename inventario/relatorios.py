@@ -174,6 +174,37 @@ def relatorio_geral(banco, inicio_uso=None, sessoes_do_uso=(), verificacao=None,
     return _documento("Relatório da situação do inventário", subtitulo, corpo)
 
 
+def relatorio_contagem(banco, contagem_id):
+    """Relatório de uma contagem do rebanho (balanço)."""
+    from inventario import contagem as C      # aqui dentro: contagem.py não depende deste módulo
+    c = C.contagem(banco, contagem_id)
+    r = C.resumo(banco, contagem_id)
+    subtitulo = (f"Fazenda {c['fazenda']} · {'lote ' + c['lote'] if c['lote'] else 'fazenda inteira'} · "
+                 f"início {_data(c['inicio'])} · fim {_data(c['fim']) or '(em andamento)'}"
+                 + (f" · responsável: {c['responsavel']}" if c["responsavel"] else ""))
+    corpo = _cards([("esperados", r["esperados"], ""), ("contados", r["contados"], "ok"),
+                    ("faltando", r["faltando"], "erro" if r["faltando"] else "ok"),
+                    ("de outro lote ou fazenda", r["de_fora"], "aviso" if r["de_fora"] else "ok"),
+                    ("chips sem animal", r["sem_animal"], "aviso" if r["sem_animal"] else "ok")])
+    if c["observacao"]:
+        corpo += f"<h2>Observações</h2><p>{_e(c['observacao'])}</p>"
+    colunas = ("Animal", "Chip", "Brinco numerado", "Marca de fogo", "Sexo", "Raça", "Categoria", "Lote", "Pasto")
+    linha = lambda a: (a["id"], formatar(a["chip"]) if a["chip"] else "", formatar(a["visual"]) if a["visual"] else "",
+                       a["marca_fogo"], rebanho.SEXOS.get(a["sexo"], ""), a["raca"], a["categoria"], a["lote"], a["pasto"])
+    corpo += "<h2>Faltando (deveriam estar ali e não foram lidos)</h2>" + _tabela(
+        colunas, [linha(a) for a in C.faltando(banco, contagem_id) if a], numericas=(0,))
+    lidos = C.itens(banco, contagem_id)
+    corpo += "<h2>Lidos fora do esperado</h2>" + _tabela(
+        ("Animal ou chip", "Situação", "Detalhe", "Lido em"),
+        [(C.texto_do_item(i), C.DESCRICOES[i["resultado"]], i["detalhe"], _data(i["lido_em"]))
+         for i in lidos if i["resultado"] != C.CONTADO])
+    corpo += "<h2>Contados</h2>" + _tabela(
+        ("Animal", "Sexo", "Raça", "Categoria", "Lote", "Observação", "Lido em"),
+        [(C.texto_do_item(i), rebanho.SEXOS.get(i["sexo"], ""), i["raca"], i["categoria"], i["lote"], i["detalhe"],
+          _data(i["lido_em"])) for i in lidos if i["resultado"] == C.CONTADO])
+    return _documento(f"Contagem do rebanho nº {contagem_id}: {c['nome']}", subtitulo, corpo)
+
+
 def salvar(conteudo, pasta, nome):
     """Grava o relatório e devolve o caminho. O nome recebe data e hora para não sobrescrever."""
     os.makedirs(pasta, exist_ok=True)

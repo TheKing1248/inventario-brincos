@@ -9,7 +9,7 @@ Programa para Mac que faz o inventário de brincos de identificação de gado. E
 O programa tem dois módulos, escolhidos na barra do alto da janela:
 
 - **🏷 Estoque de brincos:** entrada, saída e conferência dos brincos.
-- **🐄 Rebanho:** os animais. Cada brinco aplicado representa um animal, com chip, brinco numerado e marca de fogo, a fazenda onde está, as fazendas por onde passou e todo o histórico. Identificar o animal já dá saída no brinco. Ver [docs/REBANHO.md](docs/REBANHO.md).
+- **🐄 Rebanho:** os animais. Cada brinco aplicado representa um animal, com chip, brinco numerado e marca de fogo, a fazenda onde está, as fazendas por onde passou e todo o histórico. Identificar o animal já dá saída no brinco. Tem também a **contagem do rebanho** para o balanço: escolhe-se a fazenda e o lote e passa-se o bastão. Ver [docs/REBANHO.md](docs/REBANHO.md).
 
 O uso é pensado para o curral: você escolhe o modo e vai lendo os brincos em sequência, **sem confirmar nada no computador**. Cada leitura muda a cor do painel e toca um som diferente conforme o resultado.
 
@@ -36,7 +36,7 @@ O uso é pensado para o curral: você escolhe o modo e vai lendo os brincos em s
 - Backup verificado numa pasta escolhida, inclusive automático, e restauração de backup.
 - **Recuperação após travamento:** retoma a sessão de onde parou, sem perder leituras.
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
-- 104 testes automatizados.
+- 112 testes automatizados.
 - Cada versão é publicada em **Releases** com o instalador `.dmg` e o hash SHA-256 dele (lista completa em `SHA256SUMS.txt`).
 - Aplicativo para macOS (`.app` num `.dmg`) e versões numeradas, geradas por um comando só: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
 

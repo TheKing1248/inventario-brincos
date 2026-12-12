@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **104 testes** e leva cerca de 5 segundos.
+A suíte tem **112 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -126,7 +126,17 @@ A suíte tem **104 testes** e leva cerca de 5 segundos.
 | `test_banco_da_versao_1_ganha_as_tabelas_e_uma_copia_de_seguranca` | banco antigo é atualizado e a cópia `.antes-do-rebanho` é feita uma vez só |
 | `test_integridade_acusa_vinculo_quebrado` | a verificação acusa brinco e fazenda alterados por fora |
 
-### `test_interface_rebanho.py`: o módulo Rebanho na janela (7 testes)
+### `test_contagem.py`: regras da contagem do rebanho (6 testes)
+| Teste | Confere |
+|---|---|
+| `test_contar_um_lote_do_inicio_ao_fim` | contado, repetido, outro lote, outra fazenda, chip sem animal; evento na linha do tempo; finalizada não aceita leitura e não muda quando o rebanho muda |
+| `test_fazenda_inteira_quando_o_lote_fica_vazio` | sem lote, todos os animais da fazenda são esperados |
+| `test_so_uma_contagem_por_vez_e_fazenda_obrigatoria` | uma contagem em andamento por vez; observação alterável |
+| `test_desfazer_leitura_tira_o_evento_do_animal` | apagar a leitura tira o evento e permite ler de novo |
+| `test_trazer_os_de_fora_transfere_e_corrige_o_lote` | os de fora são transferidos, têm o lote corrigido e passam a contar |
+| `test_relatorio_da_contagem` | o relatório traz totais, observações, faltantes e os de fora, com os textos protegidos |
+
+### `test_interface_rebanho.py`: o módulo Rebanho na janela (9 testes)
 | Teste | Confere |
 |---|---|
 | `test_barra_de_modulos_troca_a_tela_e_o_destino_do_bastao` | a barra troca a área da janela; no Rebanho a leitura não vira leitura de estoque |
@@ -136,6 +146,8 @@ A suíte tem **104 testes** e leva cerca de 5 segundos.
 | `test_transferir_lendo_em_sequencia_e_desfazer` | bastão e digitação, já no destino, desconhecido, desfazer |
 | `test_lista_de_animais_busca_e_transferencia_dos_selecionados` | busca, filtro por fazenda e transferência dos selecionados |
 | `test_ficha_mostra_o_historico_e_anota_correcoes` | linha do tempo, fazendas por onde passou, brincos e correção |
+| `test_contagem_passando_o_bastao` | a contagem inteira pela tela: placar, cada resposta, listas, Cmd+Z, digitação, retomada após fechar, trazer os de fora, finalizar com relatório e contagens anteriores |
+| `test_finalizar_com_faltantes_pede_confirmacao` | sem confirmar, a contagem continua aberta; confirmando, os faltantes ficam gravados |
 
 ## Observações
 

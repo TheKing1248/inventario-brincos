@@ -30,8 +30,9 @@ ENTRADA = "entrada"
 IDENTIFICACAO = "identificacao"
 TRANSFERENCIA = "transferencia"
 CORRECAO = "correcao"
+CONTAGEM = "contagem"
 NOMES_EVENTOS = {ENTRADA: "Entrada", IDENTIFICACAO: "Identificação", TRANSFERENCIA: "Transferência",
-                 CORRECAO: "Correção da ficha"}
+                 CORRECAO: "Correção da ficha", CONTAGEM: "Contagem"}
 
 # campos da ficha que podem ser editados (a fazenda só muda por transferência)
 CAMPOS_ANIMAL = ("marca_fogo", "nome", "sexo", "raca", "categoria", "nascimento", "pelagem", "origem",
@@ -234,7 +235,7 @@ def desfazer_identificacao(banco, feito):
         "SELECT COUNT(*) FROM eventos_animal WHERE animal_id=? AND tipo NOT IN (?,?)",
         (animal_id, ENTRADA, IDENTIFICACAO)).fetchone()[0]
     if outros:
-        raise ErroRebanho(f"O animal nº {animal_id} já tem histórico (transferência ou correção) "
+        raise ErroRebanho(f"O animal nº {animal_id} já tem histórico (transferência, contagem ou correção) "
                           "e não pode mais ser apagado por aqui.")
     with banco.transacao():
         banco.con.execute("DELETE FROM eventos_animal WHERE animal_id=?", (animal_id,))

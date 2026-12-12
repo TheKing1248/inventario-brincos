@@ -30,6 +30,7 @@ Tudo o que acontece com o animal vira um **evento com data** (tabela `eventos_an
 | Identificação | ao identificar o animal (traz os brincos e a marca de fogo) |
 | Transferência | ao levar o animal para outra fazenda, ou outro pasto |
 | Correção da ficha | ao alterar um dado da ficha; o texto diz o que era e o que ficou |
+| Contagem | ao ler o animal numa contagem do rebanho; fica o registro de que ele foi visto naquele dia, naquela fazenda |
 
 Mudar o animal de fazenda **não troca um campo**: cria uma transferência. A coluna `animais.fazenda_id` guarda só "onde está agora", e a verificação de integridade confere se ela bate com o último movimento do histórico.
 
@@ -67,6 +68,36 @@ Escolha a **fazenda de destino** (e o pasto, se quiser) uma vez. Depois, cada an
 - Número que serve para mais de um animal (a mesma numeração em cores diferentes): a tela pede o chip, ou a transferência pela aba Animais.
 - `Cmd+Z` desfaz a última transferência. Só a última de cada animal pode ser desfeita.
 
+### Contagem (balanço do rebanho)
+
+Serve para contar o gado, por exemplo no balanço de fim de ano. É a conferência do estoque, só que de animais.
+
+1. Escolha a **fazenda** e o **lote** (ou "fazenda inteira"). Se quiser, dê um nome à contagem, informe o responsável e escreva observações.
+2. Clique em **▶ Iniciar contagem**. A tela mostra quantos animais são esperados ali.
+3. **Passe o bastão nos animais.** Não é preciso tocar no computador. Sem bastão, digite o chip, o número do brinco ou a marca de fogo e dê Enter.
+4. Clique em **■ Finalizar contagem**. Se ainda faltar animal, o programa pede confirmação.
+
+O placar grande mostra ao vivo: contados, esperados, quantos faltam, quantos vieram de fora e quantos chips não têm animal. Cada leitura responde com uma cor e um som:
+
+| Resposta | Significado |
+|---|---|
+| **CONTADO** (verde) | o animal está onde deveria |
+| **DE OUTRO LOTE** (amarelo) | é da fazenda, mas consta em outro lote |
+| **DE OUTRA FAZENDA** (amarelo) | consta em outra fazenda |
+| **CHIP SEM ANIMAL** (vermelho) | o chip lido não está em nenhum animal |
+| Já contado (cinza) | leitura repetida; não conta de novo |
+
+As três listas, abaixo, mudam a cada leitura: **Contados**, **Faltando** e **Fora do esperado**.
+
+- **Trazer os de fora para cá…:** os animais lidos que constavam em outra fazenda ou outro lote passam a constar aqui. Os de outra fazenda são transferidos, com registro no histórico, e passam a valer como contados.
+- **Apagar:** `Cmd+Z` apaga a última leitura; *Apagar selecionada* apaga a da linha marcada.
+- **Observações:** podem ser alteradas durante a contagem. Fazenda, lote, nome e responsável ficam travados até finalizar.
+- **Se o programa fechar no meio:** cada leitura já está gravada. Ao voltar à aba, a contagem continua de onde parou. Só pode haver uma contagem em andamento.
+- **Ao finalizar:** quem faltou e os totais ficam gravados. O resultado de uma contagem antiga não muda quando o rebanho mudar depois. O programa pergunta se deve emitir o **relatório da contagem**, com os faltantes, os de fora e os contados.
+- **Contagens anteriores…:** lista as contagens feitas e emite de novo o relatório de qualquer uma.
+
+Só entram na conta dos esperados os animais que já foram identificados no módulo Rebanho. Um animal que nunca foi cadastrado aparece como "chip sem animal".
+
 ### Animais
 
 A lista do rebanho, com busca (chip, número, marca de fogo, raça, lote, pasto) e filtro por fazenda. Dá para abrir a ficha (duplo clique), transferir vários animais selecionados de uma vez e exportar a lista para planilha.
@@ -102,6 +133,8 @@ As tabelas novas ficam no mesmo arquivo do estoque.
 | `animais` | marca de fogo, nome, sexo, raça, categoria, nascimento, pelagem, origem, fazenda atual, pasto, lote, situação, observação |
 | `animal_brincos` | quais brincos o animal tem ou já teve; o atual é o que tem `retirado_em` vazio |
 | `eventos_animal` | a linha do tempo: data, tipo, descrição, fazenda de origem e de destino, pasto |
+| `contagens` | cada contagem: nome, fazenda, lote, responsável, observações, início, fim e os totais |
+| `contagem_itens` | o que foi lido em cada contagem e, ao finalizar, quem faltou |
 
 **Atualização de um banco antigo.** Um banco da versão 1 ganha essas tabelas ao ser aberto pela versão 2. Antes disso, o programa guarda uma cópia dele ao lado, uma única vez: `inventario.db.antes-do-rebanho`.
 
@@ -112,7 +145,8 @@ As tabelas novas ficam no mesmo arquivo do estoque.
 - brinco ligado a mais de um animal ao mesmo tempo;
 - vínculo ou evento de um animal que não existe;
 - animal sem fazenda, ou numa fazenda que não existe;
-- animal cuja fazenda atual não bate com o último movimento do histórico.
+- animal cuja fazenda atual não bate com o último movimento do histórico;
+- leitura de contagem ligada a uma contagem que não existe, contagem de uma fazenda que não existe, e mais de uma contagem em andamento.
 
 ## 6. O que ainda não existe
 

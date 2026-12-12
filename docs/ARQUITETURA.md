@@ -38,6 +38,7 @@ inventario/
 ├── identificacao.py       tipos de brinco, cores, chaves, validação, formatação
 ├── estoque.py             REGRAS: o que uma leitura faz em cada modo
 ├── rebanho.py             REGRAS do módulo Rebanho: animais, fazendas, brincos aplicados, linha do tempo
+├── contagem.py            REGRAS da contagem do rebanho (balanço): esperados, contados, faltando, de fora
 ├── relatorios.py          monta os relatórios HTML (independe da interface)
 ├── recuperacao.py         marcador de sessão em andamento e registro de travamentos
 ├── bastao/
@@ -152,7 +153,7 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 
 Índice: `ix_leituras_sessao (sessao_id, tag)`.
 
-**Módulo Rebanho:** `fazendas`, `animais`, `animal_brincos` e `eventos_animal`. Estão descritas em [REBANHO.md](REBANHO.md), seção 5.
+**Módulo Rebanho:** `fazendas`, `animais`, `animal_brincos`, `eventos_animal`, `contagens` e `contagem_itens`. Estão descritas em [REBANHO.md](REBANHO.md), seção 5.
 
 ### Migrações
 
@@ -202,7 +203,7 @@ Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos n
 
 ### Módulos na janela
 
-`App._montar_modulos` desenha a barra de módulos e `App.mostrar_modulo` troca o que ocupa a janela: `area_estoque` (tudo o que já existia) ou `area_rebanho` (`interface/rebanho/modulo.py`, com as abas Identificar animais, Transferir, Animais e Fazendas). A barra do bastão, relatórios, banco e opções é comum. `App.leitura_do_bastao` entrega a leitura ao módulo que está na tela: no Rebanho ela não vira leitura de estoque.
+`App._montar_modulos` desenha a barra de módulos e `App.mostrar_modulo` troca o que ocupa a janela: `area_estoque` (tudo o que já existia) ou `area_rebanho` (`interface/rebanho/modulo.py`, com as abas Identificar animais, Transferir, Contagem, Animais e Fazendas). A barra do bastão, relatórios, banco e opções é comum. `App.leitura_do_bastao` entrega a leitura ao módulo que está na tela: no Rebanho ela não vira leitura de estoque.
 
 ## 8. Registro (logging) e modo debug
 

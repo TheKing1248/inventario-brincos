@@ -11,4 +11,4 @@ Organização do pacote:
     interface/        janela principal, abas e diálogos (Tkinter); interface/rebanho/ = telas do Rebanho
 """
 
-VERSAO = "2.0.0"
+VERSAO = "2.1.0"

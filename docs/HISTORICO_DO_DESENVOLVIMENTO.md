@@ -383,3 +383,18 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 **Problemas no caminho:** um teste antigo estragava bytes num ponto do arquivo que, com o banco maior, passou a cair em área livre; passou a estragar páginas inteiras. Na primeira foto da janela, campos e colunas ficavam cortados no tamanho mínimo; foram reorganizados e estreitados.
 
 **Não entrou ainda:** manejos, balança, baixa de animal e troca de brinco.
+
+## 32. Contagem do rebanho para o balanço (versão 2.1.0)
+
+**Pedido:** um modo de contagem de gado para o balanço de fim de ano: escolher a fazenda, o lote, mais algumas informações e observações do lote, e depois só ir passando o bastão.
+
+**O que entrou:** a aba **Contagem** no módulo Rebanho, com as regras em `inventario/contagem.py`. Escolhe-se a fazenda, o lote (ou a fazenda inteira), o nome, o responsável e as observações. Cada leitura responde contado, de outro lote, de outra fazenda, chip sem animal ou já contado. Um placar mostra contados, esperados, faltando e de fora, e três listas mudam ao vivo.
+
+**Decisões:**
+- cada leitura é gravada na hora; uma contagem em andamento continua depois de o programa fechar;
+- ao finalizar, os faltantes e os totais são gravados, para a contagem antiga não mudar com o rebanho;
+- cada animal lido ganha um evento "Contagem" na linha do tempo (foi visto naquele dia, naquela fazenda);
+- os animais de fora podem ser trazidos para a fazenda e o lote da contagem com um botão, com confirmação;
+- relatório próprio da contagem e uma janela de contagens anteriores.
+
+**Medido:** com um rebanho de 3.000 animais e um lote de 2.000, gravar uma leitura leva menos de 1 ms e recalcular a tela, 44 ms.

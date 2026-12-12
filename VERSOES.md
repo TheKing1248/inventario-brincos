@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 2.1.0 (12/12/2026)
+
+**Recurso novo:** contagem do rebanho para o balanço: escolhe-se a fazenda, o lote e as observações e passa-se o bastão; a tela mostra contados, faltando e de fora, e emite o relatório da contagem
+
+
 ## 2.0.0 (11/12/2026)
 
 **Mudança grande:** segundo módulo, Rebanho: barra de módulos no alto da janela, tela de campo para identificar animais (chip, brinco numerado e marca de fogo) que já dá saída no brinco, fazendas, transferência entre fazendas e ficha com a linha do tempo de cada animal

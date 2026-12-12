@@ -8,6 +8,7 @@ from inventario import rebanho as R
 from inventario.interface import tema
 from inventario.interface.rebanho import ficha
 from inventario.interface.rebanho.animais import AbaAnimais
+from inventario.interface.rebanho.contagem import AbaContagem
 from inventario.interface.rebanho.fazendas import AbaFazendas
 from inventario.interface.rebanho.identificar import AbaIdentificar
 from inventario.interface.rebanho.transferir import AbaTransferir
@@ -26,6 +27,7 @@ class ModuloRebanho(ttk.Frame):
         self.abas.pack(fill="both", expand=True, padx=tema.ESPACO, pady=(10, tema.ESPACO))
         self.aba_identificar = AbaIdentificar(self.abas, app)
         self.aba_transferir = AbaTransferir(self.abas, app)
+        self.aba_contagem = AbaContagem(self.abas, app)
         self.aba_animais = AbaAnimais(self.abas, app)
         self.aba_fazendas = AbaFazendas(self.abas, app)
         for aba in self._abas():
@@ -33,7 +35,7 @@ class ModuloRebanho(ttk.Frame):
         self.abas.bind("<<NotebookTabChanged>>", lambda e: self._aba_mudou())
 
     def _abas(self):
-        return (self.aba_identificar, self.aba_transferir, self.aba_animais, self.aba_fazendas)
+        return (self.aba_identificar, self.aba_transferir, self.aba_contagem, self.aba_animais, self.aba_fazendas)
 
     def aba_atual(self):
         return self._abas()[self.abas.index("current")]
@@ -52,8 +54,8 @@ class ModuloRebanho(ttk.Frame):
             aba.focar()
 
     def leitura_do_bastao(self, tag):
-        """Chip lido pelo bastão com o módulo Rebanho na tela. Vai para a aba aberta: identificar ou
-        transferir. Nas outras, abre a ficha do animal (ou leva o chip para a aba Identificar)."""
+        """Chip lido pelo bastão com o módulo Rebanho na tela. Vai para a aba aberta: identificar,
+        transferir ou contagem. Nas outras, abre a ficha do animal (ou leva o chip para a aba Identificar)."""
         agora = time.monotonic()
         if tag == self._ultima[0] and agora - self._ultima[1] < IGNORAR_REPETICAO_S:
             return
@@ -63,7 +65,7 @@ class ModuloRebanho(ttk.Frame):
             self.app.som("erro")      # há uma ficha aberta: a leitura não tem para onde ir
             return
         aba = self.aba_atual()
-        if aba in (self.aba_identificar, self.aba_transferir):
+        if aba in (self.aba_identificar, self.aba_transferir, self.aba_contagem):
             aba.chip_lido(tag)
             return
         animal = R.animal_do_brinco(self.app.db, tag)
