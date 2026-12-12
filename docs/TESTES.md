@@ -73,7 +73,7 @@ A suíte tem **67 testes** e leva cerca de 5 segundos.
 | Teste | Confere |
 |---|---|
 | `test_fluxo_entrada_saida_conferencia` | os três modos pela interface: textos e cores do painel, contador, estoque, finalização |
-| `test_entrada_manual_visual` | digitar um brinco visual (cor + número) |
+| `test_digitar_brincos_abre_janela_e_cada_enter_vale_como_leitura` | **Digitar brincos** (F3) abre a janela; cada Enter vale como leitura no modo atual, esvazia o campo e não abre a ficha de cadastro; o mesmo número repetido recebe resposta; trocar o modo com a janela aberta vale na hora |
 | `test_janelas_abrem_sem_erro` | banco de dados, cadastro e debug abrem |
 | `test_relatorios_gerados` | relatório da sessão e relatório geral, com todos os brincos e o selo |
 | `test_erro_num_evento_nao_para_a_leitura` | um erro de gravação não interrompe a fila do bastão |

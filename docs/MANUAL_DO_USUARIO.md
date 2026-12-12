@@ -62,7 +62,7 @@ Nenhuma leitura que apareceu na tela se perde. Se o último brinco lido antes da
 │   ADICIONADO ao estoque · Lote A            │  adicionados             │  última leitura
 │                                             │  Em estoque: 340         │
 ├────────────────────────────────────────────────────────────────────────┤
-│ Digitar brinco: [Chip ▾][cor ▾][____] [Registrar]   [Cadastrar/editar o último brinco (F2)] │
+│ [⌨️ Digitar brincos (F3)]                  [Cadastrar/editar o último brinco (F2)] │
 ├────────────────────────────────────────────────────────────────────────┤
 │ Leituras da sessão | Cadastro | Conferência | Sessões anteriores | Monitor │  abas
 └────────────────────────────────────────────────────────────────────────┘
@@ -83,6 +83,7 @@ A tela é lida de cima para baixo: primeiro o bastão, depois o modo e a sessão
 ### Modo e sessão
 
 - **Modo:** Entrada, Saída ou Conferência. Ao lado aparece só a opção do modo escolhido (lote e local na Entrada, motivo na Saída).
+- **⌨️ Digitar brincos (F3):** abre a janela para digitar brincos em sequência, só com o teclado (veja a seção 4).
 - **Cadastrar / editar o último brinco (F2):** abre o cadastro do último brinco lido.
 
 ### As tabelas
@@ -148,15 +149,24 @@ Em seguida abre a janela **"Brincos lidos que não estão no estoque"**. Marque 
 
 Os brincos numerados a laser não têm chip e não são lidos pelo bastão. Para registrá-los:
 
-1. Em **Digitar brinco**, troque **Chip** por **Visual**.
-2. Escolha a **cor**. A lista começa pelas cores primárias e segue com as cores comuns em brincos: Amarelo, Azul, Vermelho, Verde, Laranja, Branco, Preto, Rosa, Roxo.
-3. Digite o **número** e aperte Enter (ou clique em **Registrar**).
+1. Na tela principal, clique em **⌨️ Digitar brincos** ou aperte **F3**. Abre uma janela com o cursor já no campo do número.
+2. Digite o **número** (o teclado numérico serve) e aperte **Enter**. O brinco é registrado, o campo esvazia e já está pronto para o próximo.
+3. Para trocar a **cor**, use as **setas** (↓ → próxima, ↑ ← anterior). A cor escolhida fica marcada com ▶ e vale para os próximos brincos. A lista: Amarelo, Azul, Vermelho, Verde, Laranja, Branco, Preto, Rosa, Roxo.
 
-O brinco visual passa pelo mesmo processo de um brinco lido, valendo o modo atual (entrada, saída ou conferência).
+Cada brinco digitado passa pelo mesmo processo de um brinco lido pelo bastão, valendo o modo atual: em **Entrada** entra no estoque, em **Saída** sai, em **Conferência** é marcado como conferido. O topo da janela diz qual é o modo, e dá para trocar o modo na tela principal com a janela aberta.
+
+| Tecla | O que faz |
+|---|---|
+| **Enter** (o comum ou o do teclado numérico) | registra o brinco e passa para o próximo |
+| **Setas** | trocam a cor |
+| **F2** | alterna entre brinco visual e brinco com chip (15 dígitos) |
+| **Esc** | fecha a janela |
+
+O resultado de cada brinco aparece numa faixa colorida na própria janela e na lista de baixo, sem aviso para confirmar. Enquanto a janela está aberta, o programa não abre a ficha de cadastro a cada brinco novo. O bastão continua funcionando normalmente.
 
 Internamente, ele é guardado como `V-COR-NÚMERO` (por exemplo `V-AZUL-0077`) e aparece como **"Azul nº 0077"**. O mesmo número em cores diferentes são brincos diferentes.
 
-O campo também aceita chips digitados, se o bastão falhar: troque para **Chip** e digite os 15 dígitos.
+A janela também aceita chips digitados, se o bastão falhar: aperte **F2** e digite os 15 dígitos.
 
 ## 5. As abas
 
@@ -189,7 +199,7 @@ A linha de cima mostra quantos estão selecionados. O botão **Excluir** muda pa
 
 ### Cadastro rápido: inserir vários brincos só com o teclado
 
-Na aba Cadastro, **➕ Inserir brincos** abre uma janela feita para digitar um brinco atrás do outro, sem mouse:
+Na aba Cadastro, **➕ Inserir brincos** abre a mesma janela, com uma diferença: aqui o brinco só entra no cadastro, sem contar como leitura de uma sessão. Serve para cadastrar brincos fora de um inventário:
 
 1. Digite o número (o teclado numérico serve).
 2. Aperte **Enter**. O brinco é gravado como ativo, o campo esvazia e já está pronto para o próximo número.

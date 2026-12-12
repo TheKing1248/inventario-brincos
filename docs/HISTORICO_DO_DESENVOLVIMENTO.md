@@ -283,3 +283,18 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 **Como foi conferido:** além dos testes, um ensaio com a janela visível enviou as teclas de verdade (dígitos, dígitos do teclado numérico, Enter, Enter numérico, as quatro setas, Cmd+Z, F2, Esc) e a janela foi fotografada nos estados "gravou" e "recusou".
 
 **Limite conhecido:** nos testes automáticos a janela fica escondida e não recebe teclas; eles conferem que as teclas estão ligadas e chamam as mesmas funções.
+
+## 24. A janela de digitação na tela principal
+
+**Retorno do usuário:** na versão 1.3.0 "na inserção de brincos não abre uma janela nova".
+
+**Causa:** entendi errado onde a inserção acontece. O registro do aplicativo mostrou que o brinco foi digitado no campo **Digitar brinco** da tela principal (modo Entrada), e a janela nova só abria pelo botão da aba Cadastro.
+
+**Correção (1.3.1):**
+- o campo **Digitar brinco** da tela principal deu lugar ao botão **⌨️ Digitar brincos (F3)**, que abre a janela de digitação;
+- aberta por ali, a janela trabalha no modo da sessão: cada Enter passa por `App.registrar_digitado`, o mesmo caminho de uma leitura do bastão (Entrada adiciona, Saída remove, Conferência confere), e mostra o mesmo resultado do painel;
+- a trava que ignora repetições do bastão não vale para o que é digitado: repetir um número mostra "Já lido nesta sessão";
+- lote e local continuam vindo das opções do modo Entrada; não há "desfazer" para leitura de sessão;
+- pela aba Cadastro a janela continua só cadastrando.
+
+**Como foi conferido:** ensaio com a tela principal visível: F3 abriu a janela, dígitos do teclado numérico + Enter numérico registraram, a seta trocou a cor, o número repetido recebeu resposta, Esc fechou. As duas janelas foram fotografadas.

@@ -15,7 +15,6 @@ from tkinter import messagebox, simpledialog, ttk
 
 from inventario import caminhos, estoque, identificacao, recuperacao, registro
 from inventario.bastao.conexao_ble import LeitorBLE
-from inventario.bastao.protocolo import extrair_tag
 from inventario.interface import tema
 from inventario.interface.abas.cadastro import AbaCadastro
 from inventario.interface.abas.conferencia import AbaConferencia
@@ -50,6 +49,7 @@ class App:
         self.sessao_id = None
         self.ultima_tag = None
         self.dialogo_aberto = False
+        self._janela_digitar = None
         self.ultima_verificacao = ""
         self._ultimo_evento = ("", 0.0)
         self._win_debug = None
@@ -116,18 +116,11 @@ class App:
 
         acoes = ttk.Frame(r, padding=(m, 8, m, 0))
         acoes.pack(fill="x")
-        ttk.Label(acoes, text="Digitar brinco:").pack(side="left")
-        self.cb_tipo_manual = ttk.Combobox(acoes, width=7, state="readonly", values=("Chip", "Visual"))
-        self.cb_tipo_manual.set("Chip")
-        self.cb_tipo_manual.pack(side="left", padx=(6, 2))
-        self.cb_cor_manual = ttk.Combobox(acoes, width=9, state="readonly", values=identificacao.CORES_BRINCO)
-        self.cb_cor_manual.set(self.config.get("cor_manual", identificacao.CORES_BRINCO[0]))
-        self.cb_tipo_manual.bind("<<ComboboxSelected>>", lambda e: self._tipo_manual_mudou())
-        self.ent_manual = ttk.Entry(acoes, width=20, font=("Menlo", 13))
-        self.ent_manual.pack(side="left", padx=4)
-        self._acoes = acoes
-        self.ent_manual.bind("<Return>", self._entrada_manual)
-        ttk.Button(acoes, text="Registrar", command=self._entrada_manual).pack(side="left")
+        self.bt_digitar = ttk.Button(acoes, text="⌨️  Digitar brincos (F3)", command=self.digitar_brincos)
+        self.bt_digitar.pack(side="left")
+        ttk.Label(acoes, text="abre uma janela: número + Enter, um atrás do outro",
+                  style="Discreto.TLabel").pack(side="left", padx=10)
+        r.bind("<F3>", lambda e: self.digitar_brincos())
         ttk.Button(acoes, text="Cadastrar / editar o último brinco (F2)",
                    command=self._editar_ultima).pack(side="right")
         r.bind("<F2>", lambda e: self._editar_ultima())
@@ -222,7 +215,7 @@ class App:
         editar_brinco.abrir(self, tag, pai=pai, ao_salvar=ao_salvar)
 
     def cadastro_rapido(self, pai=None):
-        """Janela para inserir vários brincos em sequência, só com o teclado."""
+        """Janela para cadastrar vários brincos em sequência, só com o teclado (sem contar como leitura)."""
         return cadastro_rapido.abrir(self, pai=pai)
 
     def editar_selecionado(self, tv):
@@ -236,7 +229,8 @@ class App:
             self.editar_brinco(self.ultima_tag)
 
     def focar_entrada(self):
-        self.ent_manual.focus_set()
+        """Devolve o foco à janela principal depois de fechar um diálogo (F2 e F3 voltam a valer)."""
+        self.root.focus_set()
 
     @staticmethod
     def ativar_janela(win):
@@ -369,35 +363,24 @@ class App:
             pass
 
     # ======================= leituras =======================
-    def _tipo_manual_mudou(self):
-        """Brinco visual precisa da cor: mostra a lista de cores só nesse caso."""
-        if self.cb_tipo_manual.get() == "Visual":
-            self.cb_cor_manual.pack(side="left", padx=2, before=self.ent_manual)
-        else:
-            self.cb_cor_manual.pack_forget()
-        self.focar_entrada()
+    def digitar_brincos(self):
+        """Janela para digitar brincos em sequência; cada Enter vale como uma leitura no modo atual."""
+        self._janela_digitar = cadastro_rapido.abrir(self, sessao=True) or self._janela_digitar
+        return self._janela_digitar
 
-    def _entrada_manual(self, _=None):
-        texto = self.ent_manual.get()
-        if self.cb_tipo_manual.get() == "Visual":
-            tag = identificacao.chave_visual(self.cb_cor_manual.get(), texto)
-            erro = "Digite o número gravado no brinco (letras e números, até 20)."
-            self.config["cor_manual"] = self.cb_cor_manual.get()
-        else:
-            tag = extrair_tag(texto)
-            erro = "Digite os 15 dígitos do brinco com chip (ex.: 901 025000195597)."
-        if not tag:
-            self._som("erro")
-            messagebox.showwarning("Número inválido", erro)
-            return
-        self.ent_manual.delete(0, "end")
-        self.registrar_tag(tag, "", f"manual: {texto}")
+    def registrar_digitado(self, tag, texto):
+        """Leitura digitada. Devolve (cor, texto do resultado), como aparece no painel.
+
+        Diferente do bastão, que repete a mesma leitura várias vezes por segundo, quem digita o mesmo
+        número duas vezes quer ver a resposta: por isso a trava de repetição não vale aqui."""
+        self._ultimo_evento = ("", 0.0)
+        return self.registrar_tag(tag, "", f"manual: {texto}")
 
     def registrar_tag(self, tag, tipo, bruto):
         agora = time.monotonic()
         if self._ultimo_evento[0] == tag and agora - self._ultimo_evento[1] < IGNORAR_REPETICAO_S:
             log.debug("Brinco %s ignorado: repetição em menos de %.1f s", tag, IGNORAR_REPETICAO_S)
-            return
+            return None
         self._ultimo_evento = (tag, agora)
 
         modo = self.var_modo.get()
@@ -411,11 +394,12 @@ class App:
             lote=self.cb_ent_lote.get().strip(), local=self.cb_ent_local.get().strip())
         self.ultima_tag = tag
         self._registrar_estado()
-        self._mostrar_resultado(tag, modo, resultado, brinco)
+        mostrado = self._mostrar_resultado(tag, modo, resultado, brinco)
         self.atualizar_tudo()
         if resultado in (estoque.NAO_CADASTRADO, estoque.ADICIONADO) and modo != "saida" \
                 and self.var_pedir.get() and not self.dialogo_aberto:
             self.editar_brinco(tag)
+        return mostrado
 
     def _mostrar_resultado(self, tag, modo, resultado, brinco):
         cor, som, titulo, _ = tema.RESULTADOS[resultado]
@@ -431,6 +415,7 @@ class App:
             detalhe = "aperte F2 para cadastrar"
         self.painel.mostrar(cor, identificacao.formatar(tag), f"{titulo}  ·  {detalhe}" if detalhe else titulo)
         self._som(som)
+        return cor, titulo
 
     def som(self, tipo):
         self._som(tipo)

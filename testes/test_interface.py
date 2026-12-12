@@ -64,18 +64,47 @@ class TestInterface(unittest.TestCase):
             janela.assert_called_once()
         self.assertIn("Íntegro", app.ultima_verificacao)
 
-    def test_entrada_manual_visual(self):
+    def test_digitar_brincos_abre_janela_e_cada_enter_vale_como_leitura(self):
         app = self.app
         app.var_modo.set("entrada")
         app.trocar_modo()
-        app.cb_tipo_manual.set("Visual")
-        app._tipo_manual_mudou()
-        app.cb_cor_manual.set("Azul")
-        app.ent_manual.insert(0, "0077")
-        app._entrada_manual()
+        self.assertTrue(self.root.bind("<F3>"), "F3 abre a janela pela tela principal")
+        self.assertEqual(app.bt_digitar.cget("text"), "⌨️  Digitar brincos (F3)")
+        app.bt_digitar.invoke()
+        j = app._janela_digitar
+        self.root.update()
+        self.assertTrue(j.sessao)
+        self.assertIn("ENTRA no estoque", j.lbl_modo.cget("text"))
+        j.mudar_cor(1)                              # seta: Azul
+        j.var_numero.set("0077")
+        j.inserir()                                 # Enter
+        self.assertEqual(j.var_numero.get(), "", "o campo fica pronto para o próximo")
         self.assertEqual(app.painel.lbl_tag.cget("text"), "Azul nº 0077")
         self.assertEqual(app.db.brinco("V-AZUL-0077")["cor"], "Azul")
         self.assertIn("V-AZUL-0077", app.aba_cadastro.tv.get_children())
+        self.assertIn("ADICIONADO", j.lbl_resultado.cget("text"))
+        self.assertEqual(len(app.db.leituras_sessao(app.sessao_id)), 1, "vale como leitura da sessão")
+        self.assertFalse(any(isinstance(w, tk.Toplevel) and w is not j.win for w in self.root.winfo_children()),
+                         "não abre outra janela pedindo o cadastro")
+
+        j.var_numero.set("0077")                    # o mesmo número logo em seguida: responde, não ignora
+        j.inserir()
+        self.assertIn("Já", j.lbl_resultado.cget("text"))
+        j.var_numero.set("0078")
+        j.inserir()
+        self.assertEqual(len(j.tv.get_children()), 3)
+
+        app.var_modo.set("saida")                   # trocar o modo com a janela aberta
+        app.trocar_modo()
+        j.var_numero.set("0078")
+        j.inserir()
+        self.assertIn("REMOVIDO", j.lbl_resultado.cget("text"))
+        self.assertIn("SAI do estoque", j.lbl_modo.cget("text"))
+        self.assertNotEqual(app.db.brinco("V-AZUL-0078")["status"], "ativo")
+        j.desfazer()                                # leitura de sessão não se desfaz
+        self.assertIsNotNone(app.db.brinco("V-AZUL-0078"))
+        j.fechar()
+        self.assertFalse(app.dialogo_aberto)
 
     def test_janelas_abrem_sem_erro(self):
         from inventario.interface.dialogos import banco_dados

@@ -1,9 +1,14 @@
-"""Janela "Cadastro rápido": inserir vários brincos em sequência, só com o teclado.
+"""Janela para digitar vários brincos em sequência, só com o teclado.
+
+Abre de dois lugares, com a mesma tela e as mesmas teclas:
+    tela principal, "Digitar brincos" (F3)   cada Enter vale como uma leitura no modo atual
+                                             (Entrada adiciona, Saída remove, Conferência confere)
+    aba Cadastro, "Inserir brincos"          cada Enter só cadastra o brinco, sem leitura nem sessão
 
     digitar o número  ->  Enter grava e já deixa o campo pronto para o próximo
     setas             ->  trocam a cor (brinco visual)
     F2                ->  alterna entre brinco visual e brinco com chip
-    Cmd/Ctrl+Z        ->  desfaz o último inserido
+    Cmd/Ctrl+Z        ->  desfaz o último inserido (só no cadastro)
     Esc               ->  fecha
 
 Nenhum aviso em janela separada: o resultado de cada inserção aparece na própria janela,
@@ -30,32 +35,44 @@ CORES_TELA = {
 COR_DESTAQUE = "#00b7ff"      # contorno da cor escolhida: aparece no modo claro e no escuro
 
 
-def abrir(app, pai=None):
+O_QUE_O_ENTER_FAZ = {
+    "entrada": "Cada brinco digitado ENTRA no estoque.",
+    "saida": "Cada brinco digitado SAI do estoque.",
+    "conferencia": "Cada brinco digitado é marcado como CONFERIDO.",
+}
+
+
+def abrir(app, pai=None, sessao=False):
     """Abre a janela (uma por vez) e devolve o objeto que a controla."""
     if app.dialogo_aberto:
         return None
     app.dialogo_aberto = True
     try:
-        return CadastroRapido(app, pai)
+        return CadastroRapido(app, pai, sessao)
     except Exception:
         app.dialogo_aberto = False
         raise
 
 
 class CadastroRapido:
-    def __init__(self, app, pai=None):
+    def __init__(self, app, pai=None, sessao=False):
         self.app = app
+        self.sessao = sessao                    # True: cada Enter é uma leitura no modo atual
         self.inseridos = []                     # chaves gravadas nesta janela, na ordem
         cfg = app.config
         self.tipo = cfg.get("rapido_tipo") if cfg.get("rapido_tipo") in ID.TIPOS else ID.VISUAL
         self.cor = cfg.get("rapido_cor") if cfg.get("rapido_cor") in ID.CORES_BRINCO else ID.CORES_BRINCO[0]
 
         self.win = win = tk.Toplevel(pai or app.root)
-        win.title("Cadastro rápido de brincos")
+        win.title("Digitar brincos" if sessao else "Cadastro rápido de brincos")
         win.transient(pai or app.root)
         win.resizable(False, False)
         frm = ttk.Frame(win, padding=16)
         frm.pack(fill="both", expand=True)
+
+        self.lbl_modo = ttk.Label(frm, font=("Helvetica", 14, "bold"))
+        if sessao:
+            self.lbl_modo.pack(anchor="w", pady=(0, 10))
 
         # --- tipo ---
         topo = ttk.Frame(frm)
@@ -92,7 +109,8 @@ class CadastroRapido:
 
         # --- o que vale para todos os inseridos ---
         extra = ttk.Frame(frm)
-        extra.pack(fill="x", pady=(12, 0))
+        if not sessao:                          # na sessão, lote e local vêm das opções do modo Entrada
+            extra.pack(fill="x", pady=(12, 0))
         lotes, locais = app.db.lotes_e_locais()
         ttk.Label(extra, text="Lote:").pack(side="left")
         self.cb_lote = ttk.Combobox(extra, width=14, values=lotes, takefocus=0)
@@ -111,15 +129,17 @@ class CadastroRapido:
         self.lbl_contador.pack(side="left")
         ttk.Button(cab, text="Fechar (Esc)", command=self.fechar, takefocus=0).pack(side="right")
         self.bt_desfazer = ttk.Button(cab, text="Desfazer último", command=self.desfazer, takefocus=0)
-        self.bt_desfazer.pack(side="right", padx=6)
+        if not sessao:                          # uma leitura de sessão não se desfaz: fica no histórico
+            self.bt_desfazer.pack(side="right", padx=6)
         caixa = ttk.Frame(frm, height=150)
         caixa.pack(fill="both", expand=True)
         caixa.pack_propagate(False)
-        self.tv = tema.criar_tabela(caixa, ("Brinco", "Lote", "Local"), (300, 120, 120))
+        self.tv = tema.criar_tabela(caixa, *((("Brinco", "Resultado"), (230, 310)) if sessao
+                                             else (("Brinco", "Lote", "Local"), (300, 120, 120))))
         self.tv.configure(takefocus=0)
 
         ttk.Label(frm, text="Enter grava e passa para o próximo  ·  setas trocam a cor  ·  "
-                            "Cmd+Z desfaz o último  ·  Esc fecha",
+                            + ("" if sessao else "Cmd+Z desfaz o último  ·  ") + "Esc fecha",
                   style="Discreto.TLabel").pack(anchor="w", pady=(8, 0))
 
         # --- teclado ---
@@ -130,6 +150,7 @@ class CadastroRapido:
         win.bind("<F2>", lambda e: self.alternar_tipo())
         for tecla in ("<Command-z>", "<Control-z>"):
             win.bind(tecla, lambda e: self.desfazer())
+        win.bind("<F3>", lambda e: "break")      # já está aberta
         win.bind("<Escape>", self.fechar)
         win.protocol("WM_DELETE_WINDOW", self.fechar)
 
@@ -192,6 +213,8 @@ class CadastroRapido:
             problema = "O chip precisa ter exatamente 15 dígitos."
         if not chave:
             return self._recusar(problema)
+        if self.sessao:
+            return self._registrar_leitura(chave, texto)
         if self.app.db.brinco(chave):
             return self._recusar(f"{ID.formatar(chave)} já está cadastrado. Nada foi gravado.")
         lote, local = self.cb_lote.get().strip(), self.cb_local.get().strip()
@@ -207,6 +230,17 @@ class CadastroRapido:
         self.ent.focus_set()
         return "break"
 
+    def _registrar_leitura(self, chave, texto):
+        """Modo sessão: o brinco digitado passa pelo mesmo caminho de uma leitura do bastão."""
+        cor, titulo = self.app.registrar_digitado(chave, texto)     # já toca o som e atualiza a tela
+        self.inseridos.append(chave)
+        self.tv.insert("", 0, values=(ID.formatar(chave), titulo))
+        self.var_numero.set("")
+        self._avisar(cor, f"{ID.formatar(chave)}  ·  {titulo}")
+        self._contar()
+        self.ent.focus_set()
+        return "break"
+
     def _recusar(self, motivo):
         self._avisar(tema.COR_ERRO, motivo)
         self.ent.focus_set()
@@ -216,7 +250,7 @@ class CadastroRapido:
         return "break"
 
     def desfazer(self):
-        if not self.inseridos:
+        if self.sessao or not self.inseridos:
             return "break"
         chave = self.inseridos.pop()
         self.app.db.excluir_brinco(chave)
@@ -234,14 +268,19 @@ class CadastroRapido:
 
     def _contar(self):
         n = len(self.inseridos)
-        self.lbl_contador.config(text=f"{n} brinco(s) inserido(s) agora")
+        self.lbl_contador.config(text=f"{n} brinco(s) digitado(s) agora" if self.sessao
+                                 else f"{n} brinco(s) inserido(s) agora")
+        if self.sessao:                         # o modo pode ser trocado na tela principal com a janela aberta
+            modo = self.app.var_modo.get()
+            self.lbl_modo.config(text=f"{tema.MODOS[modo][0]}   {O_QUE_O_ENTER_FAZ[modo]}")
         self.bt_desfazer.state(["!disabled"] if n else ["disabled"])
 
     # ------------------------- fechar -------------------------
     def fechar(self, _=None):
         cfg = self.app.config
-        cfg.update(rapido_tipo=self.tipo, rapido_cor=self.cor,
-                   rapido_lote=self.cb_lote.get().strip(), rapido_local=self.cb_local.get().strip())
+        cfg.update(rapido_tipo=self.tipo, rapido_cor=self.cor)
+        if not self.sessao:
+            cfg.update(rapido_lote=self.cb_lote.get().strip(), rapido_local=self.cb_local.get().strip())
         cfg.salvar()
         self.app.dialogo_aberto = False
         self.win.destroy()

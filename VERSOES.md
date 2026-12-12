@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 1.3.1 (11/12/2026)
+
+**Correção:** o botão Digitar brincos (F3) da tela principal abre a janela de digitação rápida; cada Enter vale como leitura no modo atual
+
+
 ## 1.3.0 (11/12/2026)
 
 **Recurso novo:** cadastro rápido: janela para inserir brincos em sequência só com o teclado (Enter grava e passa ao próximo, setas trocam a cor, F2 alterna o tipo, Cmd+Z desfaz)
