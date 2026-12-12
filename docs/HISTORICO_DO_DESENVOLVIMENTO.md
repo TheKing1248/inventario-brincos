@@ -311,3 +311,17 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 **Decisão:** os `.dmg` vão como anexos das Releases, não dentro do histórico do git. Cada um tem 14 MB e o histórico cresceria a cada versão, sem volta.
 
 **Limite:** é um hash de integridade, não a assinatura de desenvolvedor da Apple. Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
+
+## 26. Tudo na janela de digitação: leituras do bastão e apagar
+
+**Pedido:** uma opção de apagar um brinco inserido, e levar a inserção dos brincos eletrônicos para a janela "Digitar brincos", tirando da tela principal. Perguntei como devia ficar a leitura do bastão, e a escolha foi: só na janela.
+
+**O que mudou (1.5.0):**
+- as leituras do bastão aparecem na janela, na mesma lista dos digitados; a janela abre sozinha na primeira leitura (`App.leitura_do_bastao`);
+- o painel grande da última leitura saiu da tela principal; ficou uma faixa de resumo de uma linha (última leitura ou aviso, contador da sessão, total em estoque), e as listas ganharam o espaço;
+- **Apagar último** (Cmd+Z) e **Apagar selecionado** (clicar na linha; Delete): a leitura sai da sessão e o brinco volta ao estado de antes (`Banco.desfazer_leituras`, numa transação). Leituras repetidas do mesmo brinco, feitas depois na mesma janela, saem junto;
+- a opção "Pedir cadastro ao ler brinco novo" saiu do menu Opções: com as leituras indo para a janela, ela não teria mais efeito. A ficha continua disponível por F2 e pela aba Cadastro.
+
+**Como foi conferido:** ensaio com a tela visível: uma leitura posta na fila do bastão abriu a janela; três brincos digitados no teclado numérico; outra leitura do bastão; Cmd+Z; clique numa linha e Delete; digitação com a lista em foco. Fotos da janela e da tela principal.
+
+**Limite:** o bastão de verdade não foi usado nesse ensaio; a leitura entrou pela mesma fila que ele usa.

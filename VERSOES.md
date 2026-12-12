@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 1.5.0 (11/12/2026)
+
+**Recurso novo:** as leituras do bastão aparecem na janela Digitar brincos (que abre sozinha), a tela principal fica só com uma faixa de resumo, e dá para apagar um brinco inserido (Cmd+Z ou Apagar selecionado)
+
+
 ## 1.4.0 (11/12/2026)
 
 **Recurso novo:** cada instalador .dmg ganha um hash SHA-256 (arquivo .sha256 e lista SHA256SUMS.txt) e é publicado com o hash na página da versão no GitHub

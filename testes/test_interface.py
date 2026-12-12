@@ -101,10 +101,88 @@ class TestInterface(unittest.TestCase):
         self.assertIn("REMOVIDO", j.lbl_resultado.cget("text"))
         self.assertIn("SAI do estoque", j.lbl_modo.cget("text"))
         self.assertNotEqual(app.db.brinco("V-AZUL-0078")["status"], "ativo")
-        j.desfazer()                                # leitura de sessão não se desfaz
-        self.assertIsNotNone(app.db.brinco("V-AZUL-0078"))
         j.fechar()
         self.assertFalse(app.dialogo_aberto)
+
+    def test_apagar_brinco_inserido_desfaz_a_leitura(self):
+        app = self.app
+        app.db.salvar_brinco("901025000000050", descricao="Mimosa", lote="A", status="ativo")
+        app.var_modo.set("entrada")
+        app.trocar_modo()
+        j = app.digitar_brincos()
+        for n in ("201", "202", "203"):
+            j.var_numero.set(n)
+            j.inserir()
+        j.var_numero.set("202")                     # o mesmo de novo: "já lido"
+        j.inserir()
+        sid = app.sessao_id
+        total = lambda: app.db.con.execute("SELECT COUNT(*) FROM leituras WHERE sessao_id=?", (sid,)).fetchone()[0]
+        self.assertEqual((total(), app.db.em_estoque()), (4, 4))
+        self.assertEqual(j.bt_apagar.cget("text"), "Apagar último")
+
+        j.desfazer()                                # Cmd+Z: sai só a leitura repetida; o brinco fica
+        self.assertEqual((total(), len(j.registros)), (3, 3))
+        self.assertIsNotNone(app.db.brinco("V-AMARELO-202"))
+
+        linha_201 = next(r["iid"] for r in j.registros if r["tag"] == "V-AMARELO-201")
+        j.tv.selection_set(linha_201)               # clicar numa linha e Apagar
+        self.root.update()
+        self.assertEqual(j.bt_apagar.cget("text"), "Apagar selecionado")
+        j.apagar()
+        self.assertIsNone(app.db.brinco("V-AMARELO-201"), "criado pela leitura: sai do cadastro")
+        self.assertEqual((total(), app.db.em_estoque()), (2, 3))
+        self.assertEqual(j.inseridos, ["V-AMARELO-202", "V-AMARELO-203"])
+        self.assertIn("Apagado", j.lbl_resultado.cget("text"))
+        self.assertNotIn("V-AMARELO-201", app.aba_cadastro.tv.get_children())
+        self.assertEqual(len(app.aba_leituras.tv.get_children()), 2, "a aba Leituras acompanha")
+
+        j.var_numero.set("202")                     # apagar a primeira leitura leva junto a repetida de depois
+        j.inserir()
+        j.tv.selection_set(next(r["iid"] for r in j.registros if r["tag"] == "V-AMARELO-202"))
+        j.apagar()
+        self.assertIsNone(app.db.brinco("V-AMARELO-202"))
+        self.assertEqual((total(), j.inseridos), (1, ["V-AMARELO-203"]))
+
+        app.var_modo.set("saida")                   # saída de um brinco que já existia: apagar devolve ao estoque
+        app.trocar_modo()
+        j.alternar_tipo()
+        j.var_numero.set("901025000000050")
+        j.inserir()
+        self.assertNotEqual(app.db.brinco("901025000000050")["status"], "ativo")
+        j.desfazer()
+        b = app.db.brinco("901025000000050")
+        self.assertEqual((b["status"], b["descricao"], b["lote"]), ("ativo", "Mimosa", "A"))
+        j.fechar()
+
+    def test_leitura_do_bastao_abre_a_janela_e_aparece_nela(self):
+        app = self.app
+        app.var_modo.set("entrada")
+        app.trocar_modo()
+        self.assertIsNone(app._janela_digitar)
+        app.fila.put(("tag", "901025000000061", "FDXB", "bruto"))
+        app._processar_fila()
+        self.root.update()
+        j = app._janela_digitar
+        self.assertTrue(j and j.aberta and j.sessao, "a primeira leitura abre a janela")
+        self.assertEqual(j.inseridos, ["901025000000061"])
+        self.assertIn("ADICIONADO", j.lbl_resultado.cget("text"))
+        app._ultimo_evento = ("", 0)
+        app.leitura_do_bastao("901025000000062", "FDXB", "bruto")
+        self.assertEqual(len(j.registros), 2, "as leituras seguintes entram na mesma janela")
+        self.assertIs(app._janela_digitar, j)
+        app.leitura_do_bastao("901025000000062", "FDXB", "bruto")       # repetição imediata do bastão
+        self.assertEqual(len(j.registros), 2, "a repetição ignorada não entra na lista")
+        j.desfazer()                                # leitura do bastão também pode ser apagada
+        self.assertIsNone(app.db.brinco("901025000000062"))
+        j.fechar()
+
+        app.editar_brinco("901025000000061")        # com outra janela aberta, a leitura é gravada sem abrir nada
+        self.root.update()
+        app._ultimo_evento = ("", 0)
+        app.leitura_do_bastao("901025000000063", "FDXB", "bruto")
+        self.assertIsNotNone(app.db.brinco("901025000000063"))
+        self.assertFalse(app._janela_digitar.aberta)
+        self.assertEqual(app.painel.lbl_tag.cget("text"), "901 025000000063", "aparece na faixa de resumo")
 
     def test_janelas_abrem_sem_erro(self):
         from inventario.interface.dialogos import banco_dados
@@ -228,6 +306,12 @@ class TestInterface(unittest.TestCase):
         j.desfazer()
         self.assertIsNone(app.db.brinco("V-ROXO-103"))
         self.assertEqual(len(j.inseridos), 2)
+        j.tv.selection_set(j.registros[0]["iid"])   # apagar o selecionado, não o último
+        j.apagar()
+        self.assertIsNone(app.db.brinco("V-AMARELO-101"))
+        self.assertEqual(j.inseridos, ["V-AZUL-102"])
+        j.var_numero.set("101")
+        j.inserir()
 
         j.alternar_tipo()                           # F2: brinco com chip
         j.var_numero.set("12345")
@@ -282,8 +366,9 @@ class TestInterface(unittest.TestCase):
         app.menu_opcoes.invoke(0)                       # "Som a cada leitura"
         self.assertEqual(app.var_som.get(), not antes)
         self.assertEqual(app.config["som"], not antes)
-        app.menu_opcoes.invoke(1)                       # "Pedir cadastro ao ler brinco novo"
-        self.assertTrue(app.config["pedir_cadastro"])
+        rotulos = [app.menu_opcoes.entrycget(i, "label") for i in range(app.menu_opcoes.index("end") + 1)
+                   if app.menu_opcoes.type(i) != "separator"]
+        self.assertEqual(len(rotulos), 2, "a ficha a cada brinco novo saiu: as leituras vão para a janela")
 
     def test_novo_com_numero_existente_nao_apaga_o_cadastro(self):
         app = self.app

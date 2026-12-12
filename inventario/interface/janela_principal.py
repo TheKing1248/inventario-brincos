@@ -50,6 +50,7 @@ class App:
         self.ultima_tag = None
         self.dialogo_aberto = False
         self._janela_digitar = None
+        self.ultimo_registro = None
         self.ultima_verificacao = ""
         self._ultimo_evento = ("", 0.0)
         self._win_debug = None
@@ -118,7 +119,7 @@ class App:
         acoes.pack(fill="x")
         self.bt_digitar = ttk.Button(acoes, text="⌨️  Digitar brincos (F3)", command=self.digitar_brincos)
         self.bt_digitar.pack(side="left")
-        ttk.Label(acoes, text="abre uma janela: número + Enter, um atrás do outro",
+        ttk.Label(acoes, text="digitar ou ler com o bastão: tudo aparece nessa janela, que abre sozinha na leitura",
                   style="Discreto.TLabel").pack(side="left", padx=10)
         r.bind("<F3>", lambda e: self.digitar_brincos())
         ttk.Button(acoes, text="Cadastrar / editar o último brinco (F2)",
@@ -146,13 +147,10 @@ class App:
         ttk.Button(topo, text="Desconectar", command=self.desconectar_bastao).pack(side="left")
 
         self.var_som = tk.BooleanVar(value=self.config.get("som", True))
-        self.var_pedir = tk.BooleanVar(value=self.config.get("pedir_cadastro", False))
         self.var_debug = tk.BooleanVar(value=self.config.get("debug", False))
         bt_opcoes = ttk.Menubutton(topo, text="⚙️ Opções")
         menu = tk.Menu(bt_opcoes, tearoff=False)
         menu.add_checkbutton(label="Som a cada leitura", variable=self.var_som, command=self.salvar_config)
-        menu.add_checkbutton(label="Pedir cadastro ao ler brinco novo", variable=self.var_pedir,
-                             command=self.salvar_config)
         menu.add_separator()
         menu.add_checkbutton(label="Modo debug (mostrar tudo o que o programa faz)", variable=self.var_debug,
                              command=self._alternar_debug)
@@ -278,7 +276,6 @@ class App:
     def salvar_config(self):
         c = self.config
         c["som"] = self.var_som.get()
-        c["pedir_cadastro"] = self.var_pedir.get()
         c["modo"] = self.var_modo.get()
         c["entrada_lote"] = self.cb_ent_lote.get().strip()
         c["entrada_local"] = self.cb_ent_local.get().strip()
@@ -353,7 +350,7 @@ class App:
         elif ev[0] == "bruto":
             self.aba_monitor.escrever(f"recebido: {ev[1]}")
         elif ev[0] == "tag":
-            self.registrar_tag(ev[1], ev[2], ev[3])
+            self.leitura_do_bastao(ev[1], ev[2], ev[3])
 
     def cancelar_tarefas(self):
         """Para as tarefas periódicas da janela (usado ao fechar)."""
@@ -367,6 +364,19 @@ class App:
         """Janela para digitar brincos em sequência; cada Enter vale como uma leitura no modo atual."""
         self._janela_digitar = cadastro_rapido.abrir(self, sessao=True) or self._janela_digitar
         return self._janela_digitar
+
+    def leitura_do_bastao(self, tag, tipo, bruto):
+        """Brinco lido pelo bastão: registra e mostra na janela "Digitar brincos", abrindo-a se preciso.
+
+        Se outra janela estiver aberta (a ficha de um brinco, por exemplo), a leitura é registrada do
+        mesmo jeito e aparece só na faixa de resumo da tela principal."""
+        janela = self._janela_digitar if self._janela_digitar and self._janela_digitar.aberta else None
+        if janela is None and not self.dialogo_aberto:
+            janela = self.digitar_brincos()
+        mostrado = self.registrar_tag(tag, tipo, bruto)
+        if mostrado and janela is not None and janela.sessao:
+            janela.mostrar_leitura(tag, *mostrado)
+        return mostrado
 
     def registrar_digitado(self, tag, texto):
         """Leitura digitada. Devolve (cor, texto do resultado), como aparece no painel.
@@ -389,17 +399,29 @@ class App:
                                                  modo=modo)
             self.sessoes_do_uso.append(self.sessao_id)
             log.info("Sessão %s criada automaticamente (%s)", self.sessao_id, modo)
+        anterior = self.db.brinco(tag)          # para poder desfazer esta leitura (janela "Digitar brincos")
         resultado, brinco = estoque.processar_leitura(
             self.db, self.sessao_id, tag, modo, tipo, bruto, motivo_saida=self.cb_motivo.get(),
             lote=self.cb_ent_lote.get().strip(), local=self.cb_ent_local.get().strip())
         self.ultima_tag = tag
+        self.ultimo_registro = {"tag": tag, "leitura_id": self.db.ultima_leitura_id(self.sessao_id, tag),
+                                "anterior": dict(anterior) if anterior is not None else None}
         self._registrar_estado()
         mostrado = self._mostrar_resultado(tag, modo, resultado, brinco)
         self.atualizar_tudo()
-        if resultado in (estoque.NAO_CADASTRADO, estoque.ADICIONADO) and modo != "saida" \
-                and self.var_pedir.get() and not self.dialogo_aberto:
-            self.editar_brinco(tag)
         return mostrado
+
+    def desfazer_leituras(self, tag, ids, anterior):
+        """Apaga leituras feitas agora há pouco e devolve o brinco ao estado de antes delas."""
+        self.db.desfazer_leituras(ids, tag, anterior)
+        log.info("Leitura(s) %s do brinco %s apagada(s); brinco %s", ids, tag,
+                 "removido do cadastro" if anterior is None else f"de volta a {anterior.get('status')!r}")
+        self._ultimo_evento = ("", 0.0)
+        if self.ultima_tag == tag and anterior is None:
+            self.ultima_tag = None
+        self._registrar_estado()
+        self.painel.mostrar(tema.COR_REPETIDO, identificacao.formatar(tag), "Leitura apagada.")
+        self.atualizar_tudo()
 
     def _mostrar_resultado(self, tag, modo, resultado, brinco):
         cor, som, titulo, _ = tema.RESULTADOS[resultado]

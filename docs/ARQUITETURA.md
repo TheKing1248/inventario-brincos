@@ -51,7 +51,7 @@ inventario/
     ├── __init__.py        localiza as bibliotecas Tcl/Tk (Python standalone)
     ├── inicio.py          tela de carregamento e opções de início (TelaInicial)
     ├── janela_principal.py App: monta a janela e coordena tudo
-    ├── painel.py          painel colorido da última leitura
+    ├── painel.py          faixa de resumo: última leitura, contador e estoque
     ├── tema.py            cores, sons, textos de cada resultado, tabela padrão
     ├── util.py            datas, abrir no Finder, tocar som, escolher CSV
     ├── abas/              leituras, cadastro, conferência, histórico (sessões), monitor
@@ -83,7 +83,7 @@ inventario/
    Se algo falhar no meio, nada é gravado. Assim não existe brinco que muda de situação sem registro de leitura.
 8. **`App._registrar_estado`** atualiza `dados/sessao_em_andamento.json` (recuperação após travamento).
 9. **`App._mostrar_resultado`** pinta o painel e toca o som. **`atualizar_tudo`** atualiza as abas.
-10. Se o brinco é novo e "Pedir cadastro" está ligado, abre a janela de cadastro.
+10. **`App.leitura_do_bastao`** (quem chamou `registrar_tag`) mostra a leitura na janela "Digitar brincos", abrindo-a se estiver fechada. `registrar_tag` guarda em `ultimo_registro` o número da leitura e como o brinco era antes, para a janela poder apagá-la (`Banco.desfazer_leituras`, numa transação).
 
 ### Regras de cada modo (`estoque.py`)
 
@@ -227,7 +227,7 @@ Para onde vai cada registro:
 | chave | significado |
 |---|---|
 | `endereco`, `nome` | bastão escolhido |
-| `som`, `pedir_cadastro`, `debug` | opções da barra |
+| `som`, `debug` | opções da barra |
 | `modo`, `entrada_lote`, `entrada_local`, `motivo_saida` | modo e opções |
 | `rapido_tipo`, `rapido_cor`, `rapido_lote`, `rapido_local` | últimas escolhas no cadastro rápido |
 | `pasta_backup`, `backup_auto`, `ultimo_backup` | backup |

@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **73 testes** e leva cerca de 5 segundos.
+A suíte tem **75 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -83,6 +83,8 @@ A suíte tem **73 testes** e leva cerca de 5 segundos.
 | `test_cadastro_seleciona_varios_e_a_leitura_nao_desmarca` | seleção de vários brincos, contador e botões; uma leitura nova não desfaz a seleção |
 | `test_cadastro_exclui_os_selecionados_de_uma_vez` | a exclusão pede confirmação com a quantidade e apaga só os selecionados |
 | `test_cadastro_rapido_insere_em_sequencia_so_com_o_teclado` | cadastro rápido: grava e esvazia o campo, troca de cor dando a volta na lista, recusa repetido e chip sem 15 dígitos sem abrir aviso, desfaz o último, aplica lote, lembra as escolhas ao reabrir |
+| `test_apagar_brinco_inserido_desfaz_a_leitura` | apagar o último e o selecionado; brinco criado pela leitura sai do cadastro; leituras repetidas saem junto; saída apagada devolve o brinco ao estoque com os dados de antes |
+| `test_leitura_do_bastao_abre_a_janela_e_aparece_nela` | a leitura do bastão abre a janela e entra na lista; a repetição ignorada não entra; com outra janela aberta, grava e mostra só na faixa de resumo |
 | `test_cadastro_rapido_teclas_ligadas_e_setas_trocam_a_cor` | Enter, Enter numérico, F2, Esc, Cmd+Z e as quatro setas estão ligados; a seta troca a cor sem mexer no cursor |
 | `test_tabela_ordena_pelo_titulo_e_mantem_a_ordem` | ordenar pelo título da coluna, inverter, manter após atualizar; números e datas em ordem certa |
 | `test_menu_opcoes_liga_e_desliga` | os itens do menu Opções mudam e salvam a configuração |

@@ -194,6 +194,26 @@ class Banco:
             (sessao_id, tag, tipo_chip, agora(), bruto, int(repetida), resultado))
         self._gravar()
 
+    def ultima_leitura_id(self, sessao_id, tag):
+        linha = self.con.execute("SELECT MAX(id) FROM leituras WHERE sessao_id=? AND tag=?",
+                                 (sessao_id, tag)).fetchone()
+        return linha[0] if linha else None
+
+    def desfazer_leituras(self, ids, tag, anterior):
+        """Apaga leituras e devolve o brinco ao que era antes da primeira delas.
+
+        anterior: a linha do brinco antes da leitura (dict), ou None se ele não existia; nesse caso
+        o brinco sai do cadastro. Tudo numa transação: ou desfaz tudo, ou nada."""
+        with self.transacao():
+            for leitura_id in ids:
+                self.con.execute("DELETE FROM leituras WHERE id=?", (leitura_id,))
+            if anterior is None:
+                self.con.execute("DELETE FROM brincos WHERE tag=?", (tag,))
+            else:
+                colunas = [c for c in anterior if c not in ("id", "tag")]
+                self.con.execute(f"UPDATE brincos SET {', '.join(c + '=?' for c in colunas)} WHERE tag=?",
+                                 (*(anterior[c] for c in colunas), tag))
+
     def leituras_sessao(self, sessao_id):
         """Uma linha por brinco lido na sessão, a leitura mais recente primeiro."""
         return self.con.execute(

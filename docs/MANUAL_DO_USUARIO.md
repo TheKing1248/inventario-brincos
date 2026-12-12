@@ -58,9 +58,7 @@ Nenhuma leitura que apareceu na tela se perde. Se o último brinco lido antes da
 │ Modo: (•) ➕ Entrada  ( ) ➖ Saída  ( ) 🔍 Conferência │ opção do modo │  modo
 │ Sessão aberta: …                     [Nova sessão] [Finalizar sessão]  │  sessão
 ├────────────────────────────────────────────────────────────────────────┤
-│   901 025000195597                          │    12                    │  painel da
-│   ADICIONADO ao estoque · Lote A            │  adicionados             │  última leitura
-│                                             │  Em estoque: 340         │
+│ 901 025000195597  ADICIONADO ao estoque      12 adicionados  Em estoque: 340 │  faixa de resumo
 ├────────────────────────────────────────────────────────────────────────┤
 │ [⌨️ Digitar brincos (F3)]                  [Cadastrar/editar o último brinco (F2)] │
 ├────────────────────────────────────────────────────────────────────────┤
@@ -68,7 +66,7 @@ Nenhuma leitura que apareceu na tela se perde. Se o último brinco lido antes da
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-A tela é lida de cima para baixo: primeiro o bastão, depois o modo e a sessão, o painel grande com a última leitura e, embaixo, as abas com as listas.
+A tela é lida de cima para baixo: primeiro o bastão, depois o modo e a sessão, a faixa de resumo (última leitura, contador da sessão e total em estoque) e, embaixo, as abas com as listas.
 
 ### Barra superior
 
@@ -77,7 +75,6 @@ A tela é lida de cima para baixo: primeiro o bastão, depois o modo e a sessão
 - **📄 Relatórios** e **📁 Banco de dados:** explicados adiante.
 - **⚙️ Opções:** um menu com três itens de ligar e desligar:
   - **Som a cada leitura;**
-  - **Pedir cadastro ao ler brinco novo:** quando um brinco novo é lido, abre a janela de cadastro;
   - **Modo debug:** explicado adiante.
 
 ### Modo e sessão
@@ -93,9 +90,9 @@ Vale para todas as abas:
 - **Ordenar:** clique no título de uma coluna para ordenar por ela. Clique de novo para inverter. Uma seta no título mostra a ordem.
 - **Seleção:** a linha selecionada fica azul e continua selecionada mesmo quando chegam leituras novas.
 
-### O painel da última leitura
+### Cores e sons de cada leitura
 
-O painel muda de cor e toca um som diferente para cada resultado. Assim dá para trabalhar olhando o animal, não a tela:
+Cada leitura aparece na janela **Digitar brincos**, que abre sozinha quando o bastão lê um brinco, e também na faixa de resumo da tela principal. A faixa muda de cor e toca um som diferente para cada resultado. Assim dá para trabalhar olhando o animal, não a tela:
 
 | Cor | Som | Significa |
 |---|---|---|
@@ -160,9 +157,19 @@ Cada brinco digitado passa pelo mesmo processo de um brinco lido pelo bastão, v
 | **Enter** (o comum ou o do teclado numérico) | registra o brinco e passa para o próximo |
 | **Setas** | trocam a cor |
 | **F2** | alterna entre brinco visual e brinco com chip (15 dígitos) |
+| **Cmd+Z** | apaga o último brinco inserido |
 | **Esc** | fecha a janela |
 
-O resultado de cada brinco aparece numa faixa colorida na própria janela e na lista de baixo, sem aviso para confirmar. Enquanto a janela está aberta, o programa não abre a ficha de cadastro a cada brinco novo. O bastão continua funcionando normalmente.
+O resultado de cada brinco aparece numa faixa colorida na própria janela e na lista de baixo, sem aviso para confirmar.
+
+**Brincos com chip na mesma janela.** As leituras do bastão aparecem nessa mesma lista, misturadas com os brincos digitados. Se o bastão ler um brinco com a janela fechada, ela abre sozinha. (Se outra janela estiver aberta, como a ficha de um brinco, a leitura é gravada e aparece só na faixa de resumo.)
+
+**Apagar um brinco inserido.** Serve para corrigir um número digitado errado ou uma leitura feita por engano:
+
+- **Cmd+Z** ou o botão **Apagar último** apaga o último da lista;
+- para apagar outro, clique na linha dele e depois em **Apagar selecionado** (ou aperte Delete).
+
+Apagar desfaz o que aquele brinco mudou: a leitura sai da sessão e o brinco volta a ser o que era antes. Um brinco que tinha sido criado por essa leitura sai do cadastro; um brinco que já existia e saiu do estoque volta para o estoque. Se o mesmo brinco foi lido de novo depois, nessa janela, essas leituras repetidas saem junto. Só dá para apagar o que está na lista da janela; depois de fechá-la, use a aba Cadastro.
 
 Internamente, ele é guardado como `V-COR-NÚMERO` (por exemplo `V-AZUL-0077`) e aparece como **"Azul nº 0077"**. O mesmo número em cores diferentes são brincos diferentes.
 
@@ -209,7 +216,7 @@ Na aba Cadastro, **➕ Inserir brincos** abre a mesma janela, com uma diferença
 | **Enter** (o comum ou o do teclado numérico) | grava o brinco e passa para o próximo |
 | **Setas** ↓ → / ↑ ← | próxima cor / cor anterior (dá a volta na lista) |
 | **F2** | alterna entre brinco visual (número + cor) e brinco com chip (15 dígitos) |
-| **Cmd+Z** | desfaz o último brinco inserido nesta janela |
+| **Cmd+Z** | apaga o último brinco inserido nesta janela (ou clique numa linha e em **Apagar selecionado**) |
 | **Esc** | fecha a janela |
 
 - A cor escolhida fica marcada com ▶ e vale para os próximos brincos até você trocar.

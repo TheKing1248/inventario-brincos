@@ -1,4 +1,7 @@
-"""Painel colorido com a última leitura, o contador da sessão e o total em estoque."""
+"""Faixa de resumo da tela principal: última leitura ou aviso, contador da sessão e total em estoque.
+
+As leituras, uma a uma, aparecem na janela "Digitar brincos"; aqui fica só o resumo, em uma linha.
+"""
 
 import tkinter as tk
 
@@ -9,26 +12,20 @@ class PainelLeitura(tk.Frame):
     cor_ok = tema.COR_OK
 
     def __init__(self, pai):
-        super().__init__(pai, bg=tema.COR_NEUTRA, padx=18, pady=8)
-        esq = tk.Frame(self, bg=tema.COR_NEUTRA)
-        esq.pack(side="left", fill="x", expand=True)
-        self.lbl_tag = tk.Label(esq, text="Aguardando leitura…", font=("Menlo", 36, "bold"),
+        super().__init__(pai, bg=tema.COR_NEUTRA, padx=12, pady=6)
+        self.lbl_estoque = tk.Label(self, text="", font=("Helvetica", 13, "bold"), fg="white", bg=tema.COR_NEUTRA)
+        self.lbl_estoque.pack(side="right")
+        self.lbl_contador_txt = tk.Label(self, text="", font=("Helvetica", 13), fg="white", bg=tema.COR_NEUTRA)
+        self.lbl_contador_txt.pack(side="right", padx=(4, 18))
+        self.lbl_contador = tk.Label(self, text="0", font=("Helvetica", 15, "bold"), fg="white", bg=tema.COR_NEUTRA)
+        self.lbl_contador.pack(side="right")
+        self.lbl_tag = tk.Label(self, text="Aguardando leitura…", font=("Menlo", 15, "bold"),
                                 fg="white", bg=tema.COR_NEUTRA, anchor="w")
-        self.lbl_tag.pack(fill="x")
-        self.lbl_info = tk.Label(esq, text="Aproxime o bastão de um brinco e aperte o botão de leitura.",
-                                 font=("Helvetica", 16), fg="white", bg=tema.COR_NEUTRA, anchor="w")
-        self.lbl_info.pack(fill="x")
-        dir_ = tk.Frame(self, bg=tema.COR_NEUTRA)
-        dir_.pack(side="right")
-        self.lbl_contador = tk.Label(dir_, text="0", font=("Helvetica", 40, "bold"),
-                                     fg="white", bg=tema.COR_NEUTRA)
-        self.lbl_contador.pack()
-        self.lbl_contador_txt = tk.Label(dir_, text="", font=("Helvetica", 13), fg="white", bg=tema.COR_NEUTRA)
-        self.lbl_contador_txt.pack()
-        self.lbl_estoque = tk.Label(dir_, text="", font=("Helvetica", 13, "bold"), fg="white", bg=tema.COR_NEUTRA)
-        self.lbl_estoque.pack(pady=(2, 0))
-        self._partes = [self, esq, dir_, self.lbl_tag, self.lbl_info, self.lbl_contador,
-                        self.lbl_contador_txt, self.lbl_estoque]
+        self.lbl_tag.pack(side="left")
+        self.lbl_info = tk.Label(self, text="", font=("Helvetica", 13), fg="white", bg=tema.COR_NEUTRA, anchor="w")
+        self.lbl_info.pack(side="left", fill="x", expand=True, padx=(12, 12))
+        self._partes = [self, self.lbl_tag, self.lbl_info, self.lbl_contador, self.lbl_contador_txt,
+                        self.lbl_estoque]
 
     def mostrar(self, cor, titulo, info):
         for w in self._partes:
