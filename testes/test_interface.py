@@ -395,6 +395,63 @@ class TestInterface(unittest.TestCase):
             sair.assert_called_once()
             app2.cancelar_tarefas()
 
+    def test_inserir_em_lote_na_sessao(self):
+        app = self.app
+        app.var_modo.set("entrada")
+        app.trocar_modo()
+        j = app.digitar_brincos()
+        j.var_numero.set("0099")                    # um já lido antes do lote
+        j.inserir()
+        self.assertTrue(j.win.bind("<F4>"), "F4 abre o lote")
+        j.abrir_lote()
+        self.root.update()
+        lote = j.janela_lote
+        self.assertIn("disabled", lote.bt_inserir.state(), "sem números não insere")
+        lote.var_inicial.set("0098")
+        lote.var_final.set("0102")
+        lote._seta(1)                               # seta: Azul
+        lote._seta(-1)                              # volta: Amarelo
+        self.assertIn("5 brinco(s): Amarelo nº 0098 a 0102", lote.lbl_previa.cget("text"))
+        lote.var_final.set("0090")
+        self.assertIn("menor", lote.lbl_previa.cget("text"))
+        self.assertIn("disabled", lote.bt_inserir.state())
+        lote.var_final.set("0102")
+        lote.confirmar()                            # Enter
+        self.assertFalse(lote.aberta)
+        self.assertEqual(app.db.em_estoque(), 5)
+        self.assertEqual([b["numero_visual"] for b in app.db.listar_brincos()],
+                         ["0098", "0099", "0100", "0101", "0102"], "zeros à esquerda mantidos")
+        self.assertIn("4 adicionados", j.lbl_resultado.cget("text"))
+        self.assertIn("1 sem efeito", j.lbl_resultado.cget("text"))
+        self.assertEqual(len(j.registros), 6)
+        self.assertEqual(len(app.db.leituras_sessao(app.sessao_id)), 5, "cada brinco do lote é uma leitura")
+        self.assertEqual(len(app.aba_leituras.tv.get_children()), 5)
+
+        j.desfazer()                                # cada brinco do lote pode ser apagado
+        self.assertIsNone(app.db.brinco("V-AMARELO-0102"))
+        self.assertEqual(app.db.em_estoque(), 4)
+
+        with self.assertRaises(ValueError):         # faixa inválida não grava nada
+            j.inserir_lote("1", "9999999", "Azul")
+        self.assertEqual(app.db.contagens()[0], 4)
+        j.inserir_lote("7", "12", "azul")           # sem zeros à esquerda: 7, 8, …, 12
+        self.assertIsNotNone(app.db.brinco("V-AZUL-12"))
+        self.assertIsNone(app.db.brinco("V-AZUL-07"))
+        self.assertEqual(j.cor, "Azul", "a janela fica na cor do lote")
+        j.fechar()
+
+    def test_inserir_em_lote_no_cadastro_pula_os_que_existem(self):
+        app = self.app
+        app.db.salvar_brinco("V-VERDE-11", descricao="já existia", lote="X")
+        j = app.cadastro_rapido()
+        j.cb_lote.set("L1")
+        self.assertEqual(j.inserir_lote("10", "13", "Verde"), (3, 1))
+        self.assertEqual(app.db.brinco("V-VERDE-11")["descricao"], "já existia", "o existente não é mexido")
+        self.assertEqual(app.db.brinco("V-VERDE-12")["lote"], "L1")
+        self.assertIn("1 já cadastrados", j.lbl_resultado.cget("text"))
+        self.assertIsNone(app.sessao_id, "pelo cadastro não abre sessão")
+        j.fechar()
+
     def test_menu_opcoes_liga_e_desliga(self):
         app = self.app
         antes = app.var_som.get()

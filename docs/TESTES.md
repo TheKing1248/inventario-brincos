@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **77 testes** e leva cerca de 5 segundos.
+A suíte tem **81 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -83,6 +83,9 @@ A suíte tem **77 testes** e leva cerca de 5 segundos.
 | `test_cadastro_seleciona_varios_e_a_leitura_nao_desmarca` | seleção de vários brincos, contador e botões; uma leitura nova não desfaz a seleção |
 | `test_cadastro_exclui_os_selecionados_de_uma_vez` | a exclusão pede confirmação com a quantidade e apaga só os selecionados |
 | `test_cadastro_rapido_insere_em_sequencia_so_com_o_teclado` | cadastro rápido: grava e esvazia o campo, troca de cor dando a volta na lista, recusa repetido e chip sem 15 dígitos sem abrir aviso, desfaz o último, aplica lote, lembra as escolhas ao reabrir |
+| `test_inserir_em_lote_na_sessao` | F4 abre o lote; a prévia mostra a faixa e acusa faixa inválida; cada brinco vira uma leitura; zeros à esquerda mantidos; o já lido conta como sem efeito; faixa grande demais não grava nada |
+| `test_inserir_em_lote_no_cadastro_pula_os_que_existem` | pelo cadastro, o lote não mexe em brinco existente, aplica o lote/local e não abre sessão |
+| `test_faixa_simples_e_com_zeros_a_esquerda`, `test_faixas_invalidas_explicam_o_motivo` (em `test_identificacao.py`) | geração da faixa de números e os motivos de recusa |
 | `test_cmd_q_passa_pelo_fechamento_normal` | o comando de sair do macOS (Cmd+Q, Dock) chama o fechamento normal do programa |
 | `test_botao_retomar_ultima_sessao` | o botão fica desligado sem sessão anterior e com sessão aberta; retoma a última sessão com o modo dela, e as leituras novas entram nela |
 | `test_apagar_brinco_inserido_desfaz_a_leitura` | apagar o último e o selecionado; brinco criado pela leitura sai do cadastro; leituras repetidas saem junto; saída apagada devolve o brinco ao estoque com os dados de antes |

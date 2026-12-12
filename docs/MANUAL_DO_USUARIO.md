@@ -163,12 +163,22 @@ Cada brinco digitado passa pelo mesmo processo de um brinco lido pelo bastão, v
 | **Enter** (o comum ou o do teclado numérico) | registra o brinco e passa para o próximo |
 | **Setas** | trocam a cor |
 | **F2** | alterna entre brinco visual e brinco com chip (15 dígitos) |
+| **F4** | inserir em lote: número inicial, número final e cor |
 | **Cmd+Z** | apaga o último brinco inserido |
 | **Esc** | fecha a janela |
 
 O resultado de cada brinco aparece numa faixa colorida na própria janela e na lista de baixo, sem aviso para confirmar.
 
 **Brincos com chip na mesma janela.** As leituras do bastão aparecem nessa mesma lista, misturadas com os brincos digitados. Se o bastão ler um brinco com a janela fechada, ela abre sozinha. (Se outra janela estiver aberta, como a ficha de um brinco, a leitura é gravada e aparece só na faixa de resumo.)
+
+**Inserir em lote.** Para uma sequência de brincos visuais da mesma cor (por exemplo, do 0001 ao 0100):
+
+1. Na janela, aperte **F4** ou clique em **Inserir em lote…**.
+2. Digite o **número inicial** e aperte Enter (ou Tab).
+3. Digite o **número final**. Se precisar, troque a **cor** com as setas.
+4. Confira a faixa azul, que mostra quantos brincos serão inseridos e de qual número a qual, e aperte **Enter**.
+
+Cada brinco do lote vale como um brinco digitado, no modo atual. Os zeros à esquerda do número inicial são mantidos: de 0098 a 0102 saem 0098, 0099, 0100, 0101 e 0102. O máximo é de 5.000 brincos por lote. Se a faixa não fizer sentido (final menor que o inicial, letras no número), a faixa fica vermelha com o motivo e nada é gravado. Depois do lote, a lista mostra o resultado de cada brinco, e qualquer um deles pode ser apagado. Pela aba Cadastro, o lote só cadastra, e pula os números que já existem nessa cor.
 
 **Apagar um brinco inserido.** Serve para corrigir um número digitado errado ou uma leitura feita por engano:
 

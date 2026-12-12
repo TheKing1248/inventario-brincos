@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 1.6.0 (11/12/2026)
+
+**Recurso novo:** inserção de brincos em lote: número inicial, número final e cor (F4 na janela Digitar brincos)
+
+
 ## 1.5.2 (11/12/2026)
 
 **Correção:** sair com Cmd+Q ou pelo Dock passa pelo fechamento normal (selo, backup, relatório), em vez de encerrar o programa de uma vez

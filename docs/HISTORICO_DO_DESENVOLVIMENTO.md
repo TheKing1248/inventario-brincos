@@ -343,3 +343,13 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 **Correção (1.5.2):** `::tk::mac::Quit` passa a chamar `App.sair`, o mesmo caminho do botão de fechar.
 
 **Como foi conferido:** um processo de verdade, com pasta de dados temporária, recebeu o comando de sair. Antes da correção: nenhum fechamento normal no registro e marcador `fechado_normalmente: false`. Depois: "Programa fechado normalmente", banco selado e marcador `true`.
+
+## 29. Inserção de brincos em lote
+
+**Pedido:** adicionar brincos em lote, informando número inicial, número final e cor.
+
+**O que foi feito (1.6.0):**
+- `identificacao.faixa_de_numeros`: gera a faixa, mantém os zeros à esquerda do número inicial e recusa faixa sem sentido (limite de 5.000 por lote);
+- janelinha **Inserir em lote** (F4 na janela "Digitar brincos"), com prévia do que será inserido enquanto se digita;
+- `App.registrar_lote`: todas as leituras do lote numa transação só, com a tela atualizada uma vez no fim. Mil brincos levam cerca de 0,2 s;
+- cada brinco do lote entra na lista da janela e pode ser apagado; pela aba Cadastro, o lote só cadastra e pula os existentes.

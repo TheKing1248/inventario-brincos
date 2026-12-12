@@ -399,12 +399,7 @@ class App:
             return None
         self._ultimo_evento = (tag, agora)
 
-        modo = self.var_modo.get()
-        if self.sessao_id is None:
-            self.sessao_id = self.db.nova_sessao(f"{tema.MODOS[modo][1]} {datetime.now():%d/%m/%Y %H:%M}",
-                                                 modo=modo)
-            self.sessoes_do_uso.append(self.sessao_id)
-            log.info("Sessão %s criada automaticamente (%s)", self.sessao_id, modo)
+        modo = self._garantir_sessao()
         anterior = self.db.brinco(tag)          # para poder desfazer esta leitura (janela "Digitar brincos")
         resultado, brinco = estoque.processar_leitura(
             self.db, self.sessao_id, tag, modo, tipo, bruto, motivo_saida=self.cb_motivo.get(),
@@ -416,6 +411,45 @@ class App:
         mostrado = self._mostrar_resultado(tag, modo, resultado, brinco)
         self.atualizar_tudo()
         return mostrado
+
+    def _garantir_sessao(self):
+        """Abre uma sessão se não houver nenhuma. Devolve o modo atual."""
+        modo = self.var_modo.get()
+        if self.sessao_id is None:
+            self.sessao_id = self.db.nova_sessao(f"{tema.MODOS[modo][1]} {datetime.now():%d/%m/%Y %H:%M}",
+                                                 modo=modo)
+            self.sessoes_do_uso.append(self.sessao_id)
+            log.info("Sessão %s criada automaticamente (%s)", self.sessao_id, modo)
+        return modo
+
+    def registrar_lote(self, tags, origem="lote"):
+        """Várias leituras de uma vez (inserção em lote), todas numa transação: ou entram todas, ou nenhuma.
+
+        Cada brinco passa pelo mesmo processo de uma leitura, no modo atual. A tela é atualizada uma
+        vez só, no fim. Devolve uma lista de dicts: tag, cor, titulo, leitura_id, anterior."""
+        if not tags:
+            return []
+        modo = self._garantir_sessao()
+        feitos = []
+        with self.db.transacao():
+            for tag in tags:
+                anterior = self.db.brinco(tag)
+                resultado, brinco = estoque.processar_leitura(
+                    self.db, self.sessao_id, tag, modo, "", f"{origem}: {tag}", motivo_saida=self.cb_motivo.get(),
+                    lote=self.cb_ent_lote.get().strip(), local=self.cb_ent_local.get().strip())
+                cor, _som, titulo = self._texto_resultado(modo, resultado, brinco)
+                feitos.append({"tag": tag, "cor": cor, "titulo": titulo, "resultado": resultado,
+                               "leitura_id": self.db.ultima_leitura_id(self.sessao_id, tag),
+                               "anterior": dict(anterior) if anterior is not None else None})
+        self.ultima_tag = tags[-1]
+        self._ultimo_evento = ("", 0.0)
+        self._registrar_estado()
+        log.info("Lote de %d brinco(s) registrado na sessão %s (%s)", len(tags), self.sessao_id, modo)
+        self.painel.mostrar(tema.COR_OK, f"Lote de {len(tags)}",
+                            f"{identificacao.formatar(tags[0])} a {identificacao.formatar(tags[-1])}")
+        self._som("ok")
+        self.atualizar_tudo()
+        return feitos
 
     def desfazer_leituras(self, tag, ids, anterior):
         """Apaga leituras feitas agora há pouco e devolve o brinco ao estado de antes delas."""
@@ -429,12 +463,18 @@ class App:
         self.painel.mostrar(tema.COR_REPETIDO, identificacao.formatar(tag), "Leitura apagada.")
         self.atualizar_tudo()
 
-    def _mostrar_resultado(self, tag, modo, resultado, brinco):
+    @staticmethod
+    def _texto_resultado(modo, resultado, brinco):
+        """(cor, som, texto) do resultado de uma leitura."""
         cor, som, titulo, _ = tema.RESULTADOS[resultado]
         if resultado == estoque.NAO_CADASTRADO and modo == "saida":
             cor, som, titulo = tema.COR_ERRO, "erro", "NÃO ESTÁ NO CADASTRO  –  nada foi removido"
         if resultado == estoque.INATIVO:
             titulo = f"Consta como {brinco['status'].upper()}, fora do estoque"
+        return cor, som, titulo
+
+    def _mostrar_resultado(self, tag, modo, resultado, brinco):
+        cor, som, titulo = self._texto_resultado(modo, resultado, brinco)
         if brinco is not None:
             partes = [f"Nº {brinco['numero_visual']}" if brinco["numero_visual"] else "",
                       brinco["descricao"], f"Lote {brinco['lote']}" if brinco["lote"] else "", brinco["local"]]

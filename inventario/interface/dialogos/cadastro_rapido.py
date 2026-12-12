@@ -8,6 +8,7 @@ Abre de dois lugares, com a mesma tela e as mesmas teclas:
     digitar o número  ->  Enter grava e já deixa o campo pronto para o próximo
     setas             ->  trocam a cor (brinco visual)
     F2                ->  alterna entre brinco visual e brinco com chip
+    F4                ->  inserir em lote: número inicial, número final e cor
     Cmd/Ctrl+Z        ->  apaga o último inserido
     clicar numa linha da lista e "Apagar"  ->  apaga aquele brinco
 
@@ -22,6 +23,7 @@ import logging
 import tkinter as tk
 from tkinter import ttk
 
+from inventario import estoque
 from inventario import identificacao as ID
 from inventario.bastao.protocolo import extrair_tag
 from inventario.interface import tema
@@ -37,6 +39,9 @@ CORES_TELA = {
 
 COR_DESTAQUE = "#00b7ff"      # contorno da cor escolhida: aparece no modo claro e no escuro
 
+
+# resultados de leitura que contam como "feito" no resumo de um lote
+COM_EFEITO = (estoque.ADICIONADO, estoque.READICIONADO, estoque.REMOVIDO, estoque.ENCONTRADO)
 
 O_QUE_O_ENTER_FAZ = {
     "entrada": "Cada brinco digitado ENTRA no estoque.",
@@ -86,7 +91,8 @@ class CadastroRapido:
         for chave, rotulo in ((ID.VISUAL, "Visual (número + cor)"), (ID.ELETRONICO, "Com chip (15 dígitos)")):
             ttk.Radiobutton(topo, text=rotulo, value=chave, variable=self.var_tipo, takefocus=0,
                             command=lambda: self.definir_tipo(self.var_tipo.get())).pack(side="left", padx=(0, 14))
-        ttk.Label(topo, text="F2 troca o tipo", style="Discreto.TLabel").pack(side="right")
+        ttk.Button(topo, text="Inserir em lote… (F4)", command=self.abrir_lote, takefocus=0).pack(side="right")
+        ttk.Label(topo, text="F2 troca o tipo", style="Discreto.TLabel").pack(side="right", padx=10)
 
         # --- cor: uma faixa com todas as cores; a escolhida fica destacada ---
         self.caixa_cores = ttk.Frame(frm)
@@ -156,6 +162,8 @@ class CadastroRapido:
         for tecla, passo in (("<Down>", 1), ("<Right>", 1), ("<Up>", -1), ("<Left>", -1)):
             self.ent.bind(tecla, lambda e, p=passo: self._seta(p))
         win.bind("<F2>", lambda e: self.alternar_tipo())
+        win.bind("<F4>", lambda e: self.abrir_lote())
+        self.janela_lote = None
         for tecla in ("<Command-z>", "<Control-z>"):
             win.bind(tecla, lambda e: self.desfazer())
         win.bind("<F3>", lambda e: "break")      # já está aberta
@@ -271,6 +279,53 @@ class CadastroRapido:
         self.app.som("erro")
         return "break"
 
+    # ------------------------- lote -------------------------
+    def abrir_lote(self):
+        """Abre a janelinha "Inserir em lote" (número inicial, número final e cor)."""
+        if self.janela_lote is not None and self.janela_lote.aberta:
+            self.janela_lote.ent_inicial.focus_set()
+        else:
+            self.janela_lote = JanelaLote(self)
+        return "break"
+
+    def inserir_lote(self, inicial, final, cor):
+        """Insere todos os brincos visuais de uma faixa de números, na cor dada.
+
+        Devolve (quantos entraram, quantos ficaram de fora). Levanta ValueError se a faixa for inválida.
+        Na sessão, cada brinco vale como uma leitura no modo atual; no cadastro, quem já existe é pulado."""
+        chaves = [ID.chave_visual(cor, n) for n in ID.faixa_de_numeros(inicial, final)]
+        if not chaves or None in chaves:
+            raise ValueError("Escolha uma cor da lista.")
+        self.tv.selection_set(())
+        if self.sessao:
+            feitos = self.app.registrar_lote(chaves)
+            for f in feitos:
+                self._anotar(f["tag"], (ID.formatar(f["tag"]), f["titulo"]), f["leitura_id"], f["anterior"])
+            com_efeito = sum(1 for f in feitos if f["resultado"] in COM_EFEITO)
+            entraram, fora = com_efeito, len(feitos) - com_efeito
+            oque = tema.MODOS[self.app.var_modo.get()][2]
+        else:
+            lote, local = self.cb_lote.get().strip(), self.cb_local.get().strip()
+            novos = [c for c in chaves if not self.app.db.brinco(c)]
+            with self.app.db.transacao():
+                for c in novos:
+                    self.app.db.salvar_brinco(c, lote=lote, local=local, status="ativo")
+            for c in novos:
+                self._anotar(c, (ID.formatar(c), lote, local))
+            log.info("Cadastro rápido em lote: %d brinco(s), %s a %s", len(novos), chaves[0], chaves[-1])
+            entraram, fora = len(novos), len(chaves) - len(novos)
+            oque = "cadastrados"
+            self.app.som("ok" if novos else "erro")
+            self.app.atualizar_tudo()
+        self.cor = next(c for c in ID.CORES_BRINCO if c.lower() == cor.lower())
+        self._pintar_cores()
+        resto = f"  ·  {fora} sem efeito (veja a lista)" if fora and self.sessao else \
+            f"  ·  {fora} já cadastrados" if fora else ""
+        self._avisar(tema.COR_OK if entraram else tema.COR_REPETIDO,
+                     f"Lote {ID.formatar(chaves[0])} a {ID.decompor_visual(chaves[-1])[1]}: {entraram} {oque}{resto}")
+        self._contar()
+        return entraram, fora
+
     # ------------------------- apagar -------------------------
     def _alvo(self):
         """O registro a apagar: a linha selecionada na lista, ou o último inserido."""
@@ -336,8 +391,112 @@ class CadastroRapido:
         if not self.sessao:
             cfg.update(rapido_lote=self.cb_lote.get().strip(), rapido_local=self.cb_local.get().strip())
         cfg.salvar()
+        if self.janela_lote is not None and self.janela_lote.aberta:
+            self.janela_lote.fechar()
         self.app.dialogo_aberto = False
         self.aberta = False
         self.win.destroy()
         self.app.atualizar_tudo()
         self.app.focar_entrada()
+
+
+class JanelaLote:
+    """Janelinha "Inserir em lote": número inicial, número final e cor. Só para brincos visuais.
+
+    Teclado: digitar o inicial, Tab (ou Enter), digitar o final, Enter insere. Setas trocam a cor.
+    """
+
+    def __init__(self, dono):
+        self.dono = dono
+        self.aberta = True
+        self.cor = dono.cor
+        self.win = win = tk.Toplevel(dono.win)
+        win.title("Inserir brincos em lote")
+        win.transient(dono.win)
+        win.resizable(False, False)
+        frm = ttk.Frame(win, padding=16)
+        frm.pack()
+        fonte = ("Menlo", 22)
+        ttk.Label(frm, text="Número inicial").grid(row=0, column=0, sticky="w")
+        ttk.Label(frm, text="Número final").grid(row=0, column=1, sticky="w", padx=(12, 0))
+        self.var_inicial, self.var_final = tk.StringVar(), tk.StringVar()
+        self.ent_inicial = tk.Entry(frm, textvariable=self.var_inicial, font=fonte, width=10, justify="center")
+        self.ent_inicial.grid(row=1, column=0)
+        self.ent_final = tk.Entry(frm, textvariable=self.var_final, font=fonte, width=10, justify="center")
+        self.ent_final.grid(row=1, column=1, padx=(12, 0))
+        ttk.Label(frm, text="Cor (as setas trocam)").grid(row=0, column=2, sticky="w", padx=(12, 0))
+        self.lbl_cor = tk.Label(frm, font=("Helvetica", 16, "bold"), width=11, pady=7)
+        self.lbl_cor.grid(row=1, column=2, padx=(12, 0), sticky="ns")
+        self.lbl_previa = tk.Label(frm, fg="white", bg=tema.COR_NEUTRA, font=("Helvetica", 14, "bold"), pady=8,
+                                   wraplength=520)
+        self.lbl_previa.grid(row=2, column=0, columnspan=3, sticky="we", pady=(12, 0))
+        bt = ttk.Frame(frm)
+        bt.grid(row=3, column=0, columnspan=3, sticky="e", pady=(12, 0))
+        ttk.Button(bt, text="Cancelar (Esc)", command=self.fechar, takefocus=0).pack(side="right")
+        self.bt_inserir = ttk.Button(bt, text="Inserir (Enter)", command=self.confirmar, takefocus=0)
+        self.bt_inserir.pack(side="right", padx=6)
+
+        for var in (self.var_inicial, self.var_final):
+            var.trace_add("write", lambda *_: self._previa())
+        for ent in (self.ent_inicial, self.ent_final):
+            for tecla, passo in (("<Down>", 1), ("<Right>", 1), ("<Up>", -1), ("<Left>", -1)):
+                ent.bind(tecla, lambda e, p=passo: self._seta(p))
+        for tecla in ("<Return>", "<KP_Enter>"):
+            self.ent_inicial.bind(tecla, lambda e: self._enter_no_inicial())
+            self.ent_final.bind(tecla, self.confirmar)
+        win.bind("<Escape>", self.fechar)
+        win.protocol("WM_DELETE_WINDOW", self.fechar)
+        self._pintar()
+        self._previa()
+        dono.app.ativar_janela(win)
+        self.ent_inicial.focus_set()
+
+    def _seta(self, passo):
+        i = ID.CORES_BRINCO.index(self.cor)
+        self.cor = ID.CORES_BRINCO[(i + passo) % len(ID.CORES_BRINCO)]
+        self._pintar()
+        self._previa()
+        return "break"
+
+    def _pintar(self):
+        fundo, texto = CORES_TELA[self.cor]
+        self.lbl_cor.config(text=self.cor, bg=fundo, fg=texto)
+
+    def _enter_no_inicial(self):
+        self.ent_final.focus_set()
+        return "break"
+
+    def faixa(self):
+        """Os números da faixa digitada, ou levanta ValueError com a explicação."""
+        return ID.faixa_de_numeros(self.var_inicial.get(), self.var_final.get())
+
+    def _previa(self):
+        """Mostra, enquanto se digita, o que o Enter vai fazer."""
+        try:
+            numeros = self.faixa()
+        except ValueError as erro:
+            vazio = not (self.var_inicial.get().strip() and self.var_final.get().strip())
+            self.lbl_previa.config(text="Digite o número inicial e o final." if vazio else str(erro),
+                                   bg=tema.COR_NEUTRA if vazio else tema.COR_ERRO)
+            self.bt_inserir.state(["disabled"])
+            return
+        self.lbl_previa.config(bg=tema.COR_NOVO,
+                               text=f"{len(numeros)} brinco(s): {self.cor} nº {numeros[0]} a {numeros[-1]}")
+        self.bt_inserir.state(["!disabled"])
+
+    def confirmar(self, _=None):
+        try:
+            self.dono.inserir_lote(self.var_inicial.get(), self.var_final.get(), self.cor)
+        except ValueError as erro:
+            self.lbl_previa.config(text=str(erro), bg=tema.COR_ERRO)
+            self.dono.app.som("erro")
+            return "break"
+        self.fechar()
+        return "break"
+
+    def fechar(self, _=None):
+        self.aberta = False
+        self.win.destroy()
+        if self.dono.aberta:
+            self.dono.ent.focus_set()
+        return "break"

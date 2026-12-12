@@ -70,5 +70,21 @@ class TestBrincoVisualNoEstoque(unittest.TestCase):
         self.assertTrue(ID.chave_valida("V-ROXO-1"))
 
 
+class TestFaixaDeNumeros(unittest.TestCase):
+    def test_faixa_simples_e_com_zeros_a_esquerda(self):
+        self.assertEqual(ID.faixa_de_numeros("7", "12"), ["7", "8", "9", "10", "11", "12"])
+        self.assertEqual(ID.faixa_de_numeros("0098", "0102"), ["0098", "0099", "0100", "0101", "0102"])
+        self.assertEqual(ID.faixa_de_numeros(" 5 ", "5"), ["5"])
+        self.assertEqual(ID.faixa_de_numeros("098", "1001")[-1], "1001", "o final pode ter mais algarismos")
+
+    def test_faixas_invalidas_explicam_o_motivo(self):
+        for inicial, final, trecho in (("", "10", "Informe"), ("A1", "A9", "algarismos"), ("10", "5", "menor"),
+                                       ("1", str(ID.LIMITE_DO_LOTE + 1), "máximo")):
+            with self.assertRaises(ValueError) as erro:
+                ID.faixa_de_numeros(inicial, final)
+            self.assertIn(trecho, str(erro.exception))
+        self.assertEqual(len(ID.faixa_de_numeros("1", str(ID.LIMITE_DO_LOTE))), ID.LIMITE_DO_LOTE)
+
+
 if __name__ == "__main__":
     unittest.main()

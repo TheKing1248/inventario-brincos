@@ -10,4 +10,4 @@ Organização do pacote:
     interface/        janela principal, abas e diálogos (Tkinter)
 """
 
-VERSAO = "1.5.2"
+VERSAO = "1.6.0"

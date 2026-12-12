@@ -38,6 +38,30 @@ def chave_visual(cor, numero):
     return f"V-{cor_ok.upper()}-{numero}"
 
 
+LIMITE_DO_LOTE = 5000        # brincos numa faixa só; acima disso é mais provável um erro de digitação
+
+
+def faixa_de_numeros(inicial, final):
+    """'0098', '0102' -> ['0098', '0099', '0100', '0101', '0102'].
+
+    Os zeros à esquerda do número inicial são mantidos (0001 a 0100 dá 0001, 0002, …, 0100).
+    Levanta ValueError, com a explicação para o usuário, se a faixa não fizer sentido."""
+    inicial, final = normalizar_numero(inicial), normalizar_numero(final)
+    if not inicial or not final:
+        raise ValueError("Informe o número inicial e o número final.")
+    if not (inicial.isdigit() and final.isdigit()):
+        raise ValueError("Para inserir em lote, os números só podem ter algarismos.")
+    primeiro, ultimo = int(inicial), int(final)
+    if ultimo < primeiro:
+        raise ValueError("O número final é menor que o inicial.")
+    if ultimo - primeiro + 1 > LIMITE_DO_LOTE:
+        raise ValueError(f"São {ultimo - primeiro + 1} brincos; o máximo por lote é {LIMITE_DO_LOTE}.")
+    largura = len(inicial) if inicial.startswith("0") else 0
+    if largura and len(final) > 20:
+        raise ValueError("O número final é comprido demais (até 20 algarismos).")
+    return [str(n).zfill(largura) for n in range(primeiro, ultimo + 1)]
+
+
 def e_visual(chave):
     return bool(chave) and chave.startswith("V-")
 
