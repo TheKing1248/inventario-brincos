@@ -111,6 +111,8 @@ class App:
         self.lbl_sessao.pack(side="left")
         ttk.Button(sessao, text="Finalizar sessão", command=self.finalizar_sessao).pack(side="right")
         ttk.Button(sessao, text="Nova sessão", command=self.nova_sessao).pack(side="right", padx=6)
+        self.bt_retomar = ttk.Button(sessao, text="↩ Retomar última sessão", command=self.retomar_ultima_sessao)
+        self.bt_retomar.pack(side="right")
 
         self.painel = PainelLeitura(r)
         self.painel.pack(fill="x", padx=m)
@@ -487,7 +489,8 @@ class App:
         sid = self.sessao_id
         conferencia = (self.db.sessao(sid)["modo"] or "conferencia") == "conferencia"
         ok = self._encerrar_sessao(verificar=True)
-        self.painel.aguardando("Sessão finalizada. " + self.ultima_verificacao)
+        # a faixa de resumo tem uma linha só: o detalhe entre parênteses fica na janela Banco de dados
+        self.painel.aguardando("Sessão finalizada. " + self.ultima_verificacao.split("  (")[0])
         self.atualizar_tudo()
         if conferencia and ok:
             self.abas.select(self.aba_conferencia)
@@ -507,6 +510,25 @@ class App:
         self.salvar_config()
         self.atualizar_tudo()
         self.abas.select(self.aba_leituras)
+
+    def ultima_sessao(self):
+        """A sessão mais recente (encerrada ou não), ou None se ainda não houve nenhuma."""
+        sessoes = self.db.listar_sessoes()
+        return sessoes[0] if sessoes else None
+
+    def retomar_ultima_sessao(self):
+        """Volta para a última sessão e continua nela, com o mesmo modo: as próximas leituras entram nela.
+
+        Serve para a sessão que foi finalizada sem querer ou que ficou para trás num fechamento
+        inesperado. Com uma sessão aberta não faz nada (o botão fica desligado)."""
+        s = self.ultima_sessao()
+        if self.sessao_id or s is None:
+            return
+        self.reabrir_sessao(s["id"])
+        self._registrar_estado()
+        self.painel.aguardando(f"Sessão “{s['nome']}” retomada, com {s['animais']} brinco(s) já lidos. "
+                               "As próximas leituras entram nela.")
+        log.info("Sessão %s retomada pelo botão (%s brinco(s))", s["id"], s["animais"])
 
     def _encerrar_sessao(self, verificar):
         """Fecha a sessão atual, verifica a integridade do banco (se pedido) e gera o relatório
@@ -543,6 +565,10 @@ class App:
             self.lbl_sessao.config(text=f"Sessão aberta: {s['nome']}{local}  ·  desde {inicio}")
         else:
             self.lbl_sessao.config(text="Nenhuma sessão aberta. Uma nova começa sozinha na primeira leitura.")
+        ultima = None if self.sessao_id else self.ultima_sessao()
+        self.bt_retomar.state(["!disabled"] if ultima is not None else ["disabled"])
+        self.bt_retomar.config(text=f"↩ Retomar última sessão (nº {ultima['id']})" if ultima is not None
+                               else "↩ Retomar última sessão")
 
     # ======================= integridade =======================
     def verificar_integridade(self, selar=True):

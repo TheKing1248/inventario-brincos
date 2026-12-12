@@ -325,3 +325,11 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 **Como foi conferido:** ensaio com a tela visível: uma leitura posta na fila do bastão abriu a janela; três brincos digitados no teclado numérico; outra leitura do bastão; Cmd+Z; clique numa linha e Delete; digitação com a lista em foco. Fotos da janela e da tela principal.
 
 **Limite:** o bastão de verdade não foi usado nesse ensaio; a leitura entrou pela mesma fila que ele usa.
+
+## 27. Botão para retomar a última sessão
+
+**Retorno do usuário:** faltou um botão para voltar à última sessão que não foi encerrada corretamente.
+
+**O que o registro mostrou:** a tela inicial ofereceu a retomada e a sessão 10 foi retomada; 38 segundos depois ela foi finalizada. Depois disso, o único caminho de volta era a aba Sessões anteriores, pouco visível.
+
+**O que foi feito (1.5.1):** botão **↩ Retomar última sessão** na linha da sessão, na tela principal. Reabre a sessão mais recente com o modo dela (`App.retomar_ultima_sessao`). Mostra o número da sessão e fica desligado com uma sessão aberta. A mensagem "Sessão finalizada" foi encurtada para caber na faixa de resumo.

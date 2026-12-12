@@ -56,7 +56,7 @@ Nenhuma leitura que apareceu na tela se perde. Se o último brinco lido antes da
 │                              [📄 Relatórios] [📁 Banco] [⚙️ Opções ▾]  │
 ├────────────────────────────────────────────────────────────────────────┤
 │ Modo: (•) ➕ Entrada  ( ) ➖ Saída  ( ) 🔍 Conferência │ opção do modo │  modo
-│ Sessão aberta: …                     [Nova sessão] [Finalizar sessão]  │  sessão
+│ Sessão aberta: …  [↩ Retomar última sessão] [Nova sessão] [Finalizar sessão] │  sessão
 ├────────────────────────────────────────────────────────────────────────┤
 │ 901 025000195597  ADICIONADO ao estoque      12 adicionados  Em estoque: 340 │  faixa de resumo
 ├────────────────────────────────────────────────────────────────────────┤
@@ -82,6 +82,12 @@ A tela é lida de cima para baixo: primeiro o bastão, depois o modo e a sessão
 - **Modo:** Entrada, Saída ou Conferência. Ao lado aparece só a opção do modo escolhido (lote e local na Entrada, motivo na Saída).
 - **⌨️ Digitar brincos (F3):** abre a janela para digitar brincos em sequência, só com o teclado (veja a seção 4).
 - **Cadastrar / editar o último brinco (F2):** abre o cadastro do último brinco lido.
+
+### Voltar para a última sessão
+
+O botão **↩ Retomar última sessão**, ao lado de **Nova sessão**, reabre a sessão mais recente e continua nela, com o mesmo modo: as próximas leituras entram nessa sessão, e não numa nova. Use quando a sessão foi finalizada sem querer, ou quando o programa fechou no meio e você escolheu não retomar na tela inicial.
+
+O botão mostra o número da sessão que será retomada e fica desligado enquanto houver uma sessão aberta. Para voltar a uma sessão mais antiga, use a aba **Sessões anteriores**.
 
 ### As tabelas
 

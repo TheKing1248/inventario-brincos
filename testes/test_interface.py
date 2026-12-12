@@ -360,6 +360,32 @@ class TestInterface(unittest.TestCase):
         self.assertLess(tema._chave_de_ordem("9"), tema._chave_de_ordem("10"))
         self.assertLess(tema._chave_de_ordem("31/01/2026 10:00"), tema._chave_de_ordem("01/02/2026 09:00"))
 
+    def test_botao_retomar_ultima_sessao(self):
+        app = self.app
+        self.assertIn("disabled", app.bt_retomar.state(), "sem nenhuma sessão ainda, não há o que retomar")
+        app.var_modo.set("entrada")
+        app.trocar_modo()
+        self.ler("901025000000071")
+        self.ler("901025000000072")
+        sid = app.sessao_id
+        self.assertIn("disabled", app.bt_retomar.state(), "com sessão aberta o botão fica desligado")
+        app.finalizar_sessao()
+        self.assertIsNone(app.sessao_id)
+        self.assertNotIn("disabled", app.bt_retomar.state())
+        self.assertIn(f"nº {sid}", app.bt_retomar.cget("text"))
+
+        app.var_modo.set("conferencia")             # o modo volta a ser o da sessão retomada
+        app.trocar_modo()
+        app.bt_retomar.invoke()
+        self.assertEqual(app.sessao_id, sid)
+        self.assertEqual(app.var_modo.get(), "entrada")
+        self.assertIsNone(app.db.sessao(sid)["fim"], "a sessão volta a ficar aberta")
+        self.assertIn("retomada", app.painel.lbl_info.cget("text"))
+        self.assertIn("ADICIONADO", self.ler("901025000000073"))
+        self.assertEqual(len(app.db.leituras_sessao(sid)), 3, "as leituras novas entram na mesma sessão")
+        self.assertEqual(len(app.db.listar_sessoes()), 1, "não cria sessão nova")
+        self.assertIn("disabled", app.bt_retomar.state())
+
     def test_menu_opcoes_liga_e_desliga(self):
         app = self.app
         antes = app.var_som.get()

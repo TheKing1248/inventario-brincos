@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 1.5.1 (11/12/2026)
+
+**Correção:** botão Retomar última sessão na tela principal, para voltar à sessão finalizada sem querer ou interrompida
+
+
 ## 1.5.0 (11/12/2026)
 
 **Recurso novo:** as leituras do bastão aparecem na janela Digitar brincos (que abre sozinha), a tela principal fica só com uma faixa de resumo, e dá para apagar um brinco inserido (Cmd+Z ou Apagar selecionado)
