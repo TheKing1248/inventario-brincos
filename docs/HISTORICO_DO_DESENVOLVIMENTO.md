@@ -298,3 +298,16 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 - pela aba Cadastro a janela continua só cadastrando.
 
 **Como foi conferido:** ensaio com a tela principal visível: F3 abriu a janela, dígitos do teclado numérico + Enter numérico registraram, a seta trocou a cor, o número repetido recebeu resposta, Esc fechou. As duas janelas foram fotografadas.
+
+## 25. Hash de cada instalador e publicação no GitHub
+
+**Pedido:** um sistema de hash para cada `.dmg` gerado, com o `.dmg` e a assinatura de cada versão no GitHub.
+
+**O que foi feito:**
+- `ferramentas/assinaturas.py`: calcula o SHA-256 do instalador, grava `<instalador>.dmg.sha256`, mantém `SHA256SUMS.txt` (no git) e publica a versão na aba Releases do GitHub com os dois arquivos anexados e o hash no texto. Tem também o comando `conferir`.
+- `ferramentas/nova_versao.py` faz isso sozinho a cada versão (passos 5 e 7).
+- As versões 1.1.0 a 1.3.1, que já existiam, foram publicadas com os instaladores originais.
+
+**Decisão:** os `.dmg` vão como anexos das Releases, não dentro do histórico do git. Cada um tem 14 MB e o histórico cresceria a cada versão, sem volta.
+
+**Limite:** é um hash de integridade, não a assinatura de desenvolvedor da Apple. Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).

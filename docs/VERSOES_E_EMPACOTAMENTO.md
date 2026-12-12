@@ -18,7 +18,7 @@ Antes de começar, ele traz as alterações que estiverem no GitHub e ainda não
 2. **Número:** troca `VERSAO` em `inventario/__init__.py` e anota a mudança no topo de [VERSOES.md](../VERSOES.md).
 3. **Empacotamento:** o PyInstaller gera `dist/Inventario de Brincos.app`.
 4. **Autoteste:** o aplicativo empacotado é executado com `--autoteste`. Ele confere que as janelas (Tk), o banco de dados e a parte de Bluetooth vieram dentro do pacote, e que a versão é a esperada. A assinatura do aplicativo também é conferida.
-5. **Instalador:** monta `versoes/Inventario-de-Brincos-<versão>.dmg`.
+5. **Instalador e hash:** monta `versoes/Inventario-de-Brincos-<versão>.dmg`, calcula o hash SHA-256 dele, grava `<instalador>.dmg.sha256` ao lado e anota o hash em `SHA256SUMS.txt`.
 6. **Git:** faz o commit de tudo o que estava alterado, cria a etiqueta `v<versão>` e envia ao GitHub. Com `--sem-enviar`, fica só no computador.
 
 Se qualquer passo depois do 2 falhar, o número da versão e o `VERSOES.md` voltam ao que eram.
@@ -55,6 +55,32 @@ O aplicativo empacotado pede a permissão de Bluetooth em nome próprio. Não de
 
 Para atualizar, repita os passos 1 e 2 com o `.dmg` novo e escolha **Substituir**. Os dados não são tocados.
 
+## Hash (assinatura) de cada instalador
+
+Todo `.dmg` gerado tem um hash SHA-256, que funciona como uma impressão digital do arquivo: se um único byte mudar, o hash muda. O mesmo hash fica em três lugares:
+
+| Onde | O quê |
+|---|---|
+| `versoes/<instalador>.dmg.sha256` | arquivo ao lado do instalador, no formato do comando `shasum` |
+| `SHA256SUMS.txt`, na raiz do repositório | lista com o hash de todas as versões, guardada no git |
+| página da versão no GitHub (**Releases**) | o hash aparece no texto, e o `.dmg` e o `.sha256` ficam anexados |
+
+**Conferir um instalador baixado**, na pasta onde estão o `.dmg` e o `.sha256`:
+
+```bash
+shasum -a 256 -c Inventario-de-Brincos-1.4.0.dmg.sha256
+```
+
+A resposta `OK` quer dizer que o arquivo é idêntico ao que foi gerado. Pelo projeto, o comando abaixo compara com o `.sha256` e também com `SHA256SUMS.txt`:
+
+```bash
+.venv/bin/python ferramentas/assinaturas.py conferir versoes/Inventario-de-Brincos-1.4.0.dmg
+```
+
+**O que o hash garante e o que não garante:** ele acusa download incompleto, arquivo estragado ou trocado por engano. Não é a assinatura de desenvolvedor da Apple (essa exige conta paga), então o aviso de "desenvolvedor não identificado" em outros Macs continua. E quem conseguir alterar o repositório pode trocar o instalador e o hash juntos: a proteção vale enquanto a conta do GitHub estiver segura.
+
+Para publicar de novo uma versão já gerada: `.venv/bin/python ferramentas/assinaturas.py publicar 1.3.1`.
+
 ## Onde ficam os dados
 
 | Como o programa roda | Pasta dos dados |
@@ -69,7 +95,7 @@ São duas pastas separadas, com bancos separados. O botão **📁 Banco de dados
 - **Só chip Apple (M1 em diante).** O Python usado para empacotar é `arm64`. Para Mac com Intel é preciso empacotar num Mac Intel ou com um Python "universal2".
 - **Sem assinatura da Apple.** A assinatura é local ("ad hoc"). Em outro Mac, a primeira abertura mostra o aviso de desenvolvedor não identificado. Libera-se uma vez em Ajustes do Sistema → Privacidade e Segurança → **Abrir Mesmo Assim**. Para tirar o aviso é preciso uma conta de desenvolvedor da Apple (assinatura e autenticação).
 - **O arquivo do aplicativo não tem acento** (`Inventario de Brincos.app`). O Tcl/Tk embutido não abre a partir de um caminho com letra acentuada. Pelo mesmo motivo, não instale o aplicativo dentro de uma pasta com acento no nome.
-- **Os instaladores não vão para o git.** As pastas `build/`, `dist/` e `versoes/` são ignoradas: o repositório guarda o código e as etiquetas, e qualquer versão pode ser empacotada de novo a partir da etiqueta.
+- **Os instaladores não entram no histórico do git** (as pastas `build/`, `dist/` e `versoes/` são ignoradas), para o repositório não inchar. Eles ficam anexados à página de cada versão no GitHub (aba **Releases**), junto com o hash.
 
 ## Arquivos do empacotamento
 

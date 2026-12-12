@@ -1,0 +1,6 @@
+b9ff195086a191cb30cc8e54951fb58a35870a6e3a70d09a00f7343998dd16ff  Inventario-de-Brincos-1.1.0.dmg
+5f28b09d40dfcd9d88ab3f661eab14b02b0d2b5355093c59fd3986c36746a801  Inventario-de-Brincos-1.1.1.dmg
+94ec4068d9efed21cbf16abccd15b8cb0faa2db0c21a8162f95ec3d96eb9d945  Inventario-de-Brincos-1.2.0.dmg
+ef491548c1c88cb300bab51b3651589acf78edf3bba6b6e50bf9d96b02e40c3d  Inventario-de-Brincos-1.3.0.dmg
+f82ed0c2392496bf6b1fdd133d5de77b531201012ede3cffae9d290a118a1bac  Inventario-de-Brincos-1.3.1.dmg
+f5bcf10267f2607809f4c440dab4efd79ced0a79f90c27bf134d4772b4fc0270  Inventario-de-Brincos-1.4.0.dmg

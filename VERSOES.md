@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 1.4.0 (11/12/2026)
+
+**Recurso novo:** cada instalador .dmg ganha um hash SHA-256 (arquivo .sha256 e lista SHA256SUMS.txt) e é publicado com o hash na página da versão no GitHub
+
+
 ## 1.3.1 (11/12/2026)
 
 **Correção:** o botão Digitar brincos (F3) da tela principal abre a janela de digitação rápida; cada Enter vale como leitura no modo atual

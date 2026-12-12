@@ -18,8 +18,10 @@ O que acontece depois, nesta ordem (qualquer falha desfaz a troca de número e p
     2. troca o número em inventario/__init__.py e anota a mudança em VERSOES.md;
     3. empacota com o PyInstaller  ->  dist/Inventario de Brincos.app;
     4. roda o autoteste do aplicativo empacotado;
-    5. monta versoes/Inventario-de-Brincos-<versão>.dmg;
-    6. faz o commit de tudo, cria a etiqueta v<versão> e envia ao GitHub.
+    5. monta versoes/Inventario-de-Brincos-<versão>.dmg, calcula o hash SHA-256 dele, grava o
+       arquivo .sha256 ao lado e anota o hash em SHA256SUMS.txt (ver ferramentas/assinaturas.py);
+    6. faz o commit de tudo, cria a etiqueta v<versão> e envia ao GitHub;
+    7. publica a versão no GitHub com o .dmg e o .sha256 anexados.
 """
 
 import argparse
@@ -29,6 +31,9 @@ import shutil
 import subprocess
 import sys
 from datetime import date
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import assinaturas      # noqa: E402
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARQ_VERSAO = os.path.join(RAIZ, "inventario", "__init__.py")
@@ -166,6 +171,9 @@ def main():
             f.write(anotar_historico(original_historico, nova, a.tipo, descricao, date.today()))
         print("3/6  Empacotando (leva cerca de um minuto)")
         app, dmg = empacotar(nova)
+        hash_dmg, _ = assinaturas.gravar_assinatura(dmg)
+        assinaturas.registrar_na_lista(os.path.basename(dmg), hash_dmg)
+        print(f"5/6  Hash do instalador: sha256={hash_dmg}")
         print("6/6  Registrando no git")
         git("add", "-A")
         mensagem = f"Versão {nova}: {descricao}" + (f"\n\n{a.rodape}" if a.rodape else "")
@@ -180,9 +188,13 @@ def main():
     if not a.sem_enviar:
         try:
             git("push", "origin", "HEAD", f"v{nova}")
+            print("7/7  Publicando o instalador e o hash no GitHub")
+            assinaturas.publicar(nova, descricao)
+            print(f"     publicado em releases/tag/v{nova}")
         except RuntimeError as erro:
-            print(f"AVISO: a versão foi criada, mas não foi enviada ao GitHub ({erro}).")
-    print(f"\nVersão {nova} pronta.\n  aplicativo: {os.path.relpath(app, RAIZ)}\n  instalador: {os.path.relpath(dmg, RAIZ)}")
+            print(f"AVISO: a versão foi criada, mas o envio ao GitHub não terminou ({erro}).")
+    print(f"\nVersão {nova} pronta.\n  aplicativo: {os.path.relpath(app, RAIZ)}\n  instalador: {os.path.relpath(dmg, RAIZ)}"
+          f"\n  sha256:     {hash_dmg}")
 
 
 if __name__ == "__main__":

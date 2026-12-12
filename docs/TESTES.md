@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **67 testes** e leva cerca de 5 segundos.
+A suíte tem **73 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -112,5 +112,11 @@ A suíte tem **67 testes** e leva cerca de 5 segundos.
 | `test_versao_do_programa_e_lida_e_esta_no_historico` | a versão do programa tem formato válido e está anotada em `VERSOES.md` |
 | `test_anotar_historico_poe_a_versao_nova_no_topo` | a entrada nova entra no topo do histórico |
 | `test_pasta_de_dados` | pasta `dados/` pelo código, `Application Support` no aplicativo empacotado |
+| `test_hash_e_arquivo_de_assinatura` | o hash é o SHA-256 do arquivo e o `.sha256` sai no formato do `shasum` |
+| `test_lista_fica_em_ordem_de_versao_e_corrige_linha_repetida` | `SHA256SUMS.txt` em ordem de versão (1.9 antes de 1.10), uma linha por instalador |
+| `test_conferir_aceita_o_arquivo_certo_e_acusa_o_alterado` | um byte a mais no instalador é acusado no `.sha256` e na lista |
+| `test_conferir_sem_registro_nao_passa` | instalador sem hash registrado não é dado como certo |
+| `test_notas_da_versao_trazem_o_hash_e_a_descricao` | o texto da página da versão traz a descrição, o hash e o comando de conferência |
+| `test_todo_instalador_gerado_aqui_tem_hash_registrado` | cada `.dmg` da pasta `versoes/` bate com o hash em `SHA256SUMS.txt` (pulado onde não há instaladores) |
 
 O aplicativo empacotado tem ainda o seu próprio autoteste (`--autoteste`), executado a cada versão gerada.
