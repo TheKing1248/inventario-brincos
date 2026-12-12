@@ -386,6 +386,15 @@ class TestInterface(unittest.TestCase):
         self.assertEqual(len(app.db.listar_sessoes()), 1, "não cria sessão nova")
         self.assertIn("disabled", app.bt_retomar.state())
 
+    def test_cmd_q_passa_pelo_fechamento_normal(self):
+        if self.root.tk.call("tk", "windowingsystem") != "aqua":
+            self.skipTest("só no macOS")
+        with mock.patch.object(J.App, "sair") as sair:
+            app2 = J.App(self.root, iniciar_bastao=False)      # registra o comando com o sair vigiado
+            self.root.tk.eval("::tk::mac::Quit")               # o que o Cmd+Q e o Dock chamam
+            sair.assert_called_once()
+            app2.cancelar_tarefas()
+
     def test_menu_opcoes_liga_e_desliga(self):
         app = self.app
         antes = app.var_som.get()

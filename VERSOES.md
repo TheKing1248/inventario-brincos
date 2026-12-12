@@ -5,6 +5,11 @@ As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma vers�
 
 <!-- versões novas entram aqui -->
 
+## 1.5.2 (11/12/2026)
+
+**Correção:** sair com Cmd+Q ou pelo Dock passa pelo fechamento normal (selo, backup, relatório), em vez de encerrar o programa de uma vez
+
+
 ## 1.5.1 (11/12/2026)
 
 **Correção:** botão Retomar última sessão na tela principal, para voltar à sessão finalizada sem querer ou interrompida

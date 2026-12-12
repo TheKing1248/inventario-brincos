@@ -333,3 +333,13 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 **O que o registro mostrou:** a tela inicial ofereceu a retomada e a sessão 10 foi retomada; 38 segundos depois ela foi finalizada. Depois disso, o único caminho de volta era a aba Sessões anteriores, pouco visível.
 
 **O que foi feito (1.5.1):** botão **↩ Retomar última sessão** na linha da sessão, na tela principal. Reabre a sessão mais recente com o modo dela (`App.retomar_ultima_sessao`). Mostra o número da sessão e fica desligado com uma sessão aberta. A mensagem "Sessão finalizada" foi encurtada para caber na faixa de resumo.
+
+## 28. Cmd+Q não fechava o programa direito
+
+**Como apareceu:** duas vezes seguidas o registro do aplicativo instalado terminou sem a linha "Programa fechado normalmente", sem relatório de travamento do macOS. Na abertura seguinte, o programa avisava que a execução anterior tinha sido interrompida.
+
+**Causa:** no macOS, Cmd+Q e "Encerrar" do Dock chamam o comando `::tk::mac::Quit` do Tk, e não o botão de fechar da janela. O programa só tratava o botão de fechar. Com isso, sair por Cmd+Q pulava o selo do banco, o backup automático, o relatório e a marca de fechamento normal. As leituras não se perdiam, porque são gravadas uma a uma.
+
+**Correção (1.5.2):** `::tk::mac::Quit` passa a chamar `App.sair`, o mesmo caminho do botão de fechar.
+
+**Como foi conferido:** um processo de verdade, com pasta de dados temporária, recebeu o comando de sair. Antes da correção: nenhum fechamento normal no registro e marcador `fechado_normalmente: false`. Depois: "Programa fechado normalmente", banco selado e marcador `true`.

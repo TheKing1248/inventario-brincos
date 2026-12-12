@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **76 testes** e leva cerca de 5 segundos.
+A suíte tem **77 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -83,6 +83,7 @@ A suíte tem **76 testes** e leva cerca de 5 segundos.
 | `test_cadastro_seleciona_varios_e_a_leitura_nao_desmarca` | seleção de vários brincos, contador e botões; uma leitura nova não desfaz a seleção |
 | `test_cadastro_exclui_os_selecionados_de_uma_vez` | a exclusão pede confirmação com a quantidade e apaga só os selecionados |
 | `test_cadastro_rapido_insere_em_sequencia_so_com_o_teclado` | cadastro rápido: grava e esvazia o campo, troca de cor dando a volta na lista, recusa repetido e chip sem 15 dígitos sem abrir aviso, desfaz o último, aplica lote, lembra as escolhas ao reabrir |
+| `test_cmd_q_passa_pelo_fechamento_normal` | o comando de sair do macOS (Cmd+Q, Dock) chama o fechamento normal do programa |
 | `test_botao_retomar_ultima_sessao` | o botão fica desligado sem sessão anterior e com sessão aberta; retoma a última sessão com o modo dela, e as leituras novas entram nela |
 | `test_apagar_brinco_inserido_desfaz_a_leitura` | apagar o último e o selecionado; brinco criado pela leitura sai do cadastro; leituras repetidas saem junto; saída apagada devolve o brinco ao estoque com os dados de antes |
 | `test_leitura_do_bastao_abre_a_janela_e_aparece_nela` | a leitura do bastão abre a janela e entra na lista; a repetição ignorada não entra; com outra janela aberta, grava e mostra só na faixa de resumo |

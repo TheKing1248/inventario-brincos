@@ -85,6 +85,10 @@ class App:
         self._registrar_estado()
 
         root.protocol("WM_DELETE_WINDOW", self.sair)
+        if root.tk.call("tk", "windowingsystem") == "aqua":
+            # No macOS, Cmd+Q e "Encerrar" do Dock chamam ::tk::mac::Quit, que por padrão mata o
+            # programa na hora, sem selo, backup nem marca de fechamento normal. Passa a fechar direito.
+            root.createcommand("::tk::mac::Quit", self.sair)
         self._id_fila = root.after(INTERVALO_FILA_MS, self._processar_fila)
         root.after(200, lambda: self.ativar_janela(root))
         if self.config.get("debug"):
