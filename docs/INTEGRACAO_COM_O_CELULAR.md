@@ -109,7 +109,7 @@ Passa o mesmo arquivo, com o mesmo envelope e a mesma conferência, comprimido e
 
 As duas características aceitam escrita com resposta e avisam (notify). O anúncio leva, em *service data*, os 4 números que aparecem no celular.
 
-1. Computador: `{"op":"ola","protocolo":1,"versao":3,"codigo":"4821"}`. Celular, depois do toque: `{"op":"permitido"}`.
+1. Computador: `{"op":"ola","protocolo":1,"versao":4,"codigo":"4821"}`. Celular, depois do toque: `{"op":"permitido"}`.
 2. Computador: `{"op":"trazer"}`. Celular: `{"op":"inicio","bytes":N}` e os dados.
 3. O computador grava e só então responde `{"op":"recebido","sha256":"…"}`, com o SHA-256 do envelope.
 4. Computador: `{"op":"inicio","bytes":N}` e os dados do rebanho. O celular grava e responde `recebido`, com o SHA-256 dele.
