@@ -4,9 +4,13 @@ O aplicativo Android ([app-bastao](https://github.com/TheKing1248/app-bastao)) �
 
 ## Como usar
 
-**Levar o rebanho:** abra o **•••** e toque em **Levar o rebanho para o celular…**. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **Contagem → Receber do computador**.
+**Levar o rebanho:** clique no **ícone do celular**, no alto à direita, e em **Levar o rebanho**. **Mostrar o arquivo** abre a pasta dele. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **Contagem → Receber do computador**.
 
-**Trazer do celular:** lá, toque em **Enviar ao computador** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, abra o **•••** e toque em **Trazer do celular…**.
+**Trazer do celular:** lá, toque em **Enviar ao computador** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, clique no **ícone do celular** e em **Trazer do celular**.
+
+**A cor da tela é a resposta:** verde, o arquivo foi conferido e entrou; amarelo, entrou, mas alguma linha tinha erro e ficou de fora; vermelho, o arquivo foi recusado e nada mudou.
+
+![Tela Celular](imagens/celular.png)
 
 A planilha `.csv` que o aplicativo gera é só para o Excel. Este programa a recusa, porque ela não tem verificação.
 

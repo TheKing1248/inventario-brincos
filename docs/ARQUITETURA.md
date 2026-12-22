@@ -62,7 +62,7 @@ inventario/
     ├── acoes.py           @acao marca o que a página pode pedir; Recado é o erro que vira aviso
     ├── paginas/           o que cada página mostra (dados) e o que cada botão faz: estoque (Entrada, Saída e
     │                      Conferência), brincos, resultado, sessoes, monitor, identificar, transferir, contagem,
-    │                      animais, fazendas
+    │                      animais, fazendas, celular
     ├── janelas.py         o mesmo para as fichas e janelinhas: brinco, lote, animal, backup, relatórios, debug…
     ├── textos.py          cor, som e frase de cada resultado; o número em partes, para destacar o final
     ├── emissao.py         quando e onde salvar os relatórios

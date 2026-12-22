@@ -224,6 +224,34 @@ TELAS.sessoes = () => {
   return { el, tabela, atualizar(dados) { d = dados; el.titulo("Sessões", "", "Clique numa para ver ou continuar."); tabela.atualizar(d.tabela); } };
 };
 
+// ======================= Celular =======================
+TELAS.celular = () => {
+  const painel = palco(), ver = h("div.escolhas.menor");
+  painel.extra.append(ver);
+  const troca = (desenho, titulo, aoClicar) => {
+    const texto = h("small"), el = h("button", { onclick: async () => { el.disabled = true; try { await aoClicar(); } finally { el.disabled = false; } } }, icone(desenho, 34, 2.4), h("span", h("b", titulo), texto));
+    el.texto = texto;
+    return el;
+  };
+  // a recusa toma a tela inteira, então o aviso pequeno sobra
+  const levar = troca("levar", "Levar o rebanho", () => comArquivo("salvar_json", "rebanho para o celular", "", (caminho) => acao("app.levar_para_o_celular", { caminho }, { quieto: true })));
+  const trazer = troca("trazer", "Trazer do celular", () => comArquivo("abrir_celular", "", "", (caminho) => acao("app.trazer_do_celular", { caminho }, { quieto: true })));
+  trazer.texto.textContent = "leituras e contagens";
+  return {
+    el: [painel, h("div.trocas", levar, trazer)],
+    atualizar(d) {
+      levar.texto.textContent = `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}, ${milhar(d.fazendas)} ${d.fazendas === 1 ? "fazenda" : "fazendas"}`;
+      trocar(ver, [d.arquivo, d.leituras, d.contagens], () => [
+        d.arquivo && h("button", { onclick: () => pagina("mostrar_arquivo") }, "Mostrar o arquivo"),
+        d.leituras && h("button", { onclick: () => acao("app.abrir", { pagina: "sessoes" }) }, "Ver as leituras"),
+        d.contagens && h("button", { onclick: () => acao("app.abrir", { pagina: "contagem" }) }, "Ver as contagens")]);
+      ver.hidden = !ver.childElementCount;
+      painel.mostrar(d.resposta);
+    },
+    cor: (d) => d.resposta.cor,
+  };
+};
+
 // ======================= Monitor do bastão =======================
 TELAS.monitor = () => {
   const texto = h("div.letrinhas"), el = lista(h("div", { style: "display:contents" }, texto));

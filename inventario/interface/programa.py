@@ -14,13 +14,13 @@ import time
 from datetime import datetime
 
 from inventario import VERSAO, estoque, recuperacao, registro
-from inventario.armazenamento import celular
 from inventario.bastao.leitor import LeitorBastao
 from inventario.interface import acoes, backup, emissao, janelas, textos
 from inventario.interface.acoes import Recado, acao
 from inventario.interface.inicio import preparar_sem_tela
 from inventario.interface.paginas.animais import Animais
 from inventario.interface.paginas.brincos import Brincos
+from inventario.interface.paginas.celular import Celular
 from inventario.interface.paginas.contagem import Contagem
 from inventario.interface.paginas.estoque import Estoque
 from inventario.interface.paginas.fazendas import Fazendas
@@ -81,7 +81,8 @@ class Programa:
         self.paginas = {**{modo: self.estoque for modo in estoque.MODOS},
                         "brincos": Brincos(self), "resultado": Resultado(self), "sessoes": Sessoes(self),
                         "monitor": Monitor(self), "identificar": Identificar(self), "transferir": Transferir(self),
-                        "contagem": Contagem(self), "animais": Animais(self), "fazendas": Fazendas(self)}
+                        "contagem": Contagem(self), "animais": Animais(self), "fazendas": Fazendas(self),
+                        "celular": Celular(self)}
         self._comecar(prep)
 
     def _comecar(self, prep):
@@ -231,23 +232,12 @@ class Programa:
     @acao
     def levar_para_o_celular(self, caminho):
         """Grava as fazendas e os animais para o aplicativo Android contar e consultar no campo."""
-        n = celular.exportar_rebanho(self.db, caminho)
-        self.avisar(f"Arquivo pronto, com {textos.plural(n, 'animal', 'animais')}. Envie-o para o celular.")
+        self.paginas["celular"].levar(caminho)
 
     @acao
     def trazer_do_celular(self, caminho):
         """Importa as leituras e as contagens feitas no aplicativo Android."""
-        try:
-            r = celular.importar(self.db, caminho)
-        except Exception as e:
-            log.exception("Falha ao importar do celular %s", caminho)
-            raise Recado(str(e) if isinstance(e, celular.ErroCelular)
-                         else "Não foi possível importar o arquivo do celular. Nada foi gravado.") from e
-        self.avisar(f"Do celular: {textos.plural(r['brincos'], 'brinco', 'brincos')} e "
-                    f"{textos.plural(r['contagens'], 'contagem nova', 'contagens novas')}"
-                    + (f". {textos.plural(r['ignoradas'], 'linha ignorada', 'linhas ignoradas')}, com erro."
-                       if r["ignoradas"] else ""), textos.REPETIDO if r["ignoradas"] else textos.OK)
-        return r
+        return self.paginas["celular"].trazer(caminho)
 
     @acao
     def editar_brinco(self, tag=None):

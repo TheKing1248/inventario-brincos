@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import tempfile
 import unittest
 
@@ -188,8 +189,11 @@ class TestRebanhoNoCelular(ComPrograma):
 
     def test_levar_o_rebanho(self):
         caminho = os.path.join(self.pasta, "ida.json")
+        self.pedir("app.abrir", pagina="celular")
         self.pedir("app.levar_para_o_celular", caminho=caminho)
-        self.assertIn("4 animais", self.tela()["aviso"]["texto"])
+        self.assertEqual((self.pagina()["resposta"]["cor"], self.pagina()["resposta"]["titulo"]), ("ok", "4 animais"))
+        self.pedir("pagina.mostrar_arquivo")
+        self.assertIn(caminho if sys.platform == "darwin" else self.pasta, " ".join(self.abriu.call_args[0][0]))
         with open(caminho, encoding="utf-8") as f:
             envelope = json.load(f)
         self.assertEqual(envelope["sha256"], celular.verificacao(envelope["formato"], envelope["versao"], envelope["conteudo"]))
@@ -239,7 +243,7 @@ class TestRebanhoNoCelular(ComPrograma):
                                       item(C.CONTADO, marca_fogo="NAO EXISTE")))
         self.assertEqual(r["ignoradas"], 4)
         self.assertEqual(C.resumo(self.db, 1)["contados"], 1)
-        self.assertEqual(self.tela()["aviso"]["cor"], "repetido")
+        self.assertEqual(self.app.paginas["celular"].dados()["resposta"]["cor"], "repetido")
 
     def test_animal_de_outro_computador_vira_chip_sem_animal(self):
         self.trazer(self.contagem(item(C.CONTADO, self.SOLTO, animal=1)))
@@ -255,6 +259,30 @@ class TestRebanhoNoCelular(ComPrograma):
         for caminho, frase in ((ida, "vai para o celular"), (cortado, "incompleto"), (self.arquivo(versao=3), "mais novo")):
             with self.subTest(frase), self.assertRaisesRegex(ValueError, frase):
                 self.pedir("app.trazer_do_celular", caminho=caminho)
+
+    def test_tela_do_arquivo_corrompido(self):
+        """A recusa toma a tela, nada é gravado, e o próximo arquivo bom limpa a recusa."""
+        self.pedir("app.abrir", pagina="celular")
+        bom = self.arquivo(self.contagem(item(C.CONTADO, self.A)))
+        with open(bom, encoding="utf-8") as f:
+            texto = f.read()
+        ruim = os.path.join(self.pasta, "ruim.json")
+        with open(ruim, "w", encoding="utf-8") as f:
+            f.write(texto.replace("Boa Vista", "Boa Vistq").replace("boa vista", "boa vistq"))
+        with self.assertRaisesRegex(ValueError, "corrompido"):
+            self.pedir("app.trazer_do_celular", caminho=ruim)
+        d = self.pagina()
+        self.assertEqual((d["resposta"]["cor"], d["resposta"]["titulo"], d["contagens"]), ("erro", "Corrompido", False))
+        self.assertEqual(C.listar(self.db), [])
+        self.pedir("app.trazer_do_celular", caminho=bom)
+        d = self.pagina()
+        self.assertEqual((d["resposta"]["cor"], d["resposta"]["titulo"], d["contagens"]), ("ok", "1 contagem", True))
+
+    def test_falha_ao_gravar_o_arquivo_para_o_celular(self):
+        self.pedir("app.abrir", pagina="celular")
+        with self.assertRaisesRegex(ValueError, "outra pasta"):
+            self.pedir("app.levar_para_o_celular", caminho=os.path.join(self.pasta, "nao", "existe", "x.json"))
+        self.assertEqual((self.pagina()["resposta"]["cor"], self.pagina()["arquivo"]), ("erro", False))
 
 
 if __name__ == "__main__":
