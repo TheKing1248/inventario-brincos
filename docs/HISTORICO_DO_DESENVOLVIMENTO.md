@@ -725,6 +725,8 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Problemas encontrados:** um arquivo que chega sem o de ida ter voltado ao celular faria uma pergunta falsa; por isso, o que o próprio celular mandou antes não conta como mudança daqui. E um animal apagado podia deixar a pergunta dele para o próximo, que recebe o mesmo número.
 
-**Como foi conferido:** a suíte inteira, em Linux, com o Bluetooth simulado; um arquivo gerado pelo código do aplicativo; e as telas em Chromium, em 1280×800 e 1000×660.
+**Revisão antes de instalar:** três defeitos corrigidos, com um teste para cada um. Uma edição recusada pelas regras se perdia, e agora vira pergunta; uma edição repetida travava a troca se o chip tivesse mudado de animal; e corrigir só a maiúscula não tinha efeito.
+
+**Como foi conferido:** a suíte inteira (324 testes, 1 pulado), em Linux, com o Bluetooth simulado; as telas em Chromium, em 1280×800 e 1000×660; e a ida e volta com o código do aplicativo 0.11, em simulação: edição só no celular, nos dois lados, repetida e com a confirmação perdida, escolhendo o celular e o computador.
 
 **Falta conferir:** no Mac, com o celular de verdade.

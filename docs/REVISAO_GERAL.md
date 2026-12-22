@@ -54,6 +54,16 @@ A revisão do aplicativo Android está no repositório dele: [app-bastao](https:
 | Ao tirar de um manejo um animal que faltou numa contagem, o perfil podia ser apagado, e a contagem ficava com um animal que não existe | o perfil continua |
 | Finalizar um manejo não conferia o banco | confere e sela, como no fim de uma sessão |
 
+### Tela de escolha entre celular e computador
+
+Revisada depois, antes de ser instalada pela primeira vez (seção 49 do [histórico](HISTORICO_DO_DESENVOLVIMENTO.md)).
+
+| O que acontecia | Agora |
+|---|---|
+| Uma edição que as regras recusavam (a marca de fogo já é de outro animal) sumia do celular sem ninguém ver | vira pergunta, e nada se perde |
+| A mesma edição, enviada duas vezes, travava a sincronização se o chip tivesse passado para outro animal | a repetida é ignorada |
+| Corrigir só a maiúscula de um texto no celular não tinha efeito | a correção entra |
+
 ### Bastão e segurança
 
 | O que acontecia | Agora |

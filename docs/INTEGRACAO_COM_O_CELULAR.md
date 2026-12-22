@@ -42,6 +42,7 @@ Uma pergunta por vez, com o valor e a data de cada lado. Só há pergunta quando
 | O valor daqui já é igual ao do celular, ou o do celular está vazio | nada |
 | O valor daqui está vazio | grava o do celular |
 | Os dois mudaram, e estão diferentes | guarda a diferença e pergunta |
+| O do celular deveria entrar, mas as regras daqui não aceitam | guarda a diferença e pergunta, para o que foi escrito não se perder |
 | Entrada ou saída de um brinco cuja situação mudou aqui depois da leitura, ou que aqui saiu por outro motivo | guarda a diferença e pergunta |
 
 - Enquanto não há escolha, vale o que está aqui. A troca não espera: o que não diverge entra na hora.

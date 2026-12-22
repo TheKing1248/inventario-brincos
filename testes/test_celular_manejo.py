@@ -90,7 +90,7 @@ class TestManejosDoCelular(ComPrograma):
         self.assertEqual((b["visual"], b["marca_fogo"], b["categoria"], b["sexo"]), ("V-AZUL-15", "88", "Vaca", "F"))
         self.assertEqual((a["categoria"], a["raca"]), ("Vaca", "Nelore"), "o que é mais antigo só preenche o vazio")
         self.assertEqual((touro["marca_fogo"], touro["raca"]), ("", "Angus"), "a marca repetida não entra; o resto entra")
-        self.assertEqual((r["perfis"], r["sem_efeito"]), (3, 1))
+        self.assertEqual((r["perfis"], r["sem_efeito"], r["divergencias"]), (3, 0, 2), "a categoria e a marca repetida viram pergunta")
 
     def test_o_que_vai_para_o_celular(self):
         self.trazer(manejo(D0, "iatf", passou(A), iatf=IATF, dia=0, produto="Implante"))

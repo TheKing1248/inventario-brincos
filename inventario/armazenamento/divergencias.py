@@ -42,10 +42,11 @@ def valores_de_antes(item):
 def receber(banco, item, tipo, alvo, valores):
     """Anota a edição. Devolve o que o celular já tinha mandado sobre isto, {campo: valor}, ou None se é repetida."""
     chave, ja_mandou = item.get("chave") or "", {}
-    for linha in banco.con.execute("SELECT chave, valores FROM edicoes_recebidas WHERE tipo=? AND alvo=? ORDER BY rowid",
+    # a chave é procurada sozinha: o chip pode ter passado para outro animal desde a primeira vez
+    if banco.con.execute("SELECT 1 FROM edicoes_recebidas WHERE chave=?", (chave,)).fetchone():
+        return None
+    for linha in banco.con.execute("SELECT valores FROM edicoes_recebidas WHERE tipo=? AND alvo=? ORDER BY rowid",
                                    (tipo, str(alvo))):
-        if linha["chave"] == chave:
-            return None
         ja_mandou.update(json.loads(linha["valores"]))
     if CHAVE.match(chave):                    # sem chave (aplicativo 0.9), quem não deixa repetir é o próprio valor
         banco.con.execute("INSERT INTO edicoes_recebidas (chave, tipo, alvo, valores, recebida_em) VALUES (?,?,?,?,?)",
@@ -58,9 +59,11 @@ def o_que_fazer(valor, aqui, conhecidos):
 
     conhecidos: os valores que não são uma mudança feita aqui: o que o celular tinha recebido, o que ele mesmo mandou
     antes e o que estava aqui antes deste arquivo. Só há dúvida quando os dois lados mudaram."""
-    if not valor or iguais(valor, aqui):
+    if not valor or valor == aqui:
         return None
-    return "gravar" if not aqui or any(iguais(aqui, c) for c in conhecidos if c) else "perguntar"
+    if not aqui or any(iguais(aqui, c) for c in conhecidos if c):
+        return "gravar"                       # inclusive quando só mudou a maiúscula
+    return None if iguais(valor, aqui) else "perguntar"
 
 
 def guardar(banco, tipo, alvo, campo, do_celular, celular_em, do_computador, computador_em, origem=""):

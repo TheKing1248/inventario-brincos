@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **298 testes** e leva cerca de 10 segundos.
+A suíte tem **324 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 

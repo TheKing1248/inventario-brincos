@@ -204,20 +204,24 @@ def _importar_perfil(banco, p, ultimo_animal, total):
         total["divergencias"] += D.guardar(banco, D.ANIMAL, animal_id, c, v, alterado_em, a[c], a["atualizado_em"])
     passos = []                                     # cada um vale sozinho: recusar o número não perde a categoria
     if "visual" in gravar:
-        passos.append(lambda: _por_numero(banco, a, gravar["visual"]))
+        passos.append((("visual",), lambda: _por_numero(banco, a, gravar["visual"])))
     if "marca_fogo" in gravar:
-        passos.append(lambda: _por_marca(banco, a, gravar["marca_fogo"]))
+        passos.append((("marca_fogo",), lambda: _por_marca(banco, a, gravar["marca_fogo"])))
     ficha = {c: gravar[c] for c in CAMPOS_DO_PERFIL if c in gravar}
     if ficha:
-        passos.append(lambda: R.corrigir_animal(banco, animal_id, **ficha))
-    for passo in passos:
+        passos.append((ficha, lambda: R.corrigir_animal(banco, animal_id, **ficha)))
+    for alterados, passo in passos:
         try:
             mudou = bool(passo()) or mudou
         except R.ErroRebanho as e:
-            total["sem_efeito"] += 1
+            # o celular vai parar de mandar: sem a pergunta, o que foi escrito lá se perderia
             log.warning("Perfil do celular não mudou o animal %s: %s", animal_id, e)
-    for c in gravar:
-        D.encerrar(banco, D.ANIMAL, animal_id, c)
+            for c in alterados:
+                total["divergencias"] += D.guardar(banco, D.ANIMAL, animal_id, c, gravar[c], alterado_em, a[c] or "",
+                                                   a["atualizado_em"])
+        else:
+            for c in alterados:
+                D.encerrar(banco, D.ANIMAL, animal_id, c)
     total["perfis"] += mudou
 
 

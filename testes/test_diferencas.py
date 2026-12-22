@@ -160,6 +160,10 @@ class TestInformacoes(ComDiferencas):
         self.trazer(cadastros=[cadastro(NOVO, chave=K1, local="X", antes={"local": ""})])
         self.assertEqual(self.levar()["edicoes_recebidas"], [])
 
+    def test_corrigir_so_a_maiuscula_no_celular(self):
+        self.trazer(cadastros=[cadastro(A, chave=K1, descricao="MIMOSA", antes={"descricao": "Mimosa"})])
+        self.assertEqual(self.campos("descricao"), ("MIMOSA",))
+
     def test_deixar_para_depois(self):
         self.brinco(B, local="Sede")
         self.trazer(cadastros=[cadastro(t, chave=k, local="Pasto", antes={"local": "Outro"}) for t, k in ((A, K1), (B, K2))])
@@ -235,3 +239,26 @@ class TestPerfil(ComDiferencas):
         R.desfazer_identificacao(self.db, feito)
         self.assertEqual(R.identificar_animal(self.db, self.fazenda, chip=NOVO, raca="Gir")["animal_id"], feito["animal_id"])
         self.assertEqual(D.pendentes(self.db), [])
+
+    def test_animal_que_trocou_de_chip_nao_trava_a_troca(self):
+        """A mesma edição chega duas vezes, e entre uma e outra o chip passou para outro animal."""
+        p = {"chip": A, "raca": "Angus", "alterado_em": DEPOIS, "chave": K1, "antes": {"raca": "Nelore"}}
+        self.trazer(perfis=[p])
+        outro = R.identificar_animal(self.db, self.fazenda, chip=B, raca="Gir")["animal_id"]
+        self.db.con.execute("UPDATE animal_brincos SET animal_id=? WHERE tag=?", (outro, A))
+        self.db.con.execute("UPDATE animal_brincos SET retirado_em=? WHERE tag=?", (DEPOIS, B))
+        self.db.con.execute("UPDATE brincos SET status='removido' WHERE tag=?", (B,))
+        self.db.con.commit()
+        self.assertEqual(self.trazer(perfis=[p])["perfis"], 0)
+        self.assertEqual(R.animal(self.db, outro)["raca"], "Gir")
+
+    def test_o_que_as_regras_recusam_vira_pergunta_e_nao_se_perde(self):
+        R.identificar_animal(self.db, self.fazenda, marca_fogo="J9")
+        so_chip = R.identificar_animal(self.db, self.fazenda, chip=B)["animal_id"]
+        r = self.trazer(perfis=[{"chip": B, "marca_fogo": "J9", "raca": "Angus", "alterado_em": DEPOIS, "chave": K1,
+                                 "antes": {"marca_fogo": "", "raca": ""}}])
+        self.assertEqual((r["divergencias"], r["sem_efeito"], self.valores()), (1, 0, ["Vazio", "J9"]))
+        self.assertEqual(R.animal(self.db, so_chip)["raca"], "Angus", "o resto entra")
+        with self.assertRaisesRegex(ValueError, "já está no animal"):
+            self.manter("celular")
+        self.manter("computador")
