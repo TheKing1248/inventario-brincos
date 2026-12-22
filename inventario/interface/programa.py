@@ -23,6 +23,7 @@ from inventario.interface.paginas.animais import Animais
 from inventario.interface.paginas.brincos import Brincos
 from inventario.interface.paginas.celular import Celular
 from inventario.interface.paginas.contagem import Contagem
+from inventario.interface.paginas.diferencas import Diferencas
 from inventario.interface.paginas.estoque import Estoque
 from inventario.interface.paginas.fazendas import Fazendas
 from inventario.interface.paginas.identificar import Identificar
@@ -85,7 +86,7 @@ class Programa:
                         "brincos": Brincos(self), "resultado": Resultado(self), "sessoes": Sessoes(self),
                         "monitor": Monitor(self), "identificar": Identificar(self), "transferir": Transferir(self),
                         "contagem": Contagem(self), "manejo": Manejo(self), "animais": Animais(self), "fazendas": Fazendas(self),
-                        "celular": Celular(self)}
+                        "celular": Celular(self), "diferencas": Diferencas(self)}
         self._comecar(prep)
 
     def _comecar(self, prep):

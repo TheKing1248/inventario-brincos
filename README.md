@@ -37,6 +37,8 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 | ![Contagem](docs/imagens/contagem.png) | ![Animais](docs/imagens/animais.png) |
 | **Celular:** leva o rebanho e traz as contagens, com o arquivo conferido | |
 | ![Celular](docs/imagens/celular.png) | |
+| **Diferenças:** celular e computador não batem, e você escolhe o que manter | |
+| ![Diferenças](docs/imagens/diferencas.png) | |
 
 **Manejo:** escolher, passar o bastão, ver quem falta em cada etapa e o perfil do animal
 
@@ -50,7 +52,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - **Hora do bastão acertada sozinha** e bateria na tela, por Bluetooth, e opção de **apagar as leituras guardadas no bastão**, com confirmação.
 - Lista de brincos com busca, edição e consulta pelo bastão.
 - Importação e exportação de planilhas (CSV que abre direto no Excel).
-- **Integração com o celular:** tela própria (ícone do celular, no alto) para sincronizar direto por Bluetooth ou, por arquivo, levar o estoque e o rebanho e trazer entradas, saídas, conferências, contagens, manejos e perfis do aplicativo Android. O banco é copiado antes de cada importação. Todo arquivo é conferido com SHA-256, e o corrompido é recusado. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).
+- **Integração com o celular:** tela própria (ícone do celular, no alto) para sincronizar direto por Bluetooth ou, por arquivo, levar o estoque e o rebanho e trazer entradas, saídas, conferências, contagens, manejos e perfis do aplicativo Android. O que mudou nos dois lados vira uma pergunta na tela, com os dois valores e as datas. O banco é copiado antes de cada importação. Todo arquivo é conferido com SHA-256, e o corrompido é recusado. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).
 - **Exportar perfis e manejos** num pacote de planilhas conferido com SHA-256, para levar a outro sistema. Ver [docs/MANEJO.md](docs/MANEJO.md), seção 5.
 - **Fertili 360:** compara o rebanho com a lista exportada de lá e prepara cada manejo para copiar e colar na tela de importação dele. O programa não acessa o site.
 - Histórico de sessões, que podem ser reabertas.

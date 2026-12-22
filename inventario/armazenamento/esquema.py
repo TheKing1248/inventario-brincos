@@ -19,6 +19,10 @@ Módulo Rebanho (regras em inventario/rebanho.py):
     manejos         cada manejo feito num dia: o que foi, o produto, a dose, e a etapa se for de IATF
     manejo_animais  os animais que passaram em cada manejo (regras em inventario/manejo.py)
     manejos_apagados  as chaves dos que foram apagados aqui, para o celular não os trazer de volta
+
+Troca com o celular:
+    divergencias        o que o celular e este banco dizem diferente, e o que foi escolhido (ver divergencias.py)
+    edicoes_recebidas   as edições do celular que já chegaram, para ele parar de mandar
 """
 
 ESQUEMA = """
@@ -177,6 +181,28 @@ CREATE TABLE IF NOT EXISTS manejos_apagados (
     chave TEXT PRIMARY KEY                    -- não volta quando o celular sincronizar de novo
 );
 CREATE INDEX IF NOT EXISTS ix_manejo_animais ON manejo_animais(animal_id);
+CREATE TABLE IF NOT EXISTS divergencias (
+    id             INTEGER PRIMARY KEY,
+    tipo           TEXT NOT NULL,             -- brinco ou animal
+    alvo           TEXT NOT NULL,             -- a chave do brinco, ou o número do animal
+    campo          TEXT NOT NULL,             -- situacao, descricao, categoria…
+    do_celular     TEXT NOT NULL,
+    celular_em     TEXT NOT NULL,             -- quando mudou no celular
+    do_computador  TEXT NOT NULL,             -- o valor daqui, que vale até a escolha
+    computador_em  TEXT NOT NULL,             -- a última mudança desta ficha aqui
+    origem         TEXT DEFAULT '',           -- a sessão do celular, se veio de uma leitura
+    criada_em      TEXT NOT NULL,
+    escolha        TEXT DEFAULT '',           -- vazio = falta escolher; celular, computador, substituida, sem_diferenca
+    resolvida_em   TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_divergencias ON divergencias(tipo, alvo, campo);
+CREATE TABLE IF NOT EXISTS edicoes_recebidas (
+    chave        TEXT PRIMARY KEY,
+    tipo         TEXT NOT NULL,               -- brinco ou animal
+    alvo         TEXT NOT NULL,
+    valores      TEXT NOT NULL,               -- os campos que vieram, em JSON
+    recebida_em  TEXT NOT NULL
+);
 """
 
 # Colunas acrescentadas depois da primeira versão: (tabela, coluna, definição)
@@ -195,7 +221,7 @@ MIGRACOES = [
     ("manejo_animais", "fertili_em", "TEXT DEFAULT ''"),  # quando foi lançado no Fertili 360; vazio = ainda não
 ]
 
-VERSAO_DO_ESQUEMA = 1       # aumente ao mudar tabelas ou colunas
+VERSAO_DO_ESQUEMA = 2       # aumente ao mudar tabelas ou colunas
 MAIS_NOVO = "este banco foi gravado por uma versão mais nova do programa. Atualize o programa para usá-lo"
 
 

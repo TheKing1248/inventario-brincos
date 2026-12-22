@@ -9,6 +9,7 @@ import tempfile
 
 from inventario import rebanho as R
 from inventario.armazenamento import celular
+from inventario.armazenamento import divergencias
 from inventario.celular_bluetooth import TrocaBluetooth
 from inventario.interface import textos
 from inventario.interface.acoes import Recado, acao
@@ -36,6 +37,24 @@ class Celular(Pagina):
         self.arquivo = None             # o último arquivo gravado para o celular
         self.leituras = self.contagens = self.manejos = False      # o que acabou de chegar, para oferecer "Ver"
         self._responder(textos.ESPERA, "", "Celular")
+        self._lembrar()
+
+    def _faltam(self):
+        """As diferenças à espera da escolha, por extenso, ou "" se não há nenhuma."""
+        n = len(divergencias.pendentes(self.db))
+        return textos.plural(n, "diferença", "diferenças") if n else ""
+
+    def _lembrar(self):
+        """A tela em repouso fica amarela enquanto houver o que escolher."""
+        if faltam := self._faltam():
+            self._responder(textos.REPETIDO, "Celular e computador não estão iguais", faltam, "Até você escolher, vale o que está no computador.")
+
+    def escolhas_feitas(self, n):
+        if faltam := self._faltam():
+            self._responder(textos.REPETIDO, f"{textos.plural(n, 'escolha gravada', 'escolhas gravadas')}, falta terminar", faltam)
+        else:
+            self._responder(textos.OK, "Tudo escolhido", textos.plural(n, "escolha", "escolhas"),
+                            "Sincronize de novo, ou leve o arquivo, para o celular ficar igual.")
 
     def banco_trocado(self):
         self.cancelar()
@@ -51,7 +70,7 @@ class Celular(Pagina):
 
     def dados(self):
         return {"resposta": self.resposta, "trocando": self.trocando, "codigos": self.codigos, "arquivo": bool(self.arquivo), "leituras": self.leituras,
-                "contagens": self.contagens, "manejos": self.manejos, "animais": R.contar(self.db)[1], "brincos": self.db.contagens()[0]}
+                "contagens": self.contagens, "manejos": self.manejos, "diferencas": len(divergencias.pendentes(self.db)), "animais": R.contar(self.db)[1], "brincos": self.db.contagens()[0]}
 
     # ======================= por arquivo =======================
     def levar(self, caminho):
@@ -103,7 +122,13 @@ class Celular(Pagina):
             novos = textos.plural(r["animais"], "animal cadastrado", "animais cadastrados")
             detalhe = f"{detalhe} {novos} agora."
         detalhe = f"{detalhe} {fim}".strip()
-        if r["sem_efeito"]:
+        if r["divergencias"]:
+            if r["sem_efeito"]:
+                nada = textos.plural(r["sem_efeito"], "leitura não mudou", "leituras não mudaram")
+                detalhe = f"{detalhe} {nada} o que está aqui.".strip()
+            self._responder(textos.REPETIDO, f"Falta escolher {textos.plural(r['divergencias'], 'diferença', 'diferenças')}",
+                            titulo, detalhe)
+        elif r["sem_efeito"]:
             leituras = textos.plural(r["sem_efeito"], "leitura não mudou", "leituras não mudaram")
             self._responder(textos.REPETIDO, f"{leituras} o que está aqui", titulo, detalhe)
         elif r["ignoradas"]:
@@ -169,6 +194,8 @@ class Celular(Pagina):
             recebido = self._recebido
             self._limpar()
             self._mostrar_resultado(recebido, "Tudo conferido nos dois lados", "O rebanho atualizado está no celular.")
+            if recebido["divergencias"] and self.app.pagina != "celular":
+                self.app.avisar("O celular trouxe diferenças para você escolher. Abra o ícone do celular.", textos.REPETIDO)
             self.app.som("ok")
         elif tipo == "erro":
             recebido = self._recebido

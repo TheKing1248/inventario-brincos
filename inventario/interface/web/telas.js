@@ -245,7 +245,8 @@ TELAS.celular = () => {
     atualizar(d) {
       levar.texto.textContent = d.animais ? `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}` : `${milhar(d.brincos)} ${d.brincos === 1 ? "brinco" : "brincos"}`;
       cartoes.hidden = d.trocando;
-      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.trocando, d.codigos], () => [
+      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.trocando, d.codigos, d.diferencas], () => [
+        d.diferencas > 0 && !d.trocando && h("button.on", { onclick: () => acao("app.abrir", { pagina: "diferencas" }) }, "Escolher o que manter"),
         d.codigos.map((codigo) => h("button.on", { onclick: () => pagina("escolher", { codigo }) }, d.codigos.length === 1 ? "É este" : codigo)),
         d.trocando && h("button", { onclick: () => pagina("cancelar") }, "Cancelar"),
         d.arquivo && h("button", { onclick: () => pagina("mostrar_arquivo") }, "Mostrar o arquivo"),
@@ -256,6 +257,27 @@ TELAS.celular = () => {
       painel.mostrar(d.resposta);
     },
     cor: (d) => d.resposta.cor,
+  };
+};
+
+// ======================= Diferenças entre o celular e o computador =======================
+TELAS.diferencas = () => {
+  const painel = palco(), lados = h("div.lados"), pe = h("footer.pe");
+  let vista = null, livre = 0;
+  const pedir = (nome, dados) => { if (performance.now() > livre) pagina(nome, dados); };
+  return {
+    el: [painel, lados, pe],
+    atualizar({ pergunta: p }) {
+      if (!p || p.id === vista) return;
+      vista = p.id;
+      livre = performance.now() + 350;              // o segundo clique de um clique duplo não responde a próxima
+      painel.mostrar({ n: p.id, cor: "repetido", frase: `Qual deseja manter?${p.total > 1 ? `  ${p.vez} de ${p.total}` : ""}`, prefixo: p.prefixo, cor_brinco: p.cor_brinco, numero: p.numero,
+        detalhe: [p.campo, p.detalhe].filter(Boolean).join("  ·  ") }, null, { maximo: 170 });
+      lados.replaceChildren(...p.lados.map((l) => h("button", { onclick: () => pedir("manter", { id: p.id, lado: l.lado }) },
+        h("span.nome", icone(l.lado, 24, 2.2), l.nome), h(l.valor.length > 40 ? "b.longo" : "b", l.valor), h("small", l.quando), h("span.manter", "Manter este"))));
+      pe.replaceChildren(h("button.botao", { onclick: () => pedir("deixar_para_depois", { id: p.id }) }, "Escolher depois"));
+    },
+    cor: () => "repetido",
   };
 };
 

@@ -57,6 +57,7 @@ inventario/
 │   ├── banco.py           Banco: consultas, transações, backup, restauração, selo
 │   ├── integridade.py     integrity_check, consistência, hash SHA-256, selo
 │   ├── celular.py         trocar dados com o aplicativo Android
+│   ├── divergencias.py    o que mudou nos dois lados, à espera da escolha
 │   └── planilhas.py       exportar/importar CSV
 └── interface/
     ├── janela.py          main(): cria a janela, trava de instância única, fechamento e sinais do sistema
@@ -66,7 +67,7 @@ inventario/
     ├── acoes.py           @acao marca o que a página pode pedir; Recado é o erro que vira aviso
     ├── paginas/           o que cada página mostra (dados) e o que cada botão faz: estoque (Entrada, Saída e
     │                      Conferência), brincos, resultado, sessoes, monitor, identificar, transferir, contagem,
-    │                      animais, fazendas, celular
+    │                      animais, fazendas, celular, diferencas
     ├── janelas.py         o mesmo para as fichas e janelinhas: brinco, lote, animal, backup, relatórios, debug…
     ├── textos.py          cor, som e frase de cada resultado; o número em partes, para destacar o final
     ├── emissao.py         quando e onde salvar os relatórios

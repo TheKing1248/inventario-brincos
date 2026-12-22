@@ -72,7 +72,7 @@ class TestSessoesDoCelular(unittest.TestCase):
         r = self.importar(sessao("entrada", linha(self.A, lote="L1", local="Curral"), linha(self.B, "08:05:00"),
                                  linha(self.NUMERADO, "08:06:00"), nome="Compra"))
         self.assertEqual(r, {"brincos": 3, "sessoes": 1, "contagens": 0, "animais": 0, "manejos": 0,
-                             "perfis": 0, "sem_efeito": 0, "ignoradas": 0})
+                             "perfis": 0, "sem_efeito": 0, "divergencias": 0, "ignoradas": 0})
         self.assertEqual(self.resultados(), ["adicionado", "readicionado", "adicionado"])
         a = self.db.brinco(self.A)
         self.assertEqual((a["status"], a["lote"], a["local"], a["atualizado_em"]), ("ativo", "L1", "Curral", "2026-12-20 08:00:00"))
@@ -94,11 +94,11 @@ class TestSessoesDoCelular(unittest.TestCase):
         self.assertEqual((self.resultados(), self.status(self.A), self.status(self.B), r["sem_efeito"]),
                          (["inativo", "nao_cadastrado"], "vendido", None, 0))
 
-    def test_o_que_mudou_aqui_depois_da_leitura_vale(self):
+    def test_o_que_mudou_aqui_depois_da_leitura_espera_a_escolha(self):
         self.no_estoque(self.A, "vendido", self.DEPOIS)
         self.no_estoque(self.B, "ativo", self.DEPOIS)
         r = self.importar(sessao("entrada", linha(self.A)), sessao("saida", linha(self.B)))
-        self.assertEqual((self.status(self.A), self.status(self.B), r["sem_efeito"]), ("vendido", "ativo", 2))
+        self.assertEqual((self.status(self.A), self.status(self.B), r["sem_efeito"], r["divergencias"]), ("vendido", "ativo", 0, 2))
 
     def test_leituras_de_sessoes_diferentes_na_ordem_do_campo(self):
         """Entrou às 8h, saiu às 9h e voltou às 10h, com as sessões fora de ordem no arquivo."""
@@ -168,13 +168,13 @@ class TestSessoesDoCelular(unittest.TestCase):
 
     def test_cadastro_editado_no_celular(self):
         self.no_estoque(self.A, "ativo", self.ANTES, descricao="Mimosa", local="Sede")
-        self.importar(cadastros=[cadastro(self.A, numero_visual="12", local="Pasto 2"), cadastro(self.B, descricao="nova")])
+        self.importar(cadastros=[cadastro(self.A, numero_visual="12", local="Pasto 2", antes={"numero_visual": "", "local": "Sede"}), cadastro(self.B, descricao="nova")])
         a = self.db.brinco(self.A)
         self.assertEqual((a["descricao"], a["numero_visual"], a["local"], a["atualizado_em"]),
                          ("Mimosa", "12", "Pasto 2", "2026-12-20 09:00:00"))      # o vazio não apaga
         self.assertIsNone(self.db.brinco(self.B))                                # só completa quem existe
 
-    def test_no_cadastro_vale_o_mais_recente(self):
+    def test_no_cadastro_o_que_esta_aqui_vale_ate_a_escolha(self):
         self.no_estoque(self.A, "ativo", self.DEPOIS, descricao="do computador")
         self.importar(cadastros=[cadastro(self.A, descricao="do celular", numero_visual="7")])
         a = self.db.brinco(self.A)

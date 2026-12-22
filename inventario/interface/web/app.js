@@ -74,7 +74,7 @@ function tingir() {
   ponte().tingir?.(cor, document.body.dataset.cor === "repetido");
 }
 
-const MARCAR_COMO = { resultado: "conferencia", fazendas: "animais" };
+const MARCAR_COMO = { resultado: "conferencia", fazendas: "animais", diferencas: "celular" };
 function desenharTopo() {
   const c = estado.conexao, atual = MARCAR_COMO[estado.pagina] || estado.pagina, parado = c.estado === "desconectado" || c.estado === "erro";
   trocar($("topo"), [atual, c, estado.pagina], () => [

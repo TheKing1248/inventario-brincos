@@ -707,3 +707,24 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 298 testes (1 pulado), em Linux, e a ida e volta com o código do aplicativo 0.10.1, em simulação: estoque, contagem, manejo e perfil, por arquivo e por Bluetooth.
 
 **Falta conferir:** no Mac, com o bastão real.
+
+## 49. Escolher o que manter quando celular e computador divergem (22/12/2026)
+
+**Pedido:** uma tela que pergunte, em detalhe, qual das alterações manter. Antes, o programa decidia sozinho: na situação do brinco valia o computador, e nas informações, o mais recente.
+
+**O que mudou**
+- **Tela Diferenças:** uma pergunta por vez, com o valor e a data de cada lado, e o botão **Escolher depois**.
+- `inventario/armazenamento/divergencias.py` guarda as diferenças e grava a escolha. Tabelas novas: `divergencias` e `edicoes_recebidas`. O esquema passou à versão 2.
+- Cada edição do celular traz uma chave e o valor que ele tinha recebido daqui. A versão do arquivo continua a 4, que ainda não estava instalada em nenhum aparelho.
+
+**Decisões:**
+- só há pergunta quando os dois lados mudaram; o que só mudou no celular entra direto;
+- a sincronização não espera a escolha, porque o celular desiste depois de 1 minuto;
+- até a escolha, vale o computador, que é o principal;
+- categoria e sexo são uma pergunta só, porque um depende do outro.
+
+**Problemas encontrados:** um arquivo que chega sem o de ida ter voltado ao celular faria uma pergunta falsa; por isso, o que o próprio celular mandou antes não conta como mudança daqui. E um animal apagado podia deixar a pergunta dele para o próximo, que recebe o mesmo número.
+
+**Como foi conferido:** a suíte inteira, em Linux, com o Bluetooth simulado; um arquivo gerado pelo código do aplicativo; e as telas em Chromium, em 1280×800 e 1000×660.
+
+**Falta conferir:** no Mac, com o celular de verdade.

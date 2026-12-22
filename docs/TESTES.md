@@ -108,7 +108,7 @@ A suíte tem **298 testes** e leva cerca de 10 segundos.
 | `test_sessao_aberta_continua_aberta` | a sessão em andamento não é afetada, nos três modos |
 | `test_linhas_ruins_sao_ignoradas` / `test_sessao_sem_data_recusa_tudo` | código que não confere, número diferente, data inválida |
 | `test_falha_no_meio_nao_muda_nada_e_ha_copia` | tudo ou nada, com cópia do banco antes |
-| `test_cadastro_editado_no_celular` / `test_no_cadastro_vale_o_mais_recente` / `test_numero_do_brinco_numerado_nao_muda` | informações extras |
+| `test_cadastro_editado_no_celular` / `test_no_cadastro_o_que_esta_aqui_vale_ate_a_escolha` / `test_numero_do_brinco_numerado_nao_muda` | informações extras |
 | `test_o_celular_fica_sabendo_o_que_chegou` | o arquivo de ida lista o que já entrou |
 | `test_planilha_do_celular_e_recusada` | a planilha para o Excel não entra pelos dois caminhos |
 | `TestVerificacao` | conta igual à do aplicativo; cada byte trocado e cada corte são recusados |
@@ -170,6 +170,10 @@ A suíte tem **298 testes** e leva cerca de 10 segundos.
 | `test_relatorio_geral_traz_o_rebanho` | o relatório geral lista fazendas e animais |
 | `test_banco_da_versao_1_ganha_as_tabelas_e_uma_copia_de_seguranca` | banco antigo é atualizado e a cópia `.antes-do-rebanho` é feita uma vez só |
 | `test_integridade_acusa_vinculo_quebrado` | a verificação acusa brinco e fazenda alterados por fora |
+
+### `test_diferencas.py`: escolher o que manter
+
+O que vira pergunta e o que não vira; o que cada escolha grava; edição repetida ou refeita no celular; categoria e sexo numa pergunta só; regra do rebanho que recusa a escolha; deixar para depois; clique repetido; animal apagado. A sincronização por Bluetooth com diferença está em `test_celular_bluetooth.py`.
 
 ### `test_celular_manejo.py`: manejos na troca com o celular (9 testes)
 

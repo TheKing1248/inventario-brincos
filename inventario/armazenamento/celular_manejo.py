@@ -5,25 +5,24 @@ Regras:
     - manejo só chega finalizado, e o que está em andamento aqui não é afetado;
     - o animal é achado pelo brinco ou pela marca de fogo; se não existe aqui, o perfil é criado com a data do campo;
     - animal que já passou nesta etapa da IATF, ou que aqui consta como macho, fica de fora dela e é contado em sem_efeito;
-    - perfil: campo vazio nunca apaga, e com valores diferentes vale o mais recente. O número do brinco e a marca
-      de fogo só entram em quem ainda não tem.
+    - perfil: campo vazio nunca apaga, e o que mudou nos dois lados espera a escolha na tela (ver divergencias.py).
+      O número do brinco e a marca de fogo entram em quem ainda não tem.
 """
 
 import logging
-import re
 from datetime import date
 
 from inventario import identificacao as ID
 from inventario import manejo as M
 from inventario import rebanho as R
 from inventario.armazenamento import celular
+from inventario.armazenamento import divergencias as D
 from inventario.bastao.protocolo import extrair_tag, problema_da_linha
 
 log = logging.getLogger("inventario.app")
 
 HISTORICO = 20                      # manejos de cada animal que vão para o celular
 CAMPOS_DO_PERFIL = ("categoria", "sexo", "nascimento", "raca")
-_CHAVE = re.compile(r"^[0-9a-f]{32}$")
 
 
 # ------------------------- computador -> celular -------------------------
@@ -46,13 +45,14 @@ def exportar(banco):
 
 
 # ------------------------- celular -> computador -------------------------
-def importar(banco, conteudo, total):
-    """Roda dentro da transação de celular.importar: um erro desfaz o arquivo inteiro."""
+def importar(banco, conteudo, ultimo_animal, total):
+    """Roda dentro da transação de celular.importar: um erro desfaz o arquivo inteiro.
+    ultimo_animal: o maior número de animal antes deste arquivo; acima dele, foi este arquivo que cadastrou."""
     protocolos = {p.get("chave"): p for p in conteudo.get("iatfs") or ()}
     for m in sorted(conteudo.get("manejos") or (), key=lambda m: m.get("inicio") or ""):
         _importar_manejo(banco, m, protocolos, total)
     for p in conteudo.get("perfis") or ():
-        _importar_perfil(banco, p, total)
+        _importar_perfil(banco, p, ultimo_animal, total)
 
 
 def _recusar(motivo):
@@ -68,7 +68,7 @@ def _dia_valido(texto):
 
 def _importar_manejo(banco, m, protocolos, total):
     chave, tipo = m.get("chave") or "", m.get("tipo")
-    if not _CHAVE.match(chave) or tipo not in M.TIPOS:
+    if not D.CHAVE.match(chave) or tipo not in M.TIPOS:
         _recusar("sem identificação")
     if not (_dia_valido(m.get("data")) and celular._data_valida(m.get("inicio")) and celular._data_valida(m.get("fim"))):
         _recusar("sem data")
@@ -111,7 +111,7 @@ def _protocolo(banco, p):
     if existe:
         return existe["id"]
     dias = p.get("dias")
-    if not _CHAVE.match(p.get("chave") or "") or not _dia_valido(p.get("d0")) or not isinstance(dias, list):
+    if not D.CHAVE.match(p.get("chave") or "") or not _dia_valido(p.get("d0")) or not isinstance(dias, list):
         _recusar("de uma IATF que não está neste computador")
     try:
         dias = M.ler_dias(",".join(map(str, dias)))
@@ -165,29 +165,71 @@ def _importar_animal(banco, manejo, item, vistos, total):
     M.gravar_animal(banco, manejo, animal_id, chip or visual, quando, perfil_novo, valor)
 
 
-def _importar_perfil(banco, p, total):
+def _importar_perfil(banco, p, ultimo_animal, total):
     chip, visual, marca = p.get("chip") or "", p.get("visual") or "", celular._limpo(p.get("marca_fogo"))
     if not celular._data_valida(p.get("alterado_em")):
         total["ignoradas"] += 1
         return
-    animal_id = celular._achar_animal(banco, chip, visual, marca, p.get("animal"))
+    antes, alterado_em = D.valores_de_antes(p), celular._ate_agora(p["alterado_em"])
+    # se o número ou a marca foi o que mudou, o animal está aqui com o de antes
+    animal_id = celular._achar_animal(banco, chip, antes.get("visual", visual), antes.get("marca_fogo", marca), p.get("animal"))
     if animal_id is None:
+        animal_id = celular._achar_animal(banco, "", visual, marca, p.get("animal"))
+    if animal_id is None:                           # fica no celular até o animal existir aqui
         total["sem_efeito"] += 1
         return
     a, mudou = R.animal(banco, animal_id), False
-    celular_mais_novo = celular._ate_agora(p["alterado_em"]) > a["atualizado_em"]
     campos = {c: celular._limpo(p.get(c)) for c in CAMPOS_DO_PERFIL}
-    campos = {c: v for c, v in campos.items() if v and v != a[c] and (celular_mais_novo or not a[c])}
-    novo_visual, nova_marca = visual if not a["visual"] else "", marca if not a["marca_fogo"] else ""
+    if visual and ("visual" in antes or not a["visual"]):
+        campos["visual"] = visual
+    if marca and ("marca_fogo" in antes or not a["marca_fogo"]):
+        campos["marca_fogo"] = marca
+    ja_mandou = D.receber(banco, p, D.ANIMAL, animal_id, {c: v for c, v in campos.items() if v})
+    if ja_mandou is None:
+        return
+    gravar, perguntar = {}, {}
+    for c, v in campos.items():
+        do_arquivo = a[c] if animal_id > ultimo_animal else ""
+        fazer = D.o_que_fazer(v, a[c], (antes.get(c), ja_mandou.get(c), do_arquivo))
+        if fazer:
+            (gravar if fazer == "gravar" else perguntar)[c] = v
+    categoria = gravar.get("categoria") or perguntar.get("categoria") or ""
+    if ("categoria" in perguntar or "sexo" in perguntar) and R.SEXO_DA_CATEGORIA.get(categoria.capitalize()):
+        # a categoria diz o sexo: os dois são uma pergunta só, para não sobrar uma "vaca macho"
+        gravar.pop("categoria", None)
+        gravar.pop("sexo", None)
+        perguntar.pop("sexo", None)
+        perguntar["categoria"] = categoria
+    for c, v in perguntar.items():
+        total["divergencias"] += D.guardar(banco, D.ANIMAL, animal_id, c, v, alterado_em, a[c], a["atualizado_em"])
     passos = []                                     # cada um vale sozinho: recusar o número não perde a categoria
-    if novo_visual or nova_marca:
-        passos.append(lambda: R.completar_identificacao(banco, animal_id, novo_visual or None, nova_marca))
-    if campos:
-        passos.append(lambda: R.corrigir_animal(banco, animal_id, **campos))
+    if "visual" in gravar:
+        passos.append(lambda: _por_numero(banco, a, gravar["visual"]))
+    if "marca_fogo" in gravar:
+        passos.append(lambda: _por_marca(banco, a, gravar["marca_fogo"]))
+    ficha = {c: gravar[c] for c in CAMPOS_DO_PERFIL if c in gravar}
+    if ficha:
+        passos.append(lambda: R.corrigir_animal(banco, animal_id, **ficha))
     for passo in passos:
         try:
             mudou = bool(passo()) or mudou
         except R.ErroRebanho as e:
             total["sem_efeito"] += 1
             log.warning("Perfil do celular não mudou o animal %s: %s", animal_id, e)
+    for c in gravar:
+        D.encerrar(banco, D.ANIMAL, animal_id, c)
     total["perfis"] += mudou
+
+
+def _por_numero(banco, a, visual):
+    """O número num animal que não tinha, ou a correção do que só mudou no celular."""
+    if not a["visual"]:
+        return R.completar_identificacao(banco, a["id"], visual)
+    R.trocar_numero(banco, a["id"], visual)
+    return True
+
+
+def _por_marca(banco, a, marca):
+    if not a["marca_fogo"]:
+        return R.completar_identificacao(banco, a["id"], None, marca)
+    return R.corrigir_animal(banco, a["id"], marca_fogo=marca)

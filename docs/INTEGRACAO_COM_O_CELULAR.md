@@ -10,7 +10,7 @@ O aplicativo Android ([app-bastao](https://github.com/TheKing1248/app-bastao)) �
 
 **Trazer por arquivo:** lá, toque em **••• → Enviar arquivo ao computador** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, clique no **ícone do celular** e em **Trazer arquivo**.
 
-**A cor da tela é a resposta:** verde, o arquivo foi conferido e entrou; amarelo, entrou, mas alguma leitura não mudou o que está aqui ou tinha erro; vermelho, o arquivo foi recusado e nada mudou.
+**A cor da tela é a resposta:** verde, o arquivo foi conferido e entrou; amarelo, entrou, mas há diferenças para escolher, ou alguma leitura não mudou o que está aqui ou tinha erro; vermelho, o arquivo foi recusado e nada mudou.
 
 ![Tela Celular](imagens/celular.png)
 
@@ -21,14 +21,34 @@ A planilha `.csv` que o aplicativo gera é só para o Excel. Este programa a rec
 **Este banco é o principal.** O celular manda o que foi feito no campo, e este programa aplica as regras dele e decide o que muda.
 
 - **Entrada, Saída e Conferência:** cada leitura passa pelas regras de `estoque.py`, na ordem em que foi feita no campo.
-- **A situação do brinco mudou aqui depois da leitura no campo?** Vale o que está aqui. Corrigir só a ficha (lote, descrição) não conta como mudança de situação. A tela fica amarela e diz quantas leituras não mudaram nada.
+- **A situação do brinco mudou aqui depois da leitura no campo?** A tela pergunta qual manter, e até lá vale o que está aqui. Corrigir só a ficha (lote, descrição) não conta como mudança de situação.
 - **Cada sessão do celular** aparece em **Sessões anteriores**, como "Celular: …", com as datas do campo. A sessão aberta aqui não é afetada.
-- **Informações extras:** campo vazio no celular nunca apaga o que está aqui. Com valores diferentes, vale o mais recente.
+- **Informações extras:** campo vazio no celular nunca apaga o que está aqui. O que só mudou no celular entra direto; o que mudou nos dois lados vira pergunta.
 - **Relógio do celular adiantado:** uma data no futuro conta como a hora da importação.
 - **Importar de novo não duplica nada.** A sessão é reconhecida pelo modo e pelo início.
 - **O código de verificação é conferido outra vez.** Linha que não confere é ignorada e contada no aviso.
 - **Cópia antes:** o banco é copiado para a pasta `antes_do_celular`, ao lado dele. Ficam as 10 últimas cópias.
 - **É tudo ou nada:** se der erro no meio, nada é gravado.
+
+### Escolher o que manter
+
+![Diferenças](imagens/diferencas.png)
+
+Uma pergunta por vez, com o valor e a data de cada lado. Só há pergunta quando **os dois lados mudaram** desde a última troca:
+
+| O que aconteceu | O que o programa faz |
+|---|---|
+| O valor daqui é o que o celular tinha recebido, ou o que ele mesmo mandou antes | grava o do celular |
+| O valor daqui já é igual ao do celular, ou o do celular está vazio | nada |
+| O valor daqui está vazio | grava o do celular |
+| Os dois mudaram, e estão diferentes | guarda a diferença e pergunta |
+| Entrada ou saída de um brinco cuja situação mudou aqui depois da leitura, ou que aqui saiu por outro motivo | guarda a diferença e pergunta |
+
+- Enquanto não há escolha, vale o que está aqui. A troca não espera: o que não diverge entra na hora.
+- Escolher o do celular passa pelas regras de sempre. Se elas não aceitam (uma marca de fogo que já é de outro animal, por exemplo), nada muda e a pergunta continua.
+- O escolhido chega ao celular na próxima sincronização.
+- As diferenças e as escolhas ficam na tabela `divergencias`, com as datas. Uma edição mais nova sobre o mesmo campo toma o lugar da pergunta anterior.
+- Não viram pergunta, e só são contadas na tela: brinco que está num animal, saída de brinco que não está no cadastro e manejo de fêmea em animal que consta como macho.
 
 ### Contagens
 
@@ -50,7 +70,7 @@ Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
 
 | Arquivo | `formato` | Conteúdo |
 |---|---|---|
-| Ida | `rebanho-para-o-celular` | `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou; `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes` |
+| Ida | `rebanho-para-o-celular` | `edicoes_recebidas` e `divergencias`; `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou; `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes` |
 | Volta | `celular-para-o-computador` | `sessoes`, com as `leituras` de cada uma; `cadastros`, com as informações extras; `contagens`, com os `itens`; `iatfs`, `manejos`, com os `animais`; `perfis` |
 
 ### Manejos e perfis (versão 4)
@@ -82,10 +102,24 @@ Regras:
 - só vai manejo finalizado, e o enviado não pode ser continuado no celular: a `chave` basta para reconhecê-lo;
 - animal que não existe aqui ganha perfil, com a data do campo;
 - animal que já passou na etapa, ou que aqui é macho, fica de fora da IATF e a tela mostra em amarelo;
-- no perfil, campo vazio não apaga, e com valores diferentes vale o mais recente. O número do brinco e a marca de fogo só entram em quem ainda não tem;
+- no perfil, campo vazio não apaga, e o que mudou nos dois lados vira pergunta. Categoria e sexo são uma pergunta só;
 - manejo sem data, incompleto ou de IATF desconhecida recusa o arquivo inteiro.
 
 O código fica em `inventario/armazenamento/celular_manejo.py`, e os testes em `testes/test_celular_manejo.py`.
+
+### Edições e diferenças (versão 4)
+
+Cada item de `cadastros` e de `perfis` traz só os campos que mudaram no celular e mais:
+
+| Campo | Conteúdo |
+|---|---|
+| `chave` | 32 algarismos hexadecimais, um por edição |
+| `antes` | `{campo: valor que o celular tinha recebido daqui}` |
+| `alterado_em` | quando mudou no celular |
+
+No perfil, `chip`, `visual` e `marca_fogo` vão sempre, para achar o animal; `visual` e `marca_fogo` só são edição se estiverem em `antes`.
+
+Na ida, `edicoes_recebidas` são as chaves que já chegaram, aplicadas ou à espera da escolha; o celular só apaga a edição quando a chave volta. A edição de um brinco ou animal que não existe aqui não entra na lista e continua no celular. `divergencias` é quantas faltam escolher. Sem `antes`, como no aplicativo 0.9, dois valores preenchidos e diferentes viram pergunta.
 
 ### Verificação
 

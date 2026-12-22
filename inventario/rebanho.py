@@ -295,6 +295,9 @@ def desfazer_identificacao(banco, feito):
         banco.con.execute("DELETE FROM eventos_animal WHERE animal_id=?", (animal_id,))
         banco.con.execute("DELETE FROM animal_brincos WHERE animal_id=?", (animal_id,))
         banco.con.execute("DELETE FROM animais WHERE id=?", (animal_id,))
+        # o próximo animal pode receber este mesmo número: o que veio do celular sobre este não pode passar para ele
+        for tabela in ("divergencias", "edicoes_recebidas"):
+            banco.con.execute(f"DELETE FROM {tabela} WHERE tipo='animal' AND alvo=?", (str(animal_id),))
         for tag, origem in feito["brincos"]:
             if origem == "novo":
                 banco.con.execute("DELETE FROM brincos WHERE tag=?", (tag,))
@@ -374,6 +377,32 @@ def corrigir_animal(banco, animal_id, **novos):
         _evento(banco, animal_id, CORRECAO, descricao, agora())
     log.info("Animal %s corrigido: %s", animal_id, descricao)
     return list(mudancas)
+
+
+def trocar_numero(banco, animal_id, visual):
+    """Troca o brinco numerado do animal. O antigo sai dele e fica fora do estoque, como removido."""
+    a = animal(banco, animal_id)
+    if a is None:
+        raise ErroRebanho("Animal não encontrado.")
+    if not ID.e_visual(visual):
+        raise ErroRebanho("Número de brinco inválido.")
+    antigo = a["visual"]
+    if visual == antigo:
+        return
+    conferir_brinco(banco, visual)
+    quando = agora()
+    descricao = f"brinco: “{ID.formatar(antigo) if antigo else ''}” → “{ID.formatar(visual)}”"
+    with banco.transacao():
+        if antigo:
+            banco.con.execute("UPDATE animal_brincos SET retirado_em=?, motivo='Número corrigido' "
+                              "WHERE animal_id=? AND tag=? AND retirado_em IS NULL", (quando, animal_id, antigo))
+            banco.salvar_brinco(antigo, pelo_rebanho=True, status="removido")
+        banco.salvar_brinco(visual, pelo_rebanho=True, status=APLICADO_NO_ANIMAL)
+        banco.con.execute("INSERT INTO animal_brincos (animal_id, tag, colocado_em) VALUES (?,?,?)",
+                          (animal_id, visual, quando))
+        banco.con.execute("UPDATE animais SET atualizado_em=? WHERE id=?", (quando, animal_id))
+        _evento(banco, animal_id, CORRECAO, descricao, quando)
+    log.info("Animal %s corrigido: %s", animal_id, descricao)
 
 
 # ------------------------- transferência entre fazendas -------------------------

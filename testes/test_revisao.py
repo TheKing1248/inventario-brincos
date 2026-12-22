@@ -351,7 +351,7 @@ class TestCelular(ComBanco):
         self.horario("2026-12-22 16:00:00")
         saida = {"modo": "saida", "nome": "", "inicio": "2026-12-22 14:00:00", "fim": "2026-12-22 14:10:00",
                  "leituras": [{"tag": CHIP, "lido_em": "2026-12-22 14:00:00", "motivo": "vendido"}]}
-        self.assertEqual(self.importar([saida])["sem_efeito"], 1)
+        self.assertEqual(self.importar([saida])["divergencias"], 1)
         self.assertEqual(self.db.brinco(CHIP)["status"], "ativo")
 
     def test_arquivo_enorme_e_recusado_sem_ser_lido(self):

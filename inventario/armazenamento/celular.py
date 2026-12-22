@@ -11,12 +11,13 @@ Este banco é o principal: o celular manda o que foi lido, e quem decide o que m
 
 Regras das sessões de Entrada, Saída e Conferência:
     - cada leitura passa pelas regras de estoque.py, na ordem em que foi feita no campo;
-    - se a situação do brinco mudou aqui depois da leitura, vale o que está aqui;
+    - se a situação do brinco mudou aqui depois da leitura, fica como está até a escolha na tela;
     - linha cujo código de verificação não confere é ignorada.
 
 Regras das informações extras:
     - campo vazio no celular nunca apaga o que está no computador;
-    - se os dois lados têm valores diferentes, fica o mais recente.
+    - o que só mudou no celular entra; o que mudou nos dois lados espera a escolha na tela.
+As duas esperas ficam em divergencias.py.
 
 Regras dos manejos e dos perfis: em celular_manejo.py.
 
@@ -43,6 +44,7 @@ from inventario import estoque as E
 from inventario import identificacao as ID
 from inventario import rebanho as R
 from inventario.armazenamento import celular_manejo
+from inventario.armazenamento import divergencias as D
 from inventario.armazenamento.banco import agora
 from inventario.arquivos import gravar_json_atomico
 from inventario.bastao.protocolo import extrair_tag, problema_da_linha
@@ -104,6 +106,8 @@ def exportar_rebanho(banco, caminho):
         "brincos": [{c: b[c] or "" for c in CAMPOS_DO_BRINCO} for b in brincos],
         "sessoes_recebidas": [dict(s) for s in sessoes],
         "contagens_recebidas": [dict(c) for c in contagens],
+        "edicoes_recebidas": [r[0] for r in banco.con.execute("SELECT chave FROM edicoes_recebidas")],
+        "divergencias": len(D.pendentes(banco)),
         **celular_manejo.exportar(banco)}))
     log.info("Exportado para o celular: %s, %d animal(is), %d brinco(s)", caminho, len(animais), len(brincos))
     return len(animais), len(brincos)
@@ -112,17 +116,21 @@ def exportar_rebanho(banco, caminho):
 # ------------------------- celular -> computador -------------------------
 def importar(banco, caminho):
     """Importa o arquivo. Tudo ou nada. Devolve quantos: brincos lidos, sessões e contagens novas, animais
-    cadastrados, leituras sem_efeito (este banco não aceitou a mudança) e linhas ignoradas (com erro)."""
+    cadastrados, leituras sem_efeito (este banco não aceitou a mudança), divergencias (à espera da escolha) e
+    linhas ignoradas (com erro)."""
     conteudo = _abrir(caminho)
     banco.backup(os.path.join(os.path.dirname(banco.caminho), PASTA_DAS_COPIAS), manter=MANTER_COPIAS, automatico=True)
     total = dict.fromkeys(("brincos", "sessoes", "contagens", "animais", "manejos", "perfis", "sem_efeito",
-                           "ignoradas"), 0)
+                           "divergencias", "ignoradas"), 0)
+    # como estava aqui antes deste arquivo: o que ele mesmo mudar não é diferença entre os dois lados
+    fichas = {c.get("tag"): banco.brinco(c.get("tag") or "") for c in conteudo["cadastros"]}
+    ultimo_animal = banco.con.execute("SELECT COALESCE(MAX(id), 0) FROM animais").fetchone()[0]
     with banco.transacao():
         _importar_sessoes(banco, conteudo["sessoes"], total)
-        _importar_cadastros(banco, conteudo["cadastros"], total)
+        _importar_cadastros(banco, conteudo["cadastros"], fichas, total)
         for c in conteudo["contagens"]:
             _importar_contagem(banco, c, total)
-        celular_manejo.importar(banco, conteudo, total)
+        celular_manejo.importar(banco, conteudo, ultimo_animal, total)
     log.info("Importado do celular %s: %s", caminho, total)
     return total
 
@@ -165,8 +173,9 @@ def _importar_sessoes(banco, sessoes, total):
         if banco.con.execute("SELECT 1 FROM sessoes WHERE modo=? AND inicio=? AND nome LIKE ?",
                              (modo, inicio, PREFIXO_DA_SESSAO + "%")).fetchone():
             continue
-        sessao_id = banco.con.execute("INSERT INTO sessoes (nome, modo, inicio, fim) VALUES (?,?,?,?)", (
-            PREFIXO_DA_SESSAO + (_limpo(s.get("nome")) or E.NOMES_MODOS[modo]), modo, inicio, fim)).lastrowid
+        nome = _limpo(s.get("nome")) or E.NOMES_MODOS[modo]
+        sessao_id = banco.con.execute("INSERT INTO sessoes (nome, modo, inicio, fim) VALUES (?,?,?,?)",
+                                      (PREFIXO_DA_SESSAO + nome, modo, inicio, fim)).lastrowid
         total["sessoes"] += 1
         lidos = set()
         for linha in s["leituras"]:
@@ -176,15 +185,21 @@ def _importar_sessoes(banco, sessoes, total):
                 log.warning("Linha do celular ignorada: %r", linha)
                 continue
             lidos.add(leitura["tag"])
-            leituras.append({**leitura, "sessao_id": sessao_id, "modo": modo})
+            leituras.append({**leitura, "sessao_id": sessao_id, "modo": modo, "sessao": nome})
     leituras.sort(key=lambda l: l["lido_em"])
+    ultimas, sem_efeito = {}, []              # a última entrada ou saída de cada brinco; as leituras que não mudaram nada
     mudados = set()                           # brincos que este arquivo já mudou: a data deles não é de uma mudança daqui
     for l in leituras:
         resultado = _aplicar_no_estoque(banco, l, mudados)
         banco.con.execute(
             "INSERT INTO leituras (sessao_id, tag, tipo_chip, lido_em, bruto, resultado) VALUES (?,?,?,?,?,?)",
             (l["sessao_id"], l["tag"], l["tipo_chip"], l["lido_em"], l["bruto"], resultado))
-        total["sem_efeito"] += resultado in SEM_EFEITO[l["modo"]]
+        if l["modo"] != "conferencia":
+            ultimas[l["tag"]] = l
+        if resultado in SEM_EFEITO[l["modo"]]:
+            sem_efeito.append(l["tag"])
+    diferentes = {tag for tag, l in ultimas.items() if _situacao_diferente(banco, l, total)}
+    total["sem_efeito"] += sum(tag not in diferentes for tag in sem_efeito)
     total["brincos"] = len({l["tag"] for l in leituras})
 
 
@@ -204,6 +219,19 @@ def _aplicar_no_estoque(banco, l, mudados):
     return resultado
 
 
+def _situacao_diferente(banco, l, total):
+    """Depois de tudo aplicado, o brinco ficou aqui como o celular o deixou? Se não, a escolha é de quem usa."""
+    atual, do_celular = banco.brinco(l["tag"]), "ativo" if l["modo"] == "entrada" else l["motivo"]
+    if atual is None or atual["status"] in (do_celular, E.APLICADO_NO_ANIMAL):
+        D.encerrar(banco, D.BRINCO, l["tag"], D.SITUACAO)
+        return False
+    if do_celular == "removido" and atual["status"] != "ativo":
+        return False                          # os dois dizem que saiu, e só aqui está dito o motivo
+    total["divergencias"] += D.guardar(banco, D.BRINCO, l["tag"], D.SITUACAO, do_celular, l["lido_em"], atual["status"],
+                                       atual["situacao_em"] or atual["atualizado_em"], l["sessao"])
+    return True
+
+
 def _datar(banco, tag, quando):
     """A mudança feita no campo fica com a data do campo, para a comparação com as próximas ser justa."""
     banco.con.execute("UPDATE brincos SET atualizado_em=? WHERE tag=?", (quando, tag))
@@ -220,7 +248,7 @@ def _ler_linha(linha):
             "motivo": motivo, "lote": _texto(linha.get("lote")), "local": _texto(linha.get("local"))}
 
 
-def _importar_cadastros(banco, cadastros, total):
+def _importar_cadastros(banco, cadastros, fichas, total):
     """Completa o cadastro dos brincos com o que foi escrito no celular. Não cadastra brinco novo."""
     for c in cadastros:
         tag, alterado_em = c.get("tag") or "", c.get("alterado_em")
@@ -229,11 +257,22 @@ def _importar_cadastros(banco, cadastros, total):
             log.warning("Cadastro do celular ignorado: %r", c)
             continue
         atual, alterado_em = banco.brinco(tag), _ate_agora(alterado_em)
-        if atual is None:
+        if atual is None:                     # fica no celular até o brinco existir aqui
             continue
         campos = {k: _texto(c.get(k)) for k in CAMPOS if not (k == "numero_visual" and ID.e_visual(tag))}
-        celular_mais_novo = alterado_em > atual["atualizado_em"]
-        mudancas = {k: v for k, v in campos.items() if v and v != atual[k] and (celular_mais_novo or not atual[k])}
+        ja_mandou = D.receber(banco, c, D.BRINCO, tag, {k: v for k, v in campos.items() if v})
+        if ja_mandou is None:
+            continue
+        antes, ficha, mudancas = D.valores_de_antes(c), fichas.get(tag), {}
+        for k, v in campos.items():
+            # o que este mesmo arquivo pôs no brinco também não é uma mudança feita aqui
+            do_arquivo = atual[k] if ficha is None or antes.get(k) == ficha[k] else ""
+            fazer = D.o_que_fazer(v, atual[k], (antes.get(k), ja_mandou.get(k), do_arquivo))
+            if fazer == "gravar":
+                mudancas[k] = v
+                D.encerrar(banco, D.BRINCO, tag, k)
+            elif fazer:
+                total["divergencias"] += D.guardar(banco, D.BRINCO, tag, k, v, alterado_em, atual[k], atual["atualizado_em"])
         if mudancas:
             banco.salvar_brinco(tag, **mudancas)
             _datar(banco, tag, max(alterado_em, atual["atualizado_em"]))
