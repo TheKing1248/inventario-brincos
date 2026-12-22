@@ -41,7 +41,7 @@ CONTROLE_MAXIMO = 180           # bytes de uma mensagem de controle
 BUSCA_S, REUNIR_S, NEGOCIAR_S = 30, 1.5, 2
 PERMISSAO_S, GRAVACAO_S, SILENCIO_S = 120, 60, 20       # SILENCIO_S: sem chegar nada, com dados em andamento
 
-SEM_CELULAR = "Nenhum celular encontrado. No aplicativo, abra a conexão com o computador e deixe os dois perto."
+SEM_CELULAR = "Nenhum celular encontrado. No aplicativo, toque em ••• e em Sincronizar por Bluetooth, e deixe os dois perto."
 CAIU = "A conexão com o celular caiu. Tente de novo."
 CORROMPIDO = "Os dados chegaram corrompidos ou incompletos. Tente de novo."
 PEQUENO = "O Bluetooth deste computador não serve para a troca. Use o arquivo."

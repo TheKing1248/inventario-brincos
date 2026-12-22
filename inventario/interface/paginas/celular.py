@@ -66,7 +66,7 @@ class Celular(Pagina):
         partes = [textos.plural(animais, "animal", "animais"), textos.plural(brincos, "brinco", "brincos")]
         titulo, resto = partes if animais else partes[::-1]
         self._responder(textos.OK, "Arquivo pronto", titulo,
-                        f"E mais {resto}. Envie-o ao celular. Lá, toque em Receber do computador.")
+                        f"E mais {resto}. Envie-o ao celular. Lá, toque em ••• e em Receber arquivo do computador.")
 
     def trazer(self, caminho):
         self._livre()
@@ -125,7 +125,7 @@ class Celular(Pagina):
         self.trocando = True
         if self._bluetooth is None:
             self._bluetooth = TrocaBluetooth(self.app.fila)
-        self._responder(textos.ESPERA, "", "Procurando…", "No celular, abra Conectar ao computador.")
+        self._responder(textos.ESPERA, "", "Procurando…", "No celular, toque em ••• e em Sincronizar por Bluetooth.")
         self._bluetooth.procurar()
 
     @acao

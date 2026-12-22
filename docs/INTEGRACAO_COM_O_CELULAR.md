@@ -4,11 +4,11 @@ O aplicativo Android ([app-bastao](https://github.com/TheKing1248/app-bastao)) �
 
 ## Como usar
 
-**Sincronizar por Bluetooth:** no celular, abra **Conectar ao computador**. Aqui, clique no **ícone do celular**, no alto à direita, e em **Sincronizar**. Confira se os 4 números são iguais nas duas telas, clique em **É este** e toque em **Permitir** no celular. Vem o que foi feito no campo e vai o rebanho já atualizado. O bastão pode continuar conectado.
+**Sincronizar por Bluetooth:** no celular, toque em **••• → Sincronizar por Bluetooth**. Aqui, clique no **ícone do celular**, no alto à direita, e em **Sincronizar**. Confira se os 4 números são iguais nas duas telas, clique em **É este** e toque em **Permitir** no celular. Vem o que foi feito no campo e vai o rebanho já atualizado. O bastão pode continuar conectado.
 
-**Levar por arquivo:** clique no **ícone do celular**, no alto à direita, e em **Levar arquivo**. **Mostrar o arquivo** abre a pasta dele. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **••• → Receber do computador**. Vão as fazendas, os animais e o estoque de brincos.
+**Levar por arquivo:** clique no **ícone do celular**, no alto à direita, e em **Levar arquivo**. **Mostrar o arquivo** abre a pasta dele. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **••• → Receber arquivo do computador**. Vão as fazendas, os animais e o estoque de brincos.
 
-**Trazer por arquivo:** lá, toque em **Enviar** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, clique no **ícone do celular** e em **Trazer arquivo**.
+**Trazer por arquivo:** lá, toque em **••• → Enviar arquivo ao computador** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, clique no **ícone do celular** e em **Trazer arquivo**.
 
 **A cor da tela é a resposta:** verde, o arquivo foi conferido e entrou; amarelo, entrou, mas alguma leitura não mudou o que está aqui ou tinha erro; vermelho, o arquivo foi recusado e nada mudou.
 
