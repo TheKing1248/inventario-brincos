@@ -4,11 +4,15 @@ O aplicativo Android ([app-bastao](https://github.com/TheKing1248/app-bastao)) �
 
 ## Como usar
 
-**Levar o rebanho:** abra o **•••** e toque em **Levar o rebanho para o celular…**. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **Contagem → Receber do computador**.
+**Levar o rebanho:** clique no **ícone do celular**, no alto à direita, e em **Levar o rebanho**. **Mostrar o arquivo** abre a pasta dele. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **Contagem → Receber do computador**.
 
-**Trazer do celular:** lá, toque em **Enviar ao computador** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, abra o **•••** e toque em **Trazer do celular…**.
+**Trazer do celular:** lá, toque em **Enviar ao computador** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, clique no **ícone do celular** e em **Trazer do celular**.
 
-A planilha `.csv` da versão 0.3 do aplicativo continua aceita, também em **Importar de uma planilha…**.
+**A cor da tela é a resposta:** verde, o arquivo foi conferido e entrou; amarelo, entrou, mas alguma linha tinha erro e ficou de fora; vermelho, o arquivo foi recusado e nada mudou.
+
+![Tela Celular](imagens/celular.png)
+
+A planilha `.csv` que o aplicativo gera é só para o Excel. Este programa a recusa, porque ela não tem verificação.
 
 ## O que a importação faz
 
@@ -31,13 +35,29 @@ A planilha `.csv` da versão 0.3 do aplicativo continua aceita, também em **Imp
 
 ## Formato dos arquivos
 
-Os dois são JSON, com `formato` e `versao`. Um arquivo de outra versão é recusado.
+Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
+
+```json
+{"formato": "rebanho-para-o-celular", "versao": 2, "sha256": "0eda766d…", "conteudo": "{\"fazendas\": …}"}
+```
 
 | Arquivo | `formato` | Conteúdo |
 |---|---|---|
 | Ida | `rebanho-para-o-celular` | `fazendas` e `animais`, de todas as situações |
 | Volta | `celular-para-o-computador` | `leituras` e `contagens`, com os `itens` de cada uma |
 
-O [documento técnico do app](https://github.com/TheKing1248/app-bastao/blob/main/docs/DOCUMENTO_TECNICO.md) tem um exemplo de cada um, campo por campo. Mudou um campo? Mude os dois programas e os dois documentos.
+### Verificação
+
+`sha256` é o SHA-256 de `formato`, `versao` e `conteudo`, separados por quebra de linha, em UTF-8. Ele funciona como o dígito verificador do arquivo inteiro: se uma letra mudar no caminho, a conta não bate.
+
+- Quem recebe confere o formato, a versão e a conta, nesta ordem, antes de ler o conteúdo. Se algo não bater, **nada é gravado**, e o aviso pede para enviar de novo.
+- Cada leitura leva também a linha original do bastão, com o código dele (CRC-16), que é conferido outra vez aqui.
+- O conteúdo vai como texto para a conta não depender de espaços ou da ordem dos campos.
+- Arquivos das versões 0.3 a 0.6 do aplicativo não têm essa conta e são recusados, com o aviso de atualizar o aplicativo. Os dados continuam no celular.
+- A conta detecta erro, e não falsificação: quem alterar o arquivo de propósito pode refazê-la.
+
+Os testes dos dois programas usam o mesmo exemplo: formato `teste`, versão 2 e conteúdo `{"nome":"São João"}` dão `0eda766d4c5dc8d2ce0b37d520dc82d2820b419c65c1559107637ba0842a7fff`.
+
+O [documento técnico do app](https://github.com/TheKing1248/app-bastao/blob/main/docs/DOCUMENTO_TECNICO.md) tem um exemplo de cada um, campo por campo. Mudou um campo? Aumente a `versao` e mude juntos os dois programas e os dois documentos.
 
 O código fica em `inventario/armazenamento/celular.py`, e os testes em `testes/test_celular.py`.

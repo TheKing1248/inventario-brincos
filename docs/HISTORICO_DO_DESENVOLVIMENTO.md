@@ -517,7 +517,35 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Falta conferir:** no Mac, com um celular de verdade.
 
-## 38. Hora do bastão, bateria e temperatura (22/12/2026)
+## 38. Verificação em toda troca com o celular (22/12/2026)
+
+**Pedido:** conferir os dados em toda troca, com dígito verificador ou hash, e manter os dois programas atualizados juntos.
+
+**O que mudou:** os arquivos trocados com o celular passaram à versão 2, com um SHA-256 do conteúdo. O arquivo que não confere é recusado inteiro. A planilha do aplicativo deixou de ser aceita aqui.
+
+**Decisões:**
+- SHA-256, e não um dígito verificador: confere o arquivo inteiro, e não número por número, e já vem pronto nos dois sistemas;
+- o código do bastão (CRC-16) continua em cada leitura, porque protege outro trecho: do bastão ao celular;
+- arquivo sem verificação é recusado, mesmo sendo de uma versão que já existiu.
+
+**Como foi conferido:** 166 testes (1 pulado), em Linux. Um deles troca cada byte de um arquivo, um por vez, e confere que todos são recusados.
+
+## 39. Tela Celular (22/12/2026)
+
+**Pedido:** opções de integração agradáveis de usar, com foco em UI e UX, e os dois programas parecidos.
+
+**O que mudou:** os dois itens do **•••** viraram uma tela, aberta pelo ícone do celular no alto. Ela segue o "Painel gigante": dois botões grandes, um para cada direção, e a cor da tela inteira é a resposta. Fica em `interface/paginas/celular.py` e em `TELAS.celular`. O formato do arquivo não mudou.
+
+**Decisões:**
+- ícone, e não mais uma palavra no menu, que já tem oito;
+- a recusa fica na tela até a próxima ação, em vez de um aviso que some;
+- depois de trazer, há atalhos para ver as leituras e as contagens que chegaram.
+
+**Como foi conferido:** 168 testes (1 pulado), em Linux, e a tela em Chromium, nos tamanhos 1280×800 e 1000×660, com arquivo bom e arquivo corrompido.
+
+**Falta conferir:** no Mac, com um celular de verdade.
+
+## 40. Hora do bastão, bateria e temperatura (22/12/2026)
 
 **Pedido:** acertar a hora do bastão sozinho e mostrar a bateria e a temperatura, neste programa e no aplicativo Android.
 
@@ -533,6 +561,6 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 - os comandos que apagam a memória e que mudam a configuração do bastão não existem no programa;
 - nenhuma tabela que já existia mudou.
 
-**Como foi conferido:** 177 testes (1 pulado), em Linux, com um bastão simulado que responde como na gravação.
+**Como foi conferido:** 182 testes (1 pulado), em Linux, com um bastão simulado que responde como na gravação.
 
 **Falta conferir:** no Mac, com o bastão real; e se a temperatura é medida de verdade, comparando com um termômetro.

@@ -3,8 +3,9 @@
     exportar_rebanho()   leva fazendas e animais para o celular, para contar e consultar no curral
     importar()           traz do celular as leituras, as informações extras e as contagens finalizadas
 
-Os dois arquivos são JSON. O formato está em docs/INTEGRACAO_COM_O_CELULAR.md. A versão 0.3 do
-aplicativo gerava um CSV só com as leituras, que continua aceito.
+Os dois arquivos são JSON: um envelope com o conteúdo, em texto, e o SHA-256 dele. Se um byte mudar no
+caminho, a conta não bate e o arquivo é recusado. O formato está em docs/INTEGRACAO_COM_O_CELULAR.md.
+Mudou o formato? Aumente VERSAO aqui e em HerdFile/TransferFile, no app-bastao, e atualize os dois juntos.
 
 Regras das leituras:
     - brinco que não existe entra no estoque; a situação de um brinco já cadastrado não muda;
@@ -21,8 +22,7 @@ Regras das contagens:
 Importar o mesmo arquivo de novo, ou um mais novo que repete dados antigos, não duplica nada.
 """
 
-import csv
-import io
+import hashlib
 import json
 import logging
 from datetime import datetime
@@ -36,12 +36,17 @@ from inventario.bastao.protocolo import extrair_tag, problema_da_linha
 log = logging.getLogger("inventario.app")
 
 CAMPOS = ("numero_visual", "descricao", "lote", "local", "observacao")
-COLUNAS_OBRIGATORIAS = {"chip", "lido_em", "alterado_em", "linha_do_bastao"}
 PREFIXO_DA_SESSAO = "Celular: "
 
-FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 1
+FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 2
 CAMPOS_DO_ANIMAL = ("chip", "visual", "marca_fogo", "nome", "sexo", "categoria", "raca", "fazenda_id", "lote",
                     "pasto", "situacao")
+
+
+COLUNAS_DA_PLANILHA = {"chip", "lido_em", "alterado_em", "linha_do_bastao"}
+CSV_ANTIGO = b"chip;"             # começo da planilha que o aplicativo 0.3 mandava, sem verificação
+CORROMPIDO = "O arquivo chegou corrompido ou incompleto. Nada foi importado. Envie de novo do celular."
+APP_ANTIGO = "Este arquivo é de uma versão antiga do aplicativo, sem verificação. Atualize o aplicativo e envie de novo."
 
 
 class ErroCelular(ValueError):
@@ -49,18 +54,29 @@ class ErroCelular(ValueError):
 
 
 def e_do_celular(cabecalho):
-    """True se estas são as colunas da planilha gerada pela versão 0.3 do aplicativo."""
-    return COLUNAS_OBRIGATORIAS <= set(cabecalho)
+    """True se estas são as colunas da planilha que o aplicativo gera para o Excel."""
+    return COLUNAS_DA_PLANILHA <= set(cabecalho)
+
+
+def verificacao(formato, versao, conteudo):
+    """O SHA-256 do que está no envelope, em hexadecimal: qualquer mudança dá outro resultado."""
+    return hashlib.sha256(f"{formato}\n{versao}\n{conteudo}".encode("utf-8")).hexdigest()
+
+
+def embalar(formato, conteudo):
+    """O envelope pronto para gravar. O conteúdo vai como texto, para a conta não depender de como o JSON foi escrito."""
+    texto = json.dumps(conteudo, ensure_ascii=False)
+    return {"formato": formato, "versao": VERSAO, "sha256": verificacao(formato, VERSAO, texto), "conteudo": texto}
 
 
 # ------------------------- computador -> celular -------------------------
 def exportar_rebanho(banco, caminho):
     """Grava as fazendas e os animais num arquivo para o celular. Devolve quantos animais foram."""
     animais = R.buscar_animais(banco, situacao=None)
-    gravar_json_atomico(caminho, {
-        "formato": FORMATO_IDA, "versao": VERSAO, "gerado_em": f"{datetime.now():%Y-%m-%d %H:%M:%S}",
+    gravar_json_atomico(caminho, embalar(FORMATO_IDA, {
+        "gerado_em": f"{datetime.now():%Y-%m-%d %H:%M:%S}",
         "fazendas": [{"id": f["id"], "nome": f["nome"]} for f in R.listar_fazendas(banco)],
-        "animais": [{"id": a["id"], **{c: a[c] or "" for c in CAMPOS_DO_ANIMAL}} for a in animais]})
+        "animais": [{"id": a["id"], **{c: a[c] or "" for c in CAMPOS_DO_ANIMAL}} for a in animais]}))
     log.info("Rebanho exportado para o celular: %s, %d animal(is)", caminho, len(animais))
     return len(animais)
 
@@ -90,25 +106,30 @@ def importar(banco, caminho):
 
 
 def _abrir(caminho):
-    """(leituras, contagens) do arquivo, como dicionários."""
-    with open(caminho, encoding="utf-8-sig", newline="") as f:
-        texto = f.read()
-    if not texto.lstrip().startswith("{"):
-        linhas = csv.DictReader(io.StringIO(texto), delimiter=";")
-        if not e_do_celular(linhas.fieldnames or ()):
-            raise ErroCelular("Este arquivo não veio do aplicativo do celular.")
-        return list(linhas), []
+    """(leituras, contagens) do arquivo, como dicionários, depois de conferir que ele chegou inteiro."""
+    with open(caminho, "rb") as f:
+        dados = f.read()
     try:
-        dados = json.loads(texto)
+        texto = dados.decode("utf-8-sig")
+        envelope = json.loads(texto)
     except ValueError as e:
-        raise ErroCelular("O arquivo chegou incompleto. Envie de novo do celular.") from e
-    if dados.get("formato") == FORMATO_IDA:
+        if dados.lstrip(b"\xef\xbb\xbf").startswith(CSV_ANTIGO):
+            raise ErroCelular(APP_ANTIGO) from e
+        raise ErroCelular(CORROMPIDO) from e
+    formato = envelope.get("formato") if isinstance(envelope, dict) else None
+    if formato == FORMATO_IDA:
         raise ErroCelular("Este é o arquivo que vai para o celular, não o que vem dele.")
-    if dados.get("formato") != FORMATO_VOLTA:
+    if formato != FORMATO_VOLTA:
         raise ErroCelular("Este arquivo não veio do aplicativo do celular.")
-    if dados.get("versao") != VERSAO:
+    if envelope.get("versao") == 1:
+        raise ErroCelular(APP_ANTIGO)
+    if envelope.get("versao") != VERSAO:
         raise ErroCelular("O aplicativo do celular é mais novo que este programa. Atualize o programa.")
-    return dados["leituras"], dados["contagens"]
+    conteudo = envelope.get("conteudo")
+    if not isinstance(conteudo, str) or verificacao(formato, VERSAO, conteudo) != envelope.get("sha256"):
+        raise ErroCelular(CORROMPIDO)
+    conteudo = json.loads(conteudo)
+    return conteudo["leituras"], conteudo["contagens"]
 
 
 def _importar_leituras(banco, boas):
@@ -147,9 +168,7 @@ def _data_valida(texto):
 
 
 def _texto(valor):
-    """Tira o apóstrofo que o aplicativo põe para o Excel não ler o texto como fórmula."""
-    valor = (valor or "").strip()
-    return valor[1:] if valor[:1] == "'" and valor[1:2] in ("=", "+", "-", "@") else valor
+    return str(valor or "").strip()
 
 
 def _atualizar_cadastros(banco, leituras):
