@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **168 testes** e leva cerca de 10 segundos.
+A suíte tem **190 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -80,6 +80,15 @@ A suíte tem **168 testes** e leva cerca de 10 segundos.
 | `test_situacao_com_maiuscula_vira_minuscula` | normalização |
 | `test_exportar_neutraliza_formula` | `=HYPERLINK(...)` sai como texto |
 | `test_importacao_e_tudo_ou_nada` | erro no meio não grava nada |
+
+### `test_celular_bluetooth.py`: a troca direta, com um celular simulado
+| Teste | Confere |
+|---|---|
+| `test_ida_e_volta` | os dois arquivos chegam iguais, com três tamanhos de pacote; nada é confirmado antes de gravar |
+| `test_defeito_no_caminho_nao_entrega_nada` | celular ausente, recusa, ocupado, queda, pacote perdido, byte trocado, tamanho absurdo |
+| `test_recusado_aqui_nao_e_confirmado_nem_leva_o_rebanho` / `test_celular_que_nao_guardou_o_rebanho_nao_fica_verde` | cada lado só confirma o que gravou |
+| `test_gzip_que_incha_e_recusado` / `test_motivo_comprido_e_cortado` / `test_conexao_em_que_a_mensagem_nao_cabe` | limites |
+| `TestTelaBluetooth` | do botão à cor da resposta: tudo certo, corrompido, só a primeira metade, cancelar |
 
 ### `test_celular.py`: arquivo do aplicativo Android
 | Teste | Confere |

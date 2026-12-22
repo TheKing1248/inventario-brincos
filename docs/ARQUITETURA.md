@@ -43,6 +43,7 @@ inventario/
 ├── contagem.py            REGRAS da contagem do rebanho (balanço): esperados, contados, faltando, de fora
 ├── relatorios.py          monta os relatórios HTML (independe da interface)
 ├── recuperacao.py         marcador de sessão em andamento e registro de travamentos
+├── celular_bluetooth.py   troca direta com o aplicativo Android: procura, conecta e passa os arquivos
 ├── bastao/
 │   ├── protocolo.py       como interpretar o texto do bastão (UUIDs, regex, código de verificação)
 │   ├── leitor.py          LeitorBastao: junta Bluetooth e cabo USB para a interface

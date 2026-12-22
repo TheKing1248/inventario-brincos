@@ -562,3 +562,19 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 179 testes (1 pulado), em Linux, e o ciclo completo com o aplicativo em simulação: celular vazio, importação duas vezes, volta do estoque e um segundo envio.
 
 **Falta conferir:** no Mac, com um celular de verdade.
+
+## 41. Sincronizar com o celular por Bluetooth (22/12/2026)
+
+**Pedido:** uma opção de trocar os dados por Bluetooth, mais prática que o arquivo, sempre com verificação.
+
+**O que mudou:** botão **Sincronizar** na tela Celular. Um toque traz o que foi feito no campo e leva o rebanho atualizado. A troca por arquivo continua.
+
+**Decisões:**
+- Bluetooth LE, com o celular no papel de servidor: usa o `bleak`, que o programa já tem, e convive com o bastão;
+- o mesmo arquivo da troca manual, para haver uma regra só de verificação e de importação;
+- trazer primeiro e levar depois: o celular recebe o rebanho já com o que mandou;
+- cada lado só confirma depois de gravar.
+
+**Como foi conferido:** 190 testes (1 pulado), em Linux, com um celular simulado, e a tela em Chromium, nos tamanhos 1280×800 e 1000×660.
+
+**Falta conferir:** com um celular de verdade, e com o bastão conectado ao mesmo tempo.
