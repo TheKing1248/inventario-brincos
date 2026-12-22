@@ -6,7 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from inventario.identificacao import formatar
 from inventario.interface import tema
-from inventario.interface.componentes import Acoes, Cabecalho, Segmentos
+from inventario.interface.componentes import Acoes, Cabecalho, Segmentos, dica
 from inventario.interface.util import data_br, pedir_arquivo_csv
 from inventario.armazenamento.planilhas import exportar_csv, importar_cadastro
 
@@ -25,23 +25,17 @@ class AbaCadastro(ttk.Frame):
         self.app = app
         self._resumo = ""
 
-        cab = Cabecalho(self, "Brincos", "Busque pelo número, ou passe o bastão para ver o brinco. Aqui a leitura não "
-                                         "muda o estoque.")
-        mais = ttk.Menubutton(cab.acoes, text="Planilha", takefocus=0)
-        menu = tk.Menu(mais, tearoff=False)
-        menu.add_command(label="Exportar todos (CSV, abre no Excel)…", command=self.exportar)
-        menu.add_command(label="Importar de uma planilha CSV…", command=self.importar)
-        mais["menu"] = menu
-        cab.acoes.juntar(mais)
-        cab.acoes.botao("Adicionar brincos", lambda: app.abrir("entrada"), "Principal.TButton")
+        cab = Cabecalho(self, "Brincos")
+        cab.mais.item("Exportar para planilha…", self.exportar)
+        cab.mais.item("Importar de uma planilha…", self.importar)
 
         filtros = ttk.Frame(self)
         filtros.pack(fill="x", pady=(0, 12))
         self.var_busca = tk.StringVar()
         self.var_busca.trace_add("write", lambda *_: self.atualizar())
-        ttk.Label(filtros, text="Buscar").pack(side="left", padx=(0, 8))
-        self.ent_busca = ttk.Entry(filtros, textvariable=self.var_busca, width=24, font=tema.fonte(15))
+        self.ent_busca = ttk.Entry(filtros, textvariable=self.var_busca, width=26, font=tema.fonte(15))
         self.ent_busca.pack(side="left", padx=(0, 16))
+        dica(self.ent_busca, self.var_busca, "Buscar ou passar o bastão")
         self.ent_busca.bind("<Escape>", lambda e: self.var_busca.set(""))
         self.situacao = Segmentos(filtros, (("todos", "Todos"), ("ativo", "Em estoque"), ("aplicado", "Em animais"),
                                             ("fora", "Fora")), ao_mudar=self.atualizar)
@@ -56,8 +50,8 @@ class AbaCadastro(ttk.Frame):
         self.bt_editar = self.acoes.botao("Editar", self.editar, visivel=False)
         self.bt_excluir = self.acoes.botao("Excluir", self.excluir, visivel=False)
 
-        self.tv = tema.criar_tabela(self, ("Brinco", "Situação", "Lote", "Local", "Descrição", "Última leitura"),
-                                    (200, 110, 110, 120, 200, 140), selecao="extended")
+        self.tv = tema.criar_tabela(self, ("Brinco", "Situação", "Lote", "Local", "Descrição"),
+                                    (220, 130, 130, 140, 240), selecao="extended")
         self.tv.bind("<Double-1>", lambda e: self.editar())
         self.tv.bind("<Return>", lambda e: self.editar())
         self.tv.bind("<<TreeviewSelect>>", lambda e: self._selecao_mudou())
@@ -75,10 +69,10 @@ class AbaCadastro(ttk.Frame):
                    if filtro in ("todos", b["status"]) or (filtro == "fora" and b["status"] not in ("ativo", "aplicado"))]
         tema.preencher(self.tv, [
             (b["tag"], (formatar(b["tag"]), SITUACOES.get(b["status"], b["status"]), b["lote"], b["local"],
-                        self._descricao(b), data_br(b["ultima_leitura"])),
+                        self._descricao(b)),
              () if b["status"] == "ativo" else ("apagado",))
             for b in brincos])
-        self._resumo = f"{len(brincos)} brinco(s)  ·  {self.app.db.em_estoque()} em estoque"
+        self._resumo = f"{len(brincos)} brinco(s)"
         self._selecao_mudou()
 
     @staticmethod

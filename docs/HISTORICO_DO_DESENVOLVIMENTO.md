@@ -420,9 +420,17 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 
 **O que deixou de existir:** o cadastro rápido, que cadastrava brincos sem sessão (agora os brincos entram pela tela Entrada), e a opção de fazer backup *antes* de começar (o backup manual e o automático ao fechar continuam).
 
+**Segunda rodada: menos coisa na tela.** Depois de usar, o Athos achou a interface ainda poluída. Regra adotada: à vista, só o que a tarefa pede naquele momento.
+- cada tela tem no máximo um botão principal; o resto foi para o botão **•••**;
+- saíram as frases de explicação, as molduras das tabelas e os rótulos repetidos; o fundo ficou branco e a barra lateral, clara;
+- na lista de leituras, só o que saiu do normal leva texto; coluna sem valor e lista vazia não aparecem;
+- lote e local da Entrada e as outras cores de brinco ficam recolhidos; o que está valendo continua escrito;
+- o resultado da conferência é o próprio título ("Faltam 31 de 65");
+- em Identificar, na primeira vez só se pede a fazenda.
+
 **Itens da auditoria da 2.1.0 atendidos no caminho:** E-01 (a parte da interface), E-02, E-03 (sessões e relatório), E-04 a E-11 e R-01 (contagem). Da B-03, só a parte do redesenho: a cada leitura se redesenha apenas a página que está na tela.
 
-**Como foi conferido:** 117 testes (2 só rodam no macOS); um banco e uma configuração criados pela 2.1.0 e abertos pela interface nova; processo morto com `kill -9` e sessão retomada; todas as telas fotografadas em 1180×760 e no tamanho mínimo.
+**Como foi conferido:** 118 testes (2 só rodam no macOS); um banco e uma configuração criados pela 2.1.0 e abertos pela interface nova; processo morto com `kill -9` e sessão retomada; todas as telas fotografadas em 1180×760 e no tamanho mínimo.
 
 **Falta conferir:** tudo isso foi feito em Linux. Falta abrir no Mac, com o bastão real, antes de gerar a versão. As imagens da documentação usam dados de exemplo.
 
@@ -445,6 +453,6 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 
 **Decisão:** linhas de outros bastões, que não mandam código, continuam aceitas sem conferência.
 
-**Como foi conferido:** 136 testes (2 só rodam no macOS), em Linux, com uma porta serial simulada que manda os mesmos bytes do bastão real.
+**Como foi conferido:** 137 testes (2 só rodam no macOS), em Linux, com uma porta serial simulada que manda os mesmos bytes do bastão real.
 
 **Falta conferir:** no Mac, com o bastão real no cabo e por Bluetooth, antes de gerar a versão.

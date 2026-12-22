@@ -57,7 +57,7 @@ inventario/
     ├── inicio.py          tela de carregamento; só pergunta se houver algo a decidir (TelaInicial)
     ├── janela_principal.py App: monta a janela e coordena tudo
     ├── lateral.py         barra lateral: as oito tarefas, a situação do bastão e "Mais opções"
-    ├── componentes.py     peças comuns: Cabecalho, Acoes, Segmentos, SeletorDeCor, Resultado, PainelLeitura
+    ├── componentes.py     peças comuns: Cabecalho, MenuMais, Acoes, Segmentos, SeletorDeCor, Resultado, PainelLeitura
     ├── tema.py            cores, sons, textos de cada resultado, tabela padrão
     ├── util.py            datas, abrir no Finder, tocar som, escolher CSV
     ├── abas/              páginas do Estoque: estoque (Entrada, Saída e Conferência), cadastro (Brincos),
@@ -219,6 +219,8 @@ Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos n
 `App.paginas` liga o nome de cada página ao quadro dela, e `App.abrir(nome)` põe a página na tela, marca a linha na barra lateral e guarda a escolha em `config.json` (`pagina`). Entrada, Saída e Conferência são **o mesmo quadro** (`TelaEstoque`): o que muda é o modo. Uma página pode ter `focar()`, chamado ao abrir, para o cursor já ficar no campo certo.
 
 As páginas `resultado`, `fazendas`, `historico` e `monitor` não têm linha na barra: chega-se a elas pelas outras páginas ou por "Mais opções".
+
+`Cabecalho.mais` é o botão "•••" da página: cada item diz se está visível, e o botão some quando não há nenhum. `tema.arrumar` tira da tabela as colunas sem valor e, onde pedido, a própria tabela vazia.
 
 `Acoes` (em `componentes.py`) guarda os botões de um cabeçalho ou de uma lista e só mostra os que servem naquele momento.
 

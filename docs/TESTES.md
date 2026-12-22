@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **136 testes** e leva cerca de 10 segundos.
+A suíte tem **137 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -105,7 +105,8 @@ A suíte tem **136 testes** e leva cerca de 10 segundos.
 | `test_faixa_com_letras_na_frente` (em `test_identificacao.py`) | faixas com letras na frente, com e sem zeros, e final sem repetir a letra |
 | `test_faixa_simples_e_com_zeros_a_esquerda`, `test_faixas_invalidas_explicam_o_motivo` (em `test_identificacao.py`) | geração da faixa de números e os motivos de recusa |
 | `test_cmd_q_passa_pelo_fechamento_normal` | o comando de sair do macOS (Cmd+Q, Dock) chama o fechamento normal do programa |
-| `test_continuar_a_sessao_anterior` | o botão só aparece sem sessão aberta e reabre a última daquele modo; as leituras novas entram nela |
+| `test_so_fica_na_tela_o_que_serve_agora` | lista vazia, contador zerado, lote e local, cores e colunas sem valor ficam fora da tela até terem uso |
+| `test_continuar_a_sessao_anterior` | o item do menu só aparece sem sessão aberta e reabre a última daquele modo; as leituras novas entram nela |
 | `test_apagar_desfaz_a_leitura` | apagar o último e o selecionado; brinco criado pela leitura sai do cadastro; saída apagada devolve o brinco ao estoque com os dados de antes |
 | `test_leitura_corrompida_avisa_e_nao_grava` | leitura recusada avisa em todas as telas, não grava nada e não abre sessão |
 | `test_barra_lateral_diz_que_e_pelo_cabo` | a barra lateral diz quando a conexão é pelo cabo |

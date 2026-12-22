@@ -14,8 +14,8 @@ class AbaFazendas(ttk.Frame):
     def __init__(self, pai, app):
         super().__init__(pai, padding=(tema.ESPACO, 20))
         self.app = app
-        cab = Cabecalho(self, "Fazendas", "Para mudar um animal de fazenda, use Transferir.")
-        cab.acoes.botao("Voltar para Animais", lambda: app.abrir("animais"))
+        cab = Cabecalho(self, "Fazendas")
+        cab.acoes.botao("Voltar", lambda: app.abrir("animais"))
         self.bt_editar = cab.acoes.botao("Editar", self.editar, visivel=False)
         cab.acoes.botao("Nova fazenda", self.nova, "Principal.TButton")
         self.tv = tema.criar_tabela(self, ("Fazenda", "Município", "Animais", "Observação"), (240, 200, 100, 360))

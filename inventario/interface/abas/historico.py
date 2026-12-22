@@ -1,5 +1,6 @@
 """Página "Sessões anteriores": ver o resultado, o relatório, ou continuar uma sessão antiga."""
 
+import re
 from tkinter import messagebox, ttk
 
 from inventario.interface import tema
@@ -14,12 +15,12 @@ class AbaHistorico(ttk.Frame):
     def __init__(self, pai, app):
         super().__init__(pai, padding=(tema.ESPACO, 20))
         self.app = app
-        cab = Cabecalho(self, "Sessões anteriores", "Cada entrada, saída ou conferência que você já fez.")
+        cab = Cabecalho(self, "Sessões anteriores")
         self.acoes = cab.acoes                  # só aparecem com uma sessão selecionada
-        self.bt_continuar = self.acoes.botao("Continuar esta sessão", self.continuar, visivel=False)
-        self.bt_relatorio = self.acoes.botao("Ver relatório", self.relatorio, visivel=False)
-        self.bt_resultado = self.acoes.botao("Ver o que faltou", self.resultado, visivel=False)
-        self.tv = tema.criar_tabela(self, ("Data", "Tipo", "Nome", "Brincos", "Situação"), (150, 120, 300, 90, 120))
+        self.bt_ver = self.acoes.botao("Ver", self.ver, visivel=False)
+        self.bt_continuar = cab.mais.item("Continuar esta sessão", self.continuar, visivel=False)
+        self.bt_relatorio = cab.mais.item("Ver relatório", self.relatorio, visivel=False)
+        self.tv = tema.criar_tabela(self, ("Data", "Tipo", "Brincos", "Nome", "Situação"), (170, 140, 100, 300, 130))
         self.tv.bind("<<TreeviewSelect>>", lambda e: self._selecao_mudou())
         self.tv.bind("<Double-1>", lambda e: self.ver())
 
@@ -29,9 +30,11 @@ class AbaHistorico(ttk.Frame):
         for s in self.app.db.listar_sessoes():
             modo = s["modo"] or "conferencia"
             self._modos[s["id"]] = modo
-            nome = s["nome"] + (f"  ·  {s['local']}" if s["local"] else "")
-            linhas.append((str(s["id"]), (data_br(s["inicio"]), tema.MODOS.get(modo, ("", "?"))[1], nome, s["animais"],
-                                          "Finalizada" if s["fim"] else "Em andamento"), ()))
+            tipo = tema.MODOS.get(modo, ("", "?"))[1]
+            nome = "" if re.fullmatch(rf"{tipo} \d\d/\d\d/\d{{4}}( \d\d:\d\d)?", s["nome"]) else s["nome"]
+            linhas.append((str(s["id"]), (data_br(s["inicio"]), tipo, s["animais"],
+                                          "  ·  ".join(p for p in (nome, s["local"]) if p),
+                                          "" if s["fim"] else "Em andamento"), ()))
         tema.preencher(self.tv, linhas)
         self._selecao_mudou()
 
@@ -41,9 +44,9 @@ class AbaHistorico(ttk.Frame):
 
     def _selecao_mudou(self):
         sid = self._selecionada()
-        self.acoes.mostrar(self.bt_continuar, sid is not None)
-        self.acoes.mostrar(self.bt_relatorio, sid is not None)
-        self.acoes.mostrar(self.bt_resultado, sid is not None and self._modos[sid] == "conferencia")
+        self.acoes.mostrar(self.bt_ver, sid is not None)
+        self.bt_continuar.mudar(visivel=sid is not None)
+        self.bt_relatorio.mudar(visivel=sid is not None and self._modos[sid] == "conferencia")
 
     def ver(self):
         """Duplo clique: só mostra. Nunca reabre a sessão."""

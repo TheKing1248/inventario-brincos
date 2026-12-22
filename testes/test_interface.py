@@ -49,7 +49,7 @@ class TestInterface(unittest.TestCase):
         self.assertIn("ADICIONADO", self.ler("901025000000001"))
         self.assertIn("Já lido", self.ler("901025000000001"))
         self.assertEqual(app.painel.lbl_contador.cget("text"), "1")
-        self.assertIn("1 em estoque", app.painel.lbl_contador_txt.cget("text"))
+        self.assertEqual(app.painel.lbl_contador_txt.cget("text"), "adicionados")
 
         app.abrir("saida")
         self.assertIn("REMOVIDO", self.ler("901025000000001"))
@@ -67,7 +67,7 @@ class TestInterface(unittest.TestCase):
         app = self.app
         app.abrir("entrada")
         t = app.tela_estoque
-        self.assertIn("entra no estoque", t.cab.lbl_frase.cget("text"))
+        self.assertEqual(t.cab.lbl_titulo.cget("text"), "Entrada")
         for tecla in ("<Return>", "<KP_Enter>", "<F4>", "<Command-z>", "<Down>", "<Right>", "<Up>", "<Left>"):
             self.assertTrue(t.ent.bind(tecla), tecla)
         self.assertEqual(t.cores.passo(1), "break", "a seta não pode mexer no cursor do campo")
@@ -337,21 +337,48 @@ class TestInterface(unittest.TestCase):
         self.assertLess(tema._chave_de_ordem("9"), tema._chave_de_ordem("10"))
         self.assertLess(tema._chave_de_ordem("31/01/2026 10:00"), tema._chave_de_ordem("01/02/2026 09:00"))
 
+    def test_so_fica_na_tela_o_que_serve_agora(self):
+        app = self.app
+        app.abrir("entrada")
+        t = app.tela_estoque
+        self.assertFalse(t.tv.master.winfo_manager(), "sem leituras, nem a lista aparece")
+        self.assertEqual(app.painel.lbl_contador.cget("text"), "")
+        self.assertFalse(t.campos_entrada.winfo_manager(), "lote e local ficam recolhidos")
+        t.bt_opcoes.invoke()
+        self.assertTrue(t.campos_entrada.winfo_manager())
+        t.cb_ent_lote.set("Dez/26")
+        t.bt_opcoes.invoke()
+        self.assertEqual(t.bt_opcoes.cget("text"), "Lote Dez/26", "recolhido, diz o lote que está valendo")
+        self.assertEqual(app.config["entrada_lote"], "Dez/26")
+        self.assertEqual(sum(bool(w.winfo_manager()) for w in t.cores.amostras.values()), 1, "só a cor escolhida")
+        t.cores.clicar("Amarelo")
+        self.assertEqual(sum(bool(w.winfo_manager()) for w in t.cores.amostras.values()), 9)
+        t.cores.clicar("Verde")
+        self.assertEqual((t.cor, sum(bool(w.winfo_manager()) for w in t.cores.amostras.values())), ("Verde", 1))
+        self.ler("901025000000071")
+        self.assertTrue(t.tv.master.winfo_manager())
+        self.assertEqual(t.tv["displaycolumns"], ("Brinco",), "deu certo: não precisa de texto ao lado")
+        self.ler("901025000000071")
+        app.abrir("brincos")
+        colunas = app.aba_cadastro.tv["displaycolumns"]
+        self.assertIn("Lote", colunas)
+        self.assertNotIn("Local", colunas, "coluna sem nenhum valor não aparece")
+
     def test_continuar_a_sessao_anterior(self):
         app = self.app
         bt = app.tela_estoque.bt_retomar
         app.abrir("entrada")
-        self.assertFalse(bt.winfo_manager(), "sem nenhuma sessão ainda, não há o que continuar")
+        self.assertFalse(bt.visivel, "sem nenhuma sessão ainda, não há o que continuar")
         self.ler("901025000000071")
         self.ler("901025000000072")
         sid = app.sessao_id
-        self.assertFalse(bt.winfo_manager(), "com sessão aberta o botão não aparece")
+        self.assertFalse(bt.visivel, "com sessão aberta o botão não aparece")
         app.finalizar_sessao()
         self.assertIsNone(app.sessao_id)
-        self.assertTrue(bt.winfo_manager())
-        self.assertIn("2 brincos", bt.cget("text"))
+        self.assertTrue(bt.visivel)
+        self.assertIn("2 brincos", bt.texto)
         app.abrir("conferencia")
-        self.assertFalse(bt.winfo_manager(), "a anterior é de outro modo")
+        self.assertFalse(bt.visivel, "a anterior é de outro modo")
         app.abrir("entrada")
         bt.invoke()
         self.assertEqual(app.sessao_id, sid)

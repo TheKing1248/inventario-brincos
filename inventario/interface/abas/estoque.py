@@ -12,30 +12,17 @@ lista do que foi lido e o apagar. O que muda de um modo para o outro é o títul
 """
 
 import tkinter as tk
-from datetime import datetime
 from tkinter import ttk
 
 from inventario import estoque
 from inventario import identificacao as ID
 from inventario.interface import tema
-from inventario.interface.componentes import (Cabecalho, PainelLeitura, Segmentos, SeletorDeCor, Acoes,
+from inventario.interface.componentes import (Cabecalho, PainelLeitura, Segmentos, SeletorDeCor, Acoes, dica,
                                               em_maiusculas, ligar_desfazer, ligar_enter)
 from inventario.interface.dialogos.lote import JanelaLote
-from inventario.interface.util import data_br
 
-FRASES = {
-    "entrada": "Cada brinco lido entra no estoque.",
-    "saida": "Cada brinco lido sai do estoque.",
-    "conferencia": "Leia todos os brincos. Ao finalizar, você vê o que está faltando.",
-}
 # resultados de leitura que contam como "feito" no resumo de um lote
 COM_EFEITO = (estoque.ADICIONADO, estoque.READICIONADO, estoque.REMOVIDO, estoque.ENCONTRADO)
-
-
-def hora_ou_data(texto):
-    """Só a hora para o que é de hoje; data e hora para o resto."""
-    br = data_br(texto)
-    return br[-5:] if (texto or "").startswith(f"{datetime.now():%Y-%m-%d}") else br
 
 
 class TelaEstoque(ttk.Frame):
@@ -48,7 +35,8 @@ class TelaEstoque(ttk.Frame):
         self.janela_lote = None
 
         self.cab = Cabecalho(self, "")
-        self.bt_retomar = self.cab.acoes.botao("", app.retomar_ultima_sessao, visivel=False)
+        self.bt_lote = self.cab.mais.item("Inserir vários em sequência…  (F4)", self.abrir_lote)
+        self.bt_retomar = self.cab.mais.item("", app.retomar_ultima_sessao, visivel=False)
         self.bt_relatorio = self.cab.acoes.botao("Ver relatório", app.relatorio_da_finalizada, visivel=False)
         self.bt_finalizar = self.cab.acoes.botao("Finalizar", app.finalizar_sessao, "Principal.TButton", visivel=False)
 
@@ -57,20 +45,21 @@ class TelaEstoque(ttk.Frame):
         self.opcoes.pack(fill="x")
         lotes, locais = app.db.lotes_e_locais()
         self.op_entrada = ttk.Frame(self.opcoes)
-        ttk.Label(self.op_entrada, text="Lote").pack(side="left", padx=(0, 6))
-        self.cb_ent_lote = ttk.Combobox(self.op_entrada, width=16, values=lotes)
+        self.bt_opcoes = ttk.Button(self.op_entrada, style="Link.TButton", takefocus=0, command=self.alternar_opcoes)
+        self.bt_opcoes.pack(side="left")
+        campos = self.campos_entrada = ttk.Frame(self.op_entrada)       # só aparecem ao clicar no resumo
+        ttk.Label(campos, text="Lote").pack(side="left", padx=(0, 6))
+        self.cb_ent_lote = ttk.Combobox(campos, width=16, values=lotes)
         self.cb_ent_lote.set(cfg.get("entrada_lote", ""))
         self.cb_ent_lote.pack(side="left", padx=(0, 18))
-        ttk.Label(self.op_entrada, text="Local").pack(side="left", padx=(0, 6))
-        self.cb_ent_local = ttk.Combobox(self.op_entrada, width=16, values=locais)
+        ttk.Label(campos, text="Local").pack(side="left", padx=(0, 6))
+        self.cb_ent_local = ttk.Combobox(campos, width=16, values=locais)
         self.cb_ent_local.set(cfg.get("entrada_local", ""))
         self.cb_ent_local.pack(side="left", padx=(0, 10))
-        ttk.Label(self.op_entrada, text="opcionais", style="Discreto.TLabel").pack(side="left")
         for cb in (self.cb_ent_lote, self.cb_ent_local):
             cb.bind("<<ComboboxSelected>>", lambda e: app.salvar_config())
             cb.bind("<FocusOut>", lambda e: app.salvar_config())
         self.op_saida = ttk.Frame(self.opcoes)
-        ttk.Label(self.op_saida, text="Motivo").pack(side="left", padx=(0, 10))
         self.cb_motivo = Segmentos(self.op_saida, [(m, m.capitalize()) for m in estoque.MOTIVOS_SAIDA],
                                    cfg.get("motivo_saida", "removido"), app.salvar_config)
         self.cb_motivo.pack(side="left")
@@ -82,12 +71,10 @@ class TelaEstoque(ttk.Frame):
         # ---- sem bastão: digitar ----
         linha = ttk.Frame(self)
         linha.pack(fill="x")
-        ttk.Label(linha, text="Sem bastão, digite:").pack(side="left", padx=(0, 10))
-        self.bt_lote = ttk.Button(linha, text="Vários em sequência…", command=self.abrir_lote, takefocus=0)
-        self.bt_lote.pack(side="right")
         self.var_numero = tk.StringVar()
         em_maiusculas(self.var_numero)
-        self.ent = ttk.Entry(linha, textvariable=self.var_numero, font=tema.fonte(18, "bold"), width=11)
+        self.ent = ttk.Entry(linha, textvariable=self.var_numero, font=tema.fonte(18, "bold"), width=18)
+        dica(self.ent, self.var_numero, "Digitar número")
         self.ent.pack(side="left", padx=(0, 14))
         self.cores = SeletorDeCor(linha, cfg.get("rapido_cor"), self._cor_mudou)
         self.cores.pack(side="left")
@@ -95,13 +82,12 @@ class TelaEstoque(ttk.Frame):
         # ---- o que foi lido ----
         cab = ttk.Frame(self)
         cab.pack(fill="x", pady=(18, 6))
-        self.lbl_lista = ttk.Label(cab, text="Lidos agora", style="Secao.TLabel")
-        self.lbl_lista.pack(side="left")
         self.acoes = Acoes(cab)
         self.acoes.pack(side="right")
-        self.bt_abrir = self.acoes.botao("Editar cadastro", lambda: app.editar_selecionado(self.tv), visivel=False)
-        self.bt_apagar = self.acoes.botao("Apagar último", self.apagar, visivel=False)
-        self.tv = tema.criar_tabela(self, ("Brinco", "Resultado", "Hora"), (260, 420, 140))
+        self.bt_abrir = self.acoes.botao("Editar cadastro", lambda: app.editar_selecionado(self.tv), estilo="Link.TButton",
+                                          visivel=False)
+        self.bt_apagar = self.acoes.botao("Apagar último", self.apagar, "Link.TButton", visivel=False)
+        self.tv = tema.criar_tabela(self, ("Brinco", "Resultado"), (300, 520), titulos=False, so_com_linhas=True)
         self.tv.bind("<<TreeviewSelect>>", lambda e: self._botoes_da_lista())
         self.tv.bind("<Double-1>", lambda e: app.editar_selecionado(self.tv))
         self.tv.bind("<Escape>", lambda e: self.limpar_selecao())
@@ -132,7 +118,8 @@ class TelaEstoque(ttk.Frame):
     def modo_mudou(self):
         """Troca título, frase e opção conforme o modo escolhido na barra lateral."""
         modo = self.app.var_modo.get()
-        self.cab.mudar(tema.MODOS[modo][0], FRASES[modo])
+        self.cab.mudar(tema.MODOS[modo][0], "")
+        self.alternar_opcoes(False)
         for f in (self.op_entrada, self.op_saida):
             f.pack_forget()
         opcao = {"entrada": self.op_entrada, "saida": self.op_saida}.get(modo)
@@ -141,6 +128,20 @@ class TelaEstoque(ttk.Frame):
             opcao.pack(side="left")
         else:
             self.opcoes.pack_forget()       # sem isto, a faixa vazia guardaria a altura da opção anterior
+
+    def alternar_opcoes(self, abrir=None):
+        """Lote e local da Entrada: recolhidos num resumo de uma linha, que sempre diz o que está valendo."""
+        abrir = not self.campos_entrada.winfo_manager() if abrir is None else abrir
+        if abrir:
+            self.campos_entrada.pack(side="left", before=self.bt_opcoes)
+            self.bt_opcoes.config(text="Pronto")
+            return
+        if self.campos_entrada.winfo_manager():
+            self.app.salvar_config()
+        self.campos_entrada.pack_forget()
+        lote, local = self.cb_ent_lote.get().strip(), self.cb_ent_local.get().strip()
+        self.bt_opcoes.config(text="  ·  ".join(p for p in (lote and f"Lote {lote}", local) if p)
+                              or "Pôr lote e local")
 
     def atualizar(self):
         app = self.app
@@ -152,22 +153,20 @@ class TelaEstoque(ttk.Frame):
             res = tema.RESULTADOS.get(l["resultado"] or "")
             texto = res[2] if res else ("" if l["cadastrado"] else "NÃO CADASTRADO")
             estilo = res[3] if res else ("" if l["cadastrado"] else "novo")
-            conteudo.append((l["tag"], (ID.formatar(l["tag"]), texto, hora_ou_data(l["ultima"])),
+            if l["resultado"] in COM_EFEITO:
+                texto = estilo = ""             # deu certo: só o que saiu do normal leva texto e cor
+            conteudo.append((l["tag"], (ID.formatar(l["tag"]), texto),
                              (estilo,) if estilo else ()))
         tema.preencher(self.tv, conteudo)
 
         feitos = sum(1 for l in linhas if l["resultado"] in estoque.EFEITO_DO_MODO[modo])
-        em_estoque = app.db.em_estoque()
-        self.painel.contador(feitos, f"de {em_estoque} conferidos" if modo == "conferencia"
-                             else f"{tema.MODOS[modo][2]}\n{em_estoque} em estoque")
-        s = app.db.sessao(sid) if sid else None
-        self.lbl_lista.config(text=f"Lidos: {len(linhas)}" + (f"  ·  {s['nome']}" if s else ""))
+        self.painel.contador(feitos, f"de {app.db.em_estoque()}" if modo == "conferencia" else tema.MODOS[modo][2])
         lotes, locais = app.db.lotes_e_locais()
         self.cb_ent_lote["values"], self.cb_ent_local["values"] = lotes, locais
 
         ultima = None if app.sessao_id else app.ultima_sessao(modo)
-        self.bt_retomar.config(text=f"Continuar a anterior ({ultima['animais']} brincos)" if ultima else "")
-        self.cab.acoes.mostrar(self.bt_retomar, ultima is not None)
+        self.bt_retomar.mudar(f"Continuar a anterior ({ultima['animais']} brincos)" if ultima else "",
+                              visivel=ultima is not None)
         self.cab.acoes.mostrar(self.bt_relatorio, app.finalizada is not None and sid is None)
         self.cab.acoes.mostrar(self.bt_finalizar, sid is not None)
         self._botoes_da_lista()
