@@ -484,3 +484,27 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 146 testes (1 pulado aqui, por só valer onde há instaladores), em Linux, com uma porta serial simulada que manda os mesmos bytes do bastão real.
 
 **Falta conferir:** no Mac, com o bastão real no cabo e por Bluetooth, antes de gerar a versão.
+
+## 36. Programa também no Windows e no Linux (22/12/2026)
+
+**Pedido:** o programa do computador rodar no Windows e no Linux, além do macOS, com as instruções na página inicial do repositório. Sem gerar instaladores.
+
+**O que impedia:**
+- a lista de dependências pedia bibliotecas do macOS em qualquer sistema, e a instalação parava com erro;
+- a trava de "programa já aberto", o fechamento a pedido do sistema e o cabo USB usavam recursos que o Windows não tem;
+- no Linux, o cabo USB era procurado com o nome que a porta tem no Mac;
+- só havia som no Mac.
+
+**O que mudou:**
+- `requirements.txt` separa o que é de cada sistema, sempre com versões fixas. No macOS, a lista continua igual;
+- a porta do cabo ficou em `porta_unix.py` e `porta_windows.py`; o resto da leitura é um código só. O Windows usa a biblioteca `pyserial`;
+- atalhos `iniciar-windows.bat` e `iniciar-linux.sh`, que preparam tudo na primeira vez, como o do Mac;
+- sons do próprio Windows e do próprio Linux;
+- o botão "Mostrar no Finder" virou "Mostrar na pasta";
+- as regras, o banco e a aparência não mudaram.
+
+**Como foi conferido:** o GitHub passou a rodar, a cada alteração, os testes e a janela de verdade nos três sistemas (`ferramentas/conferir_janela.py`).
+
+**Problema encontrado no Windows:** com o banco estragado, "Restaurar um backup…" falhava. O programa ainda segurava o arquivo ruim, e o Windows não deixa trocar um arquivo aberto. Agora o banco que não abre é largado na hora.
+
+**Falta conferir:** o bastão real no Windows e no Linux, por Bluetooth e pelo cabo. No Mac, o cabo com esta versão.

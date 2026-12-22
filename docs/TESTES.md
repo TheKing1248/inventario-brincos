@@ -11,9 +11,19 @@ Para ver o nome de cada teste, acrescente `-v`.
 Os testes **nunca mexem nos dados reais**:
 - `testes/__init__.py` aponta a pasta de dados (`INVENTARIO_DADOS`) para uma pasta temporária;
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
-- sons e a abertura de arquivos no Finder são simulados.
+- sons e a abertura de arquivos no gerenciador de arquivos são simulados.
 
-A suíte tem **146 testes** e leva cerca de 10 segundos.
+A suíte tem **150 testes** e leva cerca de 10 segundos.
+
+## Nos três sistemas
+
+A cada alteração, o GitHub roda a suíte no Windows, no Linux e no macOS (`.github/workflows/testes.yml`). Em cada um também abre a janela de verdade, com `ferramentas/conferir_janela.py`: espera a tela aparecer, grava um brinco numa pasta de dados vazia, confere se ele apareceu e fecha. Para fazer isso no seu computador:
+
+```bash
+.venv/bin/python ferramentas/conferir_janela.py
+```
+
+Alguns testes só valem num sistema e são pulados nos outros. Nenhum deles tem o bastão: Bluetooth e cabo reais precisam ser testados à mão.
 
 ## O que é coberto
 
@@ -36,6 +46,7 @@ A suíte tem **146 testes** e leva cerca de 10 segundos.
 | `test_le_recusa_e_percebe_o_cabo_saindo` | leitura boa, leitura corrompida, cabo retirado; nenhum byte é enviado ao bastão |
 | `test_so_usa_o_cabo_depois_de_ligar_e_larga_ao_desligar` / `test_porta_que_nao_abre_avisa_uma_vez_so` | quando a porta é usada e o aviso de falha |
 | `test_so_a_porta_do_conversor_do_bastao` / `test_sem_conseguir_conferir_nao_abre_porta_nenhuma` | outros aparelhos seriais não são abertos |
+| `test_no_linux_so_a_porta_do_conversor_do_bastao` / `TestPortaWindows` | o mesmo no Linux; no Windows, também a leitura e a saída do cabo |
 | `TestLeitorBastao` (6 testes) | a mesma leitura pelos dois caminhos vale uma; a situação mostrada com cabo e Bluetooth juntos |
 
 ### `test_estoque.py`: regras dos modos
