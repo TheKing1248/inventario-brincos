@@ -439,16 +439,19 @@ TELAS.manejo = () => {
     abrirLocal(iatf ? iatf.nome : nome, (fechar) => {
       let dia = iatf?.proxima;
       const erro = h("div.erro", { hidden: true, role: "alert" }), previsao = h("p");
+      // a última etapa é a inseminação
+      const daInseminacao = iatf ? [campo("Sêmen ou touro", "semen", "", { sugestoes: d.semens }), campo("Inseminador", "inseminador", "", { sugestoes: d.inseminadores })] : [];
       const etapas = iatf && trilho([], null, (e) => { dia = e; mostrarEtapa(); });
       function mostrarEtapa() {
         etapas.mudar(iatf.etapas.map((e) => [e.dia, `D${e.dia}`]), dia);
         const e = iatf.etapas.find((x) => x.dia === dia);
+        for (const c of daInseminacao) c.hidden = dia !== iatf.etapas.at(-1).dia;
         previsao.textContent = e.feita ? `Feito em ${e.feita}: ${e.animais}${dia ? ` de ${e.esperados}` : ""}. O que passar agora soma.` : `Previsto para ${e.prevista}.`;
       }
       if (iatf) mostrarEtapa();
       const produto = (r) => campo(r, "produto", "", { sugestoes: d.produtos[tipo] }), dose = campo("Dose (opcional)", "dose", "", { sugestoes: d.doses }), inteira = { classe: ".inteira" };
       const campos = {
-        iatf: () => iatf ? [produto("Produto (opcional)"), dose] : [campo("Dias das etapas", "dias", d.dias), campo("Dia do D0", "data", d.hoje), produto("Produto (opcional)"), dose],
+        iatf: () => iatf ? [daInseminacao, produto("Produto (opcional)"), dose] : [campo("Dias das etapas", "dias", d.dias), campo("Dia do D0", "data", d.hoje), produto("Produto (opcional)"), dose],
         remedio: () => [produto("Remédio"), dose, campo("Para quê (opcional)", "motivo", "", { ...inteira, sugestoes: d.motivos })],
         vacina: () => [produto("Vacina"), dose],
         cura: () => [campo("O que foi curado", "motivo", "", { sugestoes: d.motivos, dica: "umbigo, bicheira…" }), produto("Produto (opcional)")],

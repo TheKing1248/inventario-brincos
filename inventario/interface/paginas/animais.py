@@ -14,7 +14,8 @@ from inventario.interface.paginas.fazendas import abrir_animal
 log = logging.getLogger("inventario.app")
 
 COLUNAS_DA_PLANILHA = ("animal", "chip", "brinco numerado", "marca de fogo", "sexo", "raça", "categoria", "fazenda",
-                       "pasto", "lote", "nascimento", "pelagem", "origem", "nome", "situação", "observação")
+                       "pasto", "lote", "nascimento", "pelagem", "origem", "nome", "número no Fertili",
+                       "situação", "observação")
 
 
 class Animais(Pagina):
@@ -72,5 +73,5 @@ class Animais(Pagina):
         exportar_csv(caminho, COLUNAS_DA_PLANILHA, [
             (a["id"], numero(a["chip"]), numero(a["visual"]), a["marca_fogo"], R.SEXOS.get(a["sexo"], ""), a["raca"],
              a["categoria"], a["fazenda"] or "", a["pasto"], a["lote"], a["nascimento"], a["pelagem"], a["origem"],
-             a["nome"], a["situacao"], a["observacao"]) for a in self._animais()])
+             a["nome"], a["numero_fertili"], a["situacao"], a["observacao"]) for a in self._animais()])
         self.app.avisar("Planilha salva")

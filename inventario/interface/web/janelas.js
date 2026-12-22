@@ -168,7 +168,7 @@ JANELAS.animal = (d, j) => {
   const titulo = h("h2"), direita = h("div"), s = d.sugestoes, c = d.campos;
   let aba = "tempo";
   const rotulos = [["marca_fogo", "Marca de fogo"], ["nome", "Nome"], ["sexo", "Sexo", { opcoes: [["", ""], ...d.sexos] }], ["categoria", "Categoria", { sugestoes: s.categoria }], ["raca", "Raça", { sugestoes: s.raca }], ["pelagem", "Pelagem"],
-    ["nascimento", "Nascimento ou idade", { dica: "03/2025 ou 8 meses" }], ["origem", "Origem", { sugestoes: s.origem }], ["pasto", "Pasto", { sugestoes: s.pasto }], ["lote", "Lote", { sugestoes: s.lote }], ["observacao", "Observação", { classe: ".inteira" }]];
+    ["nascimento", "Nascimento ou idade", { dica: "03/2025 ou 8 meses" }], ["origem", "Origem", { sugestoes: s.origem }], ["pasto", "Pasto", { sugestoes: s.pasto }], ["lote", "Lote", { sugestoes: s.lote }], ["numero_fertili", "Número no Fertili"], ["observacao", "Observação"]];
   const ABAS = [["tempo", "Linha do tempo"], ["manejos", "Manejos"], ["fazendas", "Fazendas"], ["brincos", "Brincos"]];
   const abas = trilho(ABAS, aba, (a) => { aba = a; desenhar(); });
   const corpo = h("div", { style: "margin-top:20px" });

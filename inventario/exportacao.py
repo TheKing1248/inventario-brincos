@@ -29,8 +29,9 @@ log = logging.getLogger("inventario.app")
 SOMAS = "SHA256SUMS.txt"
 QUEM = ("animal", "chip", "brinco", "cor do brinco", "marca de fogo")
 PERFIL = ("sexo", "categoria", "nascimento", "idade", "idade em meses", "raça", "pelagem", "nome", "origem", "fazenda",
-          "pasto", "lote", "situação", "observação")
-MANEJOS = ("data", "manejo", "nome", "protocolo", "etapa", "produto", "dose", "motivo", "observação")
+          "pasto", "lote", "número no Fertili", "situação", "observação")
+MANEJOS = ("data", "manejo", "nome", "protocolo", "etapa", "produto", "dose", "motivo", "sêmen", "inseminador",
+           "observação")
 
 
 def _data(iso):
@@ -50,11 +51,11 @@ def tabelas(banco):
         meses = idade.meses(a["nascimento"])
         perfis.append((*_quem(a), R.SEXOS.get(a["sexo"], ""), a["categoria"], a["nascimento"],
                        idade.por_extenso(a["nascimento"]), "" if meses is None else meses, a["raca"], a["pelagem"],
-                       a["nome"], a["origem"], a["fazenda"] or "", a["pasto"], a["lote"], a["situacao"], a["observacao"]))
+                       a["nome"], a["origem"], a["fazenda"] or "", a["pasto"], a["lote"], a["numero_fertili"], a["situacao"], a["observacao"]))
         for m in reversed(M.do_animal(banco, a["id"])):
             manejos.append((*_quem(a), _data(m["data"]), M.TIPOS[m["tipo"]], m["nome"], m["protocolo"] or "",
                             f"D{m['dia']}" if m["dia"] is not None else "", m["produto"], m["dose"], m["motivo"],
-                            m["observacao"]))
+                            m["semen"], m["inseminador"], m["observacao"]))
         inseminacoes += [(a, i) for i in reversed(M.iatf_do_animal(banco, a["id"]))]
     dias = sorted({d for _a, i in inseminacoes for d, _data_feita in i["etapas"]})
     return {"animais.csv": (QUEM + PERFIL, perfis), "manejos.csv": (QUEM + MANEJOS, manejos),

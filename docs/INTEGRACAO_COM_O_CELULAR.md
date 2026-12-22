@@ -63,14 +63,14 @@ A versão 4 só acrescentou campos. O arquivo de volta da versão 3 continua ace
 | `iatfs[]` | as que estão em andamento: `chave`, `nome`, `dias` (`[0, 8, 10]`), `d0` e `etapas`: `{"0": [números dos animais], "8": […]}` |
 | `manejos_do_animal` | `{"número do animal": [{"data", "texto"}]}`, os 20 últimos |
 | `manejos_recebidos` | as chaves de todos os manejos que estão aqui |
-| `sugestoes` | `produtos` por tipo, `doses`, `motivos` e `nomes` já usados |
+| `sugestoes` | `produtos` por tipo, `doses`, `motivos`, `nomes`, `semens` e `inseminadores` já usados |
 
 **Volta**
 
 | Campo | Conteúdo |
 |---|---|
 | `iatfs[]` | `chave`, `nome`, `dias`, `d0`. Só é preciso mandar as que começaram no celular |
-| `manejos[]` | `chave`, `tipo` (`iatf`, `remedio`, `vacina`, `cura`, `outro`), `nome`, `produto`, `dose`, `motivo`, `observacao`, `iatf` (a chave) e `dia` se for IATF, `fazenda`, `fazenda_nova`, `categoria` (dos animais sem perfil), `data`, `inicio`, `fim`, `animais` |
+| `manejos[]` | `chave`, `tipo` (`iatf`, `remedio`, `vacina`, `cura`, `outro`), `nome`, `produto`, `dose`, `motivo`, `semen` e `inseminador` (só na última etapa da IATF), `observacao`, `iatf` (a chave) e `dia` se for IATF, `fazenda`, `fazenda_nova`, `categoria` (dos animais sem perfil), `data`, `inicio`, `fim`, `animais` |
 | `manejos[].animais[]` | `chip`, `visual`, `marca_fogo`, `animal`, `linha_do_bastao`, `feito_em` |
 | `perfis[]` | `chip`, `visual`, `marca_fogo`, `animal`, `categoria`, `sexo`, `nascimento`, `raca`, `alterado_em` |
 

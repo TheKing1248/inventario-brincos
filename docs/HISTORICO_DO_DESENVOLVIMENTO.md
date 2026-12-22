@@ -613,3 +613,20 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 203 testes (1 pulado), em Linux.
 
 **Falta conferir:** com o aplicativo, que ainda não tem a tela de manejo.
+
+## 44. Análise do Fertili 360 e os primeiros campos da ponte (22/12/2026)
+
+**Pedido:** ver o que o Fertili 360 pede, para o programa servir de controle: captar os dados, confrontar com o Fertili e preparar os lançamentos.
+
+**O que se viu:** a importação de lá é uma grade para colar blocos de planilha, com uma tela por tipo de manejo. A exportação sai em CSV e Excel. As colunas estão em [MANEJO.md](MANEJO.md), seção 5. Nada foi alterado no Fertili.
+
+**O que mudou:** o perfil ganhou o **Número no Fertili**, e a última etapa da IATF ganhou **sêmen** e **inseminador**, na tela, no pacote de planilhas e na troca com o celular.
+
+**Decisões:**
+- o número do Fertili fica separado da marca de fogo, porque os dois podem ser diferentes;
+- os dois sistemas serão ligados pelo chip, que não se repete;
+- as planilhas no formato de lá esperam um teste de colagem com um animal.
+
+**Como foi conferido:** 218 testes (1 pulado), em Linux, e as telas novas em Chromium, em 1180×752 e 1000×632.
+
+**Falta:** pesagem, diagnóstico de gestação, as planilhas no formato do Fertili e o confronto.

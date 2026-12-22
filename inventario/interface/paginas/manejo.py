@@ -48,7 +48,8 @@ class Manejo(Pagina):
                     "fazenda_id": self.app.config.get("rebanho_fazenda"), "categorias": R.CATEGORIAS,
                     "produtos": {t: M.valores_usados(self.db, "produto", t) for t in M.TIPOS},
                     "doses": M.valores_usados(self.db, "dose"), "motivos": M.valores_usados(self.db, "motivo"),
-                    "nomes": M.valores_usados(self.db, "nome")}
+                    "nomes": M.valores_usados(self.db, "nome"), "semens": M.valores_usados(self.db, "semen"),
+                    "inseminadores": M.valores_usados(self.db, "inseminador")}
         m = M.manejo(self.db, self.manejo_id)
         na_etapa = m["tipo"] == M.IATF and m["dia"]
         faltam = len(M.faltando(self.db, m["id"])) if na_etapa else 0

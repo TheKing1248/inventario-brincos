@@ -52,6 +52,46 @@ class ComBanco(unittest.TestCase):
         self.assertEqual(integridade.verificar_consistencia(self.db.con), [])
 
 
+class TestDadosDoFertili(ComBanco):
+    def test_numero_no_fertili_e_procurado_e_separado_da_marca(self):
+        a = self.animal(CHIPS[0], marca_fogo="77")
+        R.corrigir_animal(self.db, a, numero_fertili="ABC 12")
+        self.assertEqual([x["id"] for x in R.buscar_animais(self.db, "abc 12")], [a])
+        self.assertEqual((R.animal(self.db, a)["marca_fogo"], R.animal(self.db, a)["numero_fertili"]), ("77", "ABC 12"))
+        cabecalho, linhas = exportacao.tabelas(self.db)["animais.csv"]
+        self.assertEqual(linhas[0][cabecalho.index("número no Fertili")], "ABC 12")
+
+    def test_semen_e_inseminador_so_na_inseminacao(self):
+        d0 = HOJE - timedelta(days=10)
+        dados = {"semen": "Touro X", "inseminador": "João"}
+        m = M.iniciar(self.db, M.IATF, self.fazenda, br(d0), **dados)
+        M.registrar_chip(self.db, m, CHIPS[0])
+        M.finalizar(self.db, m)
+        iatf = M.manejo(self.db, m)["iatf_id"]
+        for dia, esperado in ((8, ("", "")), (10, ("Touro X", "João"))):
+            m = M.iniciar(self.db, M.IATF, self.fazenda, br(d0 + timedelta(days=dia)), iatf_id=iatf, dia=dia, **dados)
+            self.assertEqual(tuple(M.manejo(self.db, m)[c] for c in dados), esperado)
+            M.registrar_chip(self.db, m, CHIPS[0])
+            M.finalizar(self.db, m)
+        self.assertIn("sêmen Touro X · inseminador João", M.descrever(M.do_animal(self.db, R.animal_do_brinco(self.db, CHIPS[0])["id"])[0]))
+        cabecalho, linhas = exportacao.tabelas(self.db)["manejos.csv"]
+        self.assertEqual([l[cabecalho.index("sêmen")] for l in linhas], ["", "", "Touro X"])
+        self.assertEqual(M.valores_usados(self.db, "inseminador"), ["João"])
+        self.integro()
+
+    def test_banco_sem_as_colunas_novas_e_atualizado(self):
+        self.db.fechar()
+        con = sqlite3.connect(self.db.caminho)
+        for tabela, coluna in (("animais", "numero_fertili"), ("manejos", "semen"), ("manejos", "inseminador")):
+            con.execute(f"ALTER TABLE {tabela} DROP COLUMN {coluna}")
+        con.commit()
+        con.close()
+        self.db = Banco(self.db.caminho)
+        self.addCleanup(self.db.fechar)
+        R.corrigir_animal(self.db, self.animal(CHIPS[0]), numero_fertili="9")
+        self.integro()
+
+
 class TestPerfil(ComBanco):
     def test_categoria_diz_o_sexo(self):
         a = R.animal(self.db, self.animal(CHIPS[0], categoria="tourinho"))

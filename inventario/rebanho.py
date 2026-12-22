@@ -41,10 +41,10 @@ NOMES_EVENTOS = {ENTRADA: "Entrada", IDENTIFICACAO: "Identificação", TRANSFERE
 
 # campos da ficha que podem ser editados (a fazenda só muda por transferência)
 CAMPOS_ANIMAL = ("marca_fogo", "nome", "sexo", "raca", "categoria", "nascimento", "pelagem", "origem",
-                 "pasto", "lote", "observacao")
+                 "pasto", "lote", "numero_fertili", "observacao")
 ROTULOS = {"marca_fogo": "marca de fogo", "nome": "nome", "sexo": "sexo", "raca": "raça", "categoria": "categoria",
            "nascimento": "nascimento", "pelagem": "pelagem", "origem": "origem", "pasto": "pasto", "lote": "lote",
-           "observacao": "observação"}
+           "numero_fertili": "número no Fertili", "observacao": "observação"}
 
 
 class ErroRebanho(ValueError):
@@ -118,10 +118,10 @@ def buscar_animais(banco, texto="", fazenda_id=None, situacao="rebanho"):
         t = f"%{texto}%"
         sem_espaco = f"%{ID.normalizar_numero(texto)}%"
         onde.append("""(a.marca_fogo LIKE ? OR a.nome LIKE ? OR a.raca LIKE ? OR a.lote LIKE ? OR a.pasto LIKE ?
-                        OR a.categoria LIKE ? OR CAST(a.id AS TEXT)=? OR EXISTS (
+                        OR a.categoria LIKE ? OR a.numero_fertili LIKE ? OR CAST(a.id AS TEXT)=? OR EXISTS (
                             SELECT 1 FROM animal_brincos ab WHERE ab.animal_id=a.id AND ab.retirado_em IS NULL
                                                               AND ab.tag LIKE ?))""")
-        params += [t, t, t, t, t, t, texto, sem_espaco]
+        params += [t, t, t, t, t, t, t, texto, sem_espaco]
     sql = _SELECT_ANIMAL + (" WHERE " + " AND ".join(onde) if onde else "") + " ORDER BY a.id DESC"
     return banco.con.execute(sql, params).fetchall()
 

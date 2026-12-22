@@ -10,7 +10,7 @@ O brinco com chip, o brinco numerado e a marca de fogo apontam para **um animal 
 
 | Manejo | O que informar |
 |---|---|
-| **IATF** | dias das etapas (já vem 0, 8, 10) e o dia do D0. Produto e dose são opcionais |
+| **IATF** | dias das etapas (já vem 0, 8, 10) e o dia do D0. Produto e dose são opcionais. Na última etapa, a inseminação, também o sêmen e o inseminador |
 | **Remédio** | o remédio. Dose e motivo são opcionais |
 | **Vacina** | a vacina. Dose é opcional |
 | **Cura** | o que foi curado: umbigo, bicheira, casco. Produto é opcional |
@@ -50,12 +50,12 @@ Cada etapa é lançada no dia em que é feita. Depois do D0, a IATF aparece na t
 | Tabela | Conteúdo |
 |---|---|
 | `iatf` | nome, dias das etapas, data do D0, quando foi encerrada |
-| `manejos` | tipo, produto, dose, motivo, observação, data; na IATF, qual protocolo e qual etapa |
+| `manejos` | tipo, produto, dose, motivo, sêmen, inseminador, observação, data; na IATF, qual protocolo e qual etapa |
 | `manejo_animais` | os animais de cada manejo, com o evento na linha do tempo |
 
 `iatf` e `manejos` têm uma `chave` própria, igual em qualquer aparelho, para a troca com o celular. A verificação de integridade confere se cada manejo está na linha do tempo do animal.
 
-**Atualização.** Um banco da versão anterior ganha as três tabelas ao ser aberto; nenhuma tabela existente muda. Antes, uma cópia fica ao lado: `inventario.db.antes-do-manejo`.
+**Atualização.** Um banco da versão anterior ganha as três tabelas ao ser aberto, e a tabela `animais` ganha a coluna `numero_fertili`. Antes, uma cópia fica ao lado: `inventario.db.antes-do-manejo`.
 
 ## 5. Levar para outro sistema
 
@@ -69,7 +69,25 @@ Em **Animais → ••• → Exportar perfis e manejos…** sai um `.zip`:
 | `SHA256SUMS.txt` | código de verificação de cada planilha |
 
 As planilhas se ligam pela coluna `animal` e trazem também chip, brinco e marca de fogo. O pacote é relido e conferido ao salvar. 
-**Fertili 360.** É o sistema de destino. Pelo [guia dele](https://fertili.com.br/docs/importar-rebanho), ele importa por planilha os bovinos (número de controle, categoria, raça, sexo, datas) e manejos antigos, como pesagem, diagnóstico e inseminação, nesta ordem: áreas, lotes, bovinos, manejos. O **número de controle** liga tudo. As colunas exatas só aparecem dentro do sistema, então a planilha no formato dele depende de um exemplo exportado de lá. O guia não cita remédios nem as etapas D0 e D8.
+
+### Fertili 360
+
+É o sistema de destino, analisado em 22/12/2026. Não foi visto botão de enviar arquivo: cada tela de importação é uma grade onde se cola o bloco copiado de uma planilha, e depois se salva.
+
+| Daqui | Tela de importação de lá | Colunas |
+|---|---|---|
+| Perfil | Importar Animais | Nome, Brinco Eletrônico, Numeração, Sexo, Idade em Meses, Data de Nascimento, Lote, Raça, pesos, Observação e outras |
+| IATF, primeira etapa | Aplicações de Implantes | Animal, Data, Observação |
+| IATF, etapa do meio | Remoções de Implantes | Animal, Data, Observação |
+| IATF, última etapa | Inseminações | Animal, Data, Sêmen, Inseminador, Muco, Marca de Bastão, Observação |
+| Remédio, vacina, cura | Manejos Sanitários | Animal, Data, Procedimento Sanitário (já cadastrado lá), Observação |
+| Chip | Alterações de Brinco Eletrônico | Animal, Data, Número, Observação |
+
+- A ligação entre as etapas da IATF e essas telas é uma interpretação: lá não existe lançamento com o nome IATF.
+- A **categoria** não tem coluna na importação.
+- O **número de controle** de lá pode ser diferente da marca de fogo. Por isso o perfil tem o campo **Número no Fertili**.
+- De lá saem CSV e Excel dos bovinos e dos manejos, que servirão para confrontar os dois sistemas.
+- Falta testar se a coluna Animal aceita o chip, e os formatos de data e de sexo.
 
 ## 6. O que ainda não existe
 

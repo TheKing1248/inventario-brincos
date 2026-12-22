@@ -40,7 +40,8 @@ def exportar(banco):
     return {"iatfs": iatfs, "manejos_do_animal": historico,
             "manejos_recebidos": [r[0] for r in banco.con.execute("SELECT chave FROM manejos")],
             "sugestoes": {"produtos": {t: M.valores_usados(banco, "produto", t) for t in M.TIPOS},
-                          **{f"{c}s": M.valores_usados(banco, c) for c in ("dose", "motivo", "nome")}}}
+                          **{f"{c}s": M.valores_usados(banco, c) for c in ("dose", "motivo", "nome")},
+                          "semens": M.valores_usados(banco, "semen"), "inseminadores": M.valores_usados(banco, "inseminador")}}
 
 
 # ------------------------- celular -> computador -------------------------
@@ -87,7 +88,7 @@ def _importar_manejo(banco, m, protocolos, total):
     hoje = date.today().isoformat()
     manejo_id = banco.con.execute(
         f"INSERT INTO manejos (chave, tipo, {', '.join(M.CAMPOS)}, iatf_id, dia, fazenda_id, categoria, data, inicio, fim) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        f"VALUES ({','.join('?' * (len(M.CAMPOS) + 9))})",
         (chave, tipo, *valores.values(), iatf_id, dia, fazenda_id, celular._limpo(m.get("categoria")), min(m["data"], hoje),
          m["inicio"], m["fim"])).lastrowid
     manejo = M.manejo(banco, manejo_id)

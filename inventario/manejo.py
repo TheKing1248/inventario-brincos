@@ -31,7 +31,7 @@ IATF, REMEDIO, VACINA, CURA, OUTRO = "iatf", "remedio", "vacina", "cura", "outro
 TIPOS = {IATF: "IATF", REMEDIO: "Remédio", VACINA: "Vacina", CURA: "Cura", OUTRO: "Outro"}
 OBRIGATORIO = {REMEDIO: ("produto", "Informe o remédio."), VACINA: ("produto", "Informe a vacina."),
                CURA: ("motivo", "Informe o que foi curado."), OUTRO: ("nome", "Informe o nome do manejo.")}
-CAMPOS = ("nome", "produto", "dose", "motivo", "observacao")
+CAMPOS = ("nome", "produto", "dose", "motivo", "semen", "inseminador", "observacao")
 DIAS_PADRAO = "0, 8, 10"
 
 # resposta de cada leitura
@@ -117,12 +117,13 @@ def descrever(m):
     """O manejo por inteiro, para a linha do tempo."""
     partes = [titulo(m), m["protocolo"] if m["tipo"] == IATF else "",
               m["produto"] if m["tipo"] in (IATF, CURA, OUTRO) else "", m["dose"],
-              m["motivo"] if m["tipo"] != CURA else "", m["observacao"]]
+              m["motivo"] if m["tipo"] != CURA else "", f"sêmen {m['semen']}" if m["semen"] else "",
+              f"inseminador {m['inseminador']}" if m["inseminador"] else "", m["observacao"]]
     return " · ".join(p for p in partes if p)
 
 
 def valores_usados(banco, coluna, tipo=None):
-    """O que já foi digitado (produto, dose, motivo, nome), o mais usado primeiro."""
+    """O que já foi digitado (produto, dose, sêmen…), o mais usado primeiro."""
     if coluna not in CAMPOS:
         raise ValueError(coluna)
     return [r[0] for r in banco.con.execute(
@@ -229,6 +230,8 @@ def iniciar(banco, tipo, fazenda_id, data="", categoria="", iatf_id=None, dia=0,
         valores["nome"] = ""
     else:
         iatf_id = dia = None
+    if tipo != IATF or protocolo_novo or dia != dias_de(p)[-1]:     # só a inseminação tem sêmen e inseminador
+        valores["semen"] = valores["inseminador"] = ""
     with banco.transacao():
         if protocolo_novo:
             iatf_id = banco.con.execute(
@@ -238,7 +241,7 @@ def iniciar(banco, tipo, fazenda_id, data="", categoria="", iatf_id=None, dia=0,
             banco.con.execute("UPDATE iatf SET encerrado_em=NULL WHERE id=?", (iatf_id,))
         manejo_id = banco.con.execute(
             f"INSERT INTO manejos (chave, tipo, {', '.join(CAMPOS)}, iatf_id, dia, fazenda_id, categoria, data, inicio) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            f"VALUES ({','.join('?' * (len(CAMPOS) + 8))})",
             (uuid.uuid4().hex, tipo, *valores.values(), iatf_id, dia, fazenda_id, categoria, data, agora())).lastrowid
     log.info("Manejo %s iniciado: %s em %s", manejo_id, titulo(manejo(banco, manejo_id)), data)
     return manejo_id
