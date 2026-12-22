@@ -14,6 +14,10 @@
 
 O módulo funciona como uma "porta serial sem fio" (UART sobre BLE): o que o leitor mandaria por cabo serial chega como notificações na característica FFE1.
 
+### Modos de Bluetooth do bastão
+
+O bastão permite escolher entre três modos de Bluetooth (informado pelo dono do aparelho em 22/12/2026): **BLE**, **SPP** e **HID** (teclado). Este programa usa o modo **BLE**; deixe o bastão nele.
+
 ## Como foi descoberto
 
 Não havia documentação. O protocolo foi investigado com a ferramenta `ferramentas/diagnostico_ble.py`:
