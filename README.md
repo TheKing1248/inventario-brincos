@@ -8,12 +8,16 @@ Programa para Mac que faz o inventário de brincos de identificação de gado. E
 
 ![Tela de Entrada](docs/imagens/entrada.png)
 
-Uma barra lateral leva direto a cada tarefa, em dois grupos:
+**A tela inteira muda de cor a cada leitura**, com o número do brinco gigante: dá para trabalhar no curral sem chegar perto do computador.
+
+![As cores de cada resultado](docs/imagens/cores.png)
+
+O menu no alto leva direto a cada tarefa, em dois grupos:
 
 - **Estoque de brincos:** entrada, saída e conferência dos brincos, e a lista de todos eles.
 - **Rebanho:** os animais. Cada brinco aplicado representa um animal, com chip, brinco numerado e marca de fogo, a fazenda onde está, as fazendas por onde passou e todo o histórico. Identificar o animal já dá saída no brinco. Tem também a **contagem do rebanho** para o balanço: escolhe-se a fazenda e o lote e passa-se o bastão. Ver [docs/REBANHO.md](docs/REBANHO.md).
 
-O uso é pensado para o curral: você escolhe a tarefa e vai lendo os brincos em sequência, **sem confirmar nada no computador**. Cada leitura muda a cor do painel e toca um som diferente conforme o resultado.
+O uso é pensado para o curral: você escolhe a tarefa e vai lendo os brincos em sequência, **sem confirmar nada no computador**. Cada resultado tem uma cor e um som.
 
 | Tela | O que cada leitura faz |
 |---|---|
@@ -47,7 +51,8 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - Backup verificado numa pasta escolhida, inclusive automático, e restauração de backup.
 - **Recuperação após travamento:** retoma a sessão de onde parou, sem perder leituras.
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
-- 118 testes automatizados.
+- Telas em HTML numa janela própria do Mac, sem navegador, internet nem servidor.
+- 126 testes automatizados.
 - Cada versão é publicada em **Releases** com o instalador `.dmg` e o hash SHA-256 dele (lista completa em `SHA256SUMS.txt`).
 - Aplicativo para macOS (`.app` num `.dmg`) e versões numeradas, geradas por um comando só: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
 
@@ -55,7 +60,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 
 **Requisitos:**
 - macOS;
-- Python 3.10 ou mais novo, com Tkinter (recomendado: Tk 8.6.13 ou mais novo);
+- Python 3.10 ou mais novo;
 - um bastão leitor BLE.
 
 1. Baixe o projeto.

@@ -1,612 +1,618 @@
-"""Teste da interface completa, sem bastão: simula leituras e confere o que aparece na tela."""
+"""Teste da interface sem janela e sem bastão: faz o que a tela faria e confere o que ela mostraria."""
 
+import json
 import os
+import queue
+import subprocess
+import sys
 import tempfile
-import tkinter as tk
+import textwrap
+import threading
+import time
 import unittest
 from unittest import mock
 
 import testes  # noqa: F401
-from inventario import caminhos
-from inventario.interface import janela_principal as J
+from inventario import caminhos, recuperacao
+from inventario import rebanho as R
+from inventario.armazenamento.banco import Banco
+from inventario.interface import acoes, janela, janelas, ponte, programa, textos
+from inventario.interface.inicio import Inicio
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def achar(widget, classe):
-    for filho in widget.winfo_children():
-        if isinstance(filho, classe):
-            yield filho
-        yield from achar(filho, classe)
+class ComPrograma(unittest.TestCase):
+    """Um programa novo, com banco vazio, para cada teste."""
 
-
-class TestInterface(unittest.TestCase):
     def setUp(self):
-        pasta = tempfile.mkdtemp()      # banco novo para cada teste
+        self.addCleanup(mock.patch.stopall)
+        pasta = tempfile.mkdtemp()
         mock.patch.object(caminhos, "ARQ_BANCO", os.path.join(pasta, "inventario.db")).start()
         mock.patch.object(caminhos, "ARQ_CONFIG", os.path.join(pasta, "config.json")).start()
-        self.root = tk.Tk()
-        self.root.withdraw()
-        mock.patch("inventario.interface.janela_principal.tocar_som").start()
-        # a pergunta "emitir relatório?" responde sim sozinha nos testes
-        self.resposta_auto = mock.patch.object(J.App, "_perguntar_relatorio", return_value=True)
-        self.resposta_auto.start()
-        mock.patch("inventario.interface.util.subprocess.Popen").start()
-        self.app = J.App(self.root, iniciar_bastao=False)
+        self.som = mock.patch("inventario.interface.programa.tocar_som").start()
+        self.abriu = mock.patch("inventario.interface.util.subprocess.Popen").start()
+        self.app = programa.Programa(iniciar_bastao=False)
+        self.addCleanup(self.app.db.fechar)
+        self.db = self.app.db
 
-    def tearDown(self):
-        mock.patch.stopall()
-        self.app.cancelar_tarefas()
-        self.root.destroy()
+    def pedir(self, nome, /, **dados):
+        """O que um clique na tela faz."""
+        return self.app.executar(nome, dados)
 
-    def ler(self, tag):
-        self.app._ultimo_evento = ("", 0)
-        self.app.registrar_tag(tag, "FDXB", tag)
-        self.root.update()
-        return self.app.painel.lbl_info.cget("text")
+    def bastao(self, tag):
+        """Uma leitura do bastão, pelo mesmo caminho das de verdade. Devolve a frase do painel."""
+        self.app.esquecer_repeticao()
+        self.app.fila.put(("tag", tag, "FDXB", tag))
+        self.app.processar_fila()
+        return self.app.painel["frase"]
 
+    def tela(self):
+        """O que a página recebe, do jeito que chega nela (JSON)."""
+        return json.loads(json.dumps(self.app.estado()))
+
+    def pagina(self):
+        return self.tela()["conteudo"]["pagina"]
+
+    def janela(self):
+        """A janelinha de cima, ou None."""
+        abertas = self.tela()["conteudo"]["janelas"]
+        return abertas[-1] if abertas else None
+
+    def na_janela(self, nome, /, **dados):
+        return self.pedir(f"janela:{self.janela()['id']}.{nome}", **dados)
+
+    def ids(self):
+        return [l["id"] for l in self.pagina()["tabela"]["linhas"]]
+
+
+class TestInterface(ComPrograma):
     def test_fluxo_entrada_saida_conferencia(self):
+        self.pedir("app.abrir", pagina="entrada")
+        self.assertEqual(self.bastao("901025000000001"), "Entrou no estoque")
+        self.assertEqual(self.app.painel["cor"], textos.OK)
+        self.assertEqual((self.app.painel["prefixo"], self.app.painel["numero"]), ("901 025000", "000001"))
+        self.bastao("901025000000001")
+        self.assertEqual(self.app.painel["cor"], textos.REPETIDO)
+        self.assertEqual((self.pagina()["feitos"], self.pagina()["legenda"]), (1, "adicionados"))
+
+        self.pedir("app.abrir", pagina="saida")
+        self.assertEqual(self.bastao("901025000000001"), "Saiu do estoque")
+        self.assertEqual(self.app.painel["cor"], textos.SAIDA)
+        self.assertIn("Não está no cadastro", self.bastao("901025000000009"))
+        self.assertEqual(self.app.painel["cor"], textos.ERRO)
+
+        self.pedir("app.abrir", pagina="conferencia")
+        self.assertIn("fora do estoque", self.bastao("901025000000001"))
+        self.pedir("pagina.finalizar")
+        self.assertEqual(self.app.pagina, "resultado", "a conferência termina mostrando o que falta")
+        self.assertIsNone(self.janela(), "sem abrir outra janela por cima")
+        self.assertEqual(self.pagina()["resolver"], 1)
+        self.assertIn("Íntegro", self.app.ultima_verificacao)
+
+    def test_digitar_cada_enter_vale_como_leitura(self):
         app = self.app
-        app.abrir("entrada")
-        self.assertIn("ADICIONADO", self.ler("901025000000001"))
-        self.assertIn("Já lido", self.ler("901025000000001"))
-        self.assertEqual(app.painel.lbl_contador.cget("text"), "1")
-        self.assertEqual(app.painel.lbl_contador_txt.cget("text"), "adicionados")
-
-        app.abrir("saida")
-        self.assertIn("REMOVIDO", self.ler("901025000000001"))
-        self.assertIn("NÃO ESTÁ NO CADASTRO", self.ler("901025000000009"))
-
-        app.abrir("conferencia")
-        self.assertIn("fora do estoque", self.ler("901025000000001"))
-        app.finalizar_sessao()
-        self.assertEqual(app.pagina, "resultado", "a conferência termina mostrando o que falta")
-        self.assertFalse([w for w in achar(self.root, tk.Toplevel)], "sem abrir outra janela por cima")
-        self.assertIn("Resolver 1 fora do estoque", app.aba_conferencia.bt_resolver.cget("text"))
-        self.assertIn("Íntegro", app.ultima_verificacao)
-
-    def test_digitar_na_propria_tela_cada_enter_vale_como_leitura(self):
-        app = self.app
-        app.abrir("entrada")
-        t = app.tela_estoque
-        self.assertEqual(t.cab.lbl_titulo.cget("text"), "Entrada")
-        for tecla in ("<Return>", "<KP_Enter>", "<F4>", "<Command-z>", "<Down>", "<Right>", "<Up>", "<Left>"):
-            self.assertTrue(t.ent.bind(tecla), tecla)
-        self.assertEqual(t.cores.passo(1), "break", "a seta não pode mexer no cursor do campo")
-        self.assertEqual(t.cor, "Azul")
-        t.var_numero.set("0077")
-        t.inserir()                                 # Enter
-        self.assertEqual(t.var_numero.get(), "", "o campo fica pronto para o próximo")
-        self.assertEqual(app.painel.lbl_tag.cget("text"), "Azul nº 0077")
-        self.assertEqual(app.db.brinco("V-AZUL-0077")["cor"], "Azul")
-        self.assertIn("ADICIONADO", app.painel.lbl_info.cget("text"))
-        self.assertEqual(len(app.db.leituras_sessao(app.sessao_id)), 1, "vale como leitura da sessão")
-        self.assertFalse([w for w in achar(self.root, tk.Toplevel)], "não abre janela nenhuma")
-
-        t.var_numero.set("0077")                    # o mesmo número logo em seguida: responde, não ignora
-        t.inserir()
-        self.assertIn("Já", app.painel.lbl_info.cget("text"))
-        t.var_numero.set("901 025000000123")        # 15 dígitos: é um chip, sem precisar trocar de tipo
-        t.inserir()
-        self.assertEqual(app.db.brinco("901025000000123")["tipo"], "eletronico")
-        t.var_numero.set("12-34!")
-        t.inserir()
-        self.assertIn("inválido", app.painel.lbl_info.cget("text"))
-        self.assertEqual(app.db.contagens()[0], 2)
-        t.cores.passo(-2)                           # dá a volta na lista
-        self.assertEqual(t.cor, "Roxo")
-        self.assertEqual(app.config["rapido_cor"], "Roxo", "a cor fica guardada")
+        self.pedir("app.abrir", pagina="entrada")
+        self.pedir("pagina.escolher_cor", cor="Azul")
+        self.assertTrue(self.pedir("pagina.inserir", texto="0077"), "aceito: o campo fica pronto para o próximo")
+        self.assertEqual((app.painel["cor_brinco"], app.painel["numero"]), ("Azul", "0077"))
+        self.assertEqual(self.db.brinco("V-AZUL-0077")["cor"], "Azul")
+        self.assertEqual(len(self.db.leituras_sessao(app.sessao_id)), 1, "vale como leitura da sessão")
+        self.pedir("pagina.inserir", texto="0077")  # o mesmo número logo em seguida: responde, não ignora
+        self.assertEqual(app.painel["cor"], textos.REPETIDO)
+        self.pedir("pagina.inserir", texto="901 025000000123")      # 15 dígitos: é um chip
+        self.assertEqual(self.db.brinco("901025000000123")["tipo"], "eletronico")
+        self.assertFalse(self.pedir("pagina.inserir", texto="12-34!"))
+        self.assertEqual((app.painel["cor"], app.painel["frase"]), (textos.ERRO, "Número inválido"))
+        self.assertEqual(self.db.contagens()[0], 2)
+        self.assertEqual(app.config["rapido_cor"], "Azul", "a cor fica guardada")
 
     def test_olhar_outro_modo_nao_encerra_a_sessao(self):
         app = self.app
-        app.abrir("entrada")
-        self.ler("901025000000001")
+        self.pedir("app.abrir", pagina="entrada")
+        self.bastao("901025000000001")
         entrada = app.sessao_id
-        app.abrir("saida")
-        self.assertIsNone(app.db.sessao(entrada)["fim"], "só olhar não muda nada")
-        self.assertIn("em andamento", app.painel.lbl_info.cget("text"))
-        self.assertEqual(app.tela_estoque.tv.get_children(), ())
-        app.tela_estoque.apagar(ultimo=True)        # Cmd+Z na Saída não pode apagar leitura da Entrada
-        self.assertIsNotNone(app.db.brinco("901025000000001"))
-        app.abrir("entrada")
-        self.ler("901025000000002")
+        self.pedir("app.abrir", pagina="saida")
+        self.assertIsNone(self.db.sessao(entrada)["fim"], "só olhar não muda nada")
+        self.assertIn("em andamento", app.painel["detalhe"])
+        self.assertEqual(self.pagina()["ultimas"], [])
+        self.pedir("pagina.apagar")                 # Cmd+Z na Saída não pode apagar leitura da Entrada
+        self.assertIsNotNone(self.db.brinco("901025000000001"))
+        self.pedir("app.abrir", pagina="entrada")
+        self.bastao("901025000000002")
         self.assertEqual(app.sessao_id, entrada, "continua a mesma sessão")
-        app.abrir("saida")
-        self.ler("901025000000001")
-        self.assertIsNotNone(app.db.sessao(entrada)["fim"], "a primeira leitura no outro modo finaliza")
-        self.assertEqual(app.db.sessao(app.sessao_id)["modo"], "saida")
-        abertas = [x for x in app.db.listar_sessoes() if not x["fim"]]
-        self.assertEqual(len(abertas), 1)
+        self.pedir("app.abrir", pagina="saida")
+        self.bastao("901025000000001")
+        self.assertIsNotNone(self.db.sessao(entrada)["fim"], "a primeira leitura no outro modo finaliza")
+        self.assertEqual(self.db.sessao(app.sessao_id)["modo"], "saida")
+        self.assertEqual(len([x for x in self.db.listar_sessoes() if not x["fim"]]), 1)
 
     def test_bastao_na_pagina_brincos_so_consulta(self):
-        app = self.app
-        app.db.salvar_brinco("901025000000001", status="ativo")
-        app.db.salvar_brinco("901025000000002", status="ativo")
-        app.abrir("brincos")
-        app.leitura_do_bastao("901025000000002", "FDXB", "x")
-        self.assertEqual(app.aba_cadastro.tv.get_children(), ("901025000000002",))
-        self.assertEqual(app.db.contagens()[1], 0, "não vira leitura")
-        app.leitura_do_bastao("901025000000099", "FDXB", "x")
-        self.assertIn("não está cadastrado", app.aba_cadastro.lbl_total.cget("text"))
-        self.assertIsNone(app.db.brinco("901025000000099"))
-        self.assertIsNone(app.sessao_id)
+        self.db.salvar_brinco("901025000000001", status="ativo")
+        self.db.salvar_brinco("901025000000002", status="ativo")
+        self.pedir("app.abrir", pagina="brincos")
+        self.bastao("901025000000002")
+        self.assertEqual(self.ids(), ["901025000000002"])
+        self.assertEqual(self.db.contagens()[1], 0, "não vira leitura")
+        self.bastao("901025000000099")
+        self.assertEqual(self.pagina()["nao_achado"]["numero"], "000099")
+        self.assertIsNone(self.db.brinco("901025000000099"))
+        self.assertIsNone(self.app.sessao_id)
 
     def test_todas_as_paginas_abrem_e_a_ultima_fica_guardada(self):
         app = self.app
         for pagina in app.paginas:
-            app.abrir(pagina)
-            self.root.update()
-            visiveis = {id(p) for p in app.paginas.values() if p.winfo_manager()}
-            self.assertEqual(visiveis, {id(app.paginas[pagina])}, pagina)
-        app.abrir("animais")
+            self.pedir("app.abrir", pagina=pagina)
+            self.assertEqual(self.tela()["pagina"], pagina)
+        self.pedir("app.abrir", pagina="animais")
         self.assertEqual(app.config["pagina"], "animais")
         self.assertEqual(app._pagina_inicial(), "animais")
         app.config.pop("pagina")                    # configuração vinda da versão 2.1.0
         app.config["modulo"] = "rebanho"
         self.assertEqual(app._pagina_inicial(), "identificar")
 
+    def test_a_tela_so_chama_o_que_e_acao(self):
+        for nome in ("app.sair", "app.banco_trocado", "pagina.db", "pagina.banco_trocado", "app.nada", "outro.x"):
+            with self.assertRaises(LookupError, msg=nome):
+                self.pedir(nome)
+        self.assertIsNone(self.pedir("janela:999.fechar"), "janela já fechada: clique duplo não dá erro")
+
+    def test_lista_so_vai_de_novo_quando_muda(self):
+        self.pedir("app.abrir", pagina="brincos")
+        n = self.app.estado()["conteudo_n"]
+        self.assertIsNone(self.app.estado(n)["conteudo"], "a tela já tem: não precisa mandar outra vez")
+        self.app.fila.put(("status", "conectado", "Conectado"))
+        self.app.processar_fila()
+        self.assertEqual(self.app.estado(n)["conexao"]["estado"], "conectado")
+        self.assertIsNone(self.app.estado(n)["conteudo"])
+        self.bastao("901025000000001")
+        self.assertIsNotNone(self.app.estado(n)["conteudo"])
+
     def test_apagar_desfaz_a_leitura(self):
         app = self.app
-        app.db.salvar_brinco("901025000000050", descricao="Mimosa", lote="A", status="ativo")
-        app.abrir("entrada")
-        t = app.tela_estoque
+        self.db.salvar_brinco("901025000000050", descricao="Mimosa", lote="A", status="ativo")
+        self.pedir("app.abrir", pagina="entrada")
 
         def digitar(n):
-            t.var_numero.set(n)
-            t.inserir()
+            self.pedir("pagina.inserir", texto=n)
         for n in ("201", "202", "203", "202"):      # o último é repetido: "já lido"
             digitar(n)
         sid = app.sessao_id
-        total = lambda: app.db.con.execute("SELECT COUNT(*) FROM leituras WHERE sessao_id=?", (sid,)).fetchone()[0]
-        self.assertEqual((total(), app.db.em_estoque()), (4, 4))
-        self.assertEqual(t.bt_apagar.cget("text"), "Apagar último")
+        total = lambda: self.db.con.execute("SELECT COUNT(*) FROM leituras WHERE sessao_id=?", (sid,)).fetchone()[0]
+        self.assertEqual((total(), self.db.em_estoque()), (4, 4))
 
-        t.apagar(ultimo=True)                       # Cmd+Z: sai só a leitura repetida; o brinco fica
+        self.pedir("pagina.apagar")                 # Cmd+Z: sai só a leitura repetida; o brinco fica
         self.assertEqual(total(), 3)
-        self.assertIsNotNone(app.db.brinco("V-AMARELO-202"))
+        self.assertIsNotNone(self.db.brinco("V-AMARELO-202"))
 
-        t.tv.selection_set("V-AMARELO-201")         # clicar numa linha e Apagar
-        self.root.update()
-        self.assertEqual(t.bt_apagar.cget("text"), "Apagar selecionado")
-        t.apagar()
-        self.assertIsNone(app.db.brinco("V-AMARELO-201"), "criado pela leitura: sai do cadastro")
-        self.assertEqual((total(), app.db.em_estoque()), (2, 3))
-        self.assertEqual(sorted(t.tv.get_children()), ["V-AMARELO-202", "V-AMARELO-203"])
+        self.pedir("pagina.apagar", tag="V-AMARELO-201")        # clicar numa leitura e Apagar
+        self.assertIsNone(self.db.brinco("V-AMARELO-201"), "criado pela leitura: sai do cadastro")
+        self.assertEqual((total(), self.db.em_estoque()), (2, 3))
+        self.assertEqual(sorted(l["tag"] for l in self.pagina()["ultimas"]), ["V-AMARELO-202", "V-AMARELO-203"])
 
-        digitar("202")                              # apagar o selecionado leva todas as leituras dele
-        t.tv.selection_set("V-AMARELO-202")
-        t.apagar()
-        self.assertIsNone(app.db.brinco("V-AMARELO-202"))
+        digitar("202")                              # apagar um brinco leva todas as leituras dele
+        self.pedir("pagina.apagar", tag="V-AMARELO-202")
+        self.assertIsNone(self.db.brinco("V-AMARELO-202"))
         self.assertEqual(total(), 1)
 
-        app.abrir("saida")                          # saída de um brinco que já existia: apagar devolve ao estoque
+        self.pedir("app.abrir", pagina="saida")     # saída de um brinco que já existia: apagar devolve ao estoque
         digitar("901025000000050")
-        self.assertNotEqual(app.db.brinco("901025000000050")["status"], "ativo")
-        t.apagar(ultimo=True)
-        b = app.db.brinco("901025000000050")
+        self.assertNotEqual(self.db.brinco("901025000000050")["status"], "ativo")
+        self.pedir("pagina.apagar")
+        b = self.db.brinco("901025000000050")
         self.assertEqual((b["status"], b["descricao"], b["lote"]), ("ativo", "Mimosa", "A"))
-        self.assertTrue(app.db.verificar_integridade()["ok"])
+        with self.assertRaises(acoes.Recado):       # leitura que não foi feita agora
+            digitar("901025000000050")
+            self.pedir("pagina.apagar", tag="V-AMARELO-203")
+        self.assertTrue(self.db.verificar_integridade()["ok"])
 
-    def test_leitura_do_bastao_aparece_na_tela(self):
+    def test_leitura_do_bastao(self):
         app = self.app
-        app.abrir("entrada")
-        app.fila.put(("tag", "901025000000061", "FDXB", "bruto"))
-        app.root.after_cancel(app._id_fila)
-        app._processar_fila()
-        self.root.update()
-        tv = app.tela_estoque.tv
-        self.assertEqual(tv.get_children(), ("901025000000061",))
+        self.pedir("app.abrir", pagina="entrada")
+        self.bastao("901025000000061")
         app.leitura_do_bastao("901025000000062", "FDXB", "bruto")
         app.leitura_do_bastao("901025000000062", "FDXB", "bruto")       # repetição imediata do bastão
-        self.assertEqual(len(tv.get_children()), 2)
-        self.assertEqual(app.db.contagens()[1], 2, "a repetição imediata é ignorada")
-        app.editar_brinco("901025000000061")        # com uma ficha aberta, a leitura não se perde
-        self.root.update()
-        app.leitura_do_bastao("901025000000063", "FDXB", "bruto")
-        self.assertIsNotNone(app.db.brinco("901025000000063"))
-        self.assertEqual(app.painel.lbl_tag.cget("text"), "901 025000000063")
-
-    def test_janelas_abrem_sem_erro(self):
-        from inventario.interface.dialogos import banco_dados
-        banco_dados.abrir(self.app)
-        self.app.editar_brinco(None)
-        self.app.dialogo_aberto = False
-        self.app.abrir_debug()
-        self.root.update()
-        titulos = {w.title() for w in achar(self.root, tk.Toplevel)}
-        self.assertTrue({"Backup e banco de dados", "Cadastrar brinco"} <= titulos, titulos)
-
-    def test_relatorios_gerados(self):
-        app = self.app
-        app.config["pasta_relatorios"] = tempfile.mkdtemp()
-        app.abrir("entrada")
-        self.ler("901025000000001")
-        app.finalizar_sessao()
-        self.assertIn("Entrada finalizada: 1 adicionados", app.painel.lbl_tag.cget("text"))
-        app.bt_relatorio = app.tela_estoque.bt_relatorio
-        self.assertTrue(app.bt_relatorio.winfo_manager(), "o relatório fica a um clique, sem pergunta")
-        app.bt_relatorio.invoke()
-        from inventario.interface.dialogos import relatorios
-        relatorios.gerar_geral(app, app.db.verificar_integridade(), "abc123")
-        arquivos = sorted(os.listdir(app.config["pasta_relatorios"]))
-        self.assertEqual(len(arquivos), 2, arquivos)
-        with open(os.path.join(app.config["pasta_relatorios"], arquivos[-1]), encoding="utf-8") as f:
-            geral = f.read()
-        self.assertIn("901 025000000001", geral)
-        self.assertIn("abc123", geral)
+        self.assertEqual(self.pagina()["lidos"], 2)
+        self.assertEqual(self.db.contagens()[1], 2, "a repetição imediata é ignorada")
+        self.pedir("app.editar_brinco", tag="901025000000061")  # com uma ficha aberta, a leitura não se perde
+        self.bastao("901025000000063")
+        self.assertIsNotNone(self.db.brinco("901025000000063"))
+        self.assertEqual(app.painel["numero"], "000063")
+        self.assertEqual(self.janela()["tipo"], "brinco", "a ficha continua aberta")
 
     def test_erro_num_evento_nao_para_a_leitura(self):
         app = self.app
-        app.root.after_cancel(app._id_fila)
+        self.pedir("app.abrir", pagina="entrada")
         with mock.patch.object(app, "registrar_tag", side_effect=[RuntimeError("disk I/O error"), None]) as reg:
             app.fila.put(("tag", "901025000000001", "FDXB", "bruto"))
             app.fila.put(("tag", "901025000000002", "FDXB", "bruto"))
-            app._processar_fila()
+            app.processar_fila()
             self.assertEqual(reg.call_count, 2, "o segundo brinco tem de ser processado")
-        self.assertIn("Erro", app.painel.lbl_tag.cget("text"))
-        app.root.after_cancel(app._id_fila)
+        self.assertEqual((app.painel["cor"], app.painel["frase"]), (textos.ERRO, "Erro ao gravar a leitura"))
+        self.assertIn("disk I/O error", app.painel["detalhe"])
 
-    def test_relatorio_so_quando_pedido_ou_sozinho_se_configurado(self):
-        self.resposta_auto.stop()                              # aqui valem as perguntas de verdade
+    def test_janelas_abrem(self):
+        for nome, tipo in (("abrir_backup", "backup"), ("abrir_relatorios", "relatorios"), ("editar_brinco", "brinco"),
+                           ("alternar_debug", "debug")):
+            self.pedir(f"app.{nome}")
+            self.assertEqual(self.janela()["tipo"], tipo)
+        self.assertTrue(self.na_janela("linhas")["registros"])
+        self.na_janela("fechar")
+        self.assertFalse(self.app.config["debug"], "fechar a janela desliga o modo debug")
+        self.assertEqual(self.janela()["tipo"], "brinco", "a de baixo continua")
+        self.pedir("app.abrir", pagina="entrada")
+        self.assertIsNone(self.janela(), "trocar de página fecha as janelas")
+
+    def test_relatorios_gerados(self):
         app = self.app
-        app.config["pasta_relatorios"] = tempfile.mkdtemp()
-        app.config["abrir_relatorio"] = False
-        app.abrir("entrada")
-        self.ler("901025000000001")
-        with mock.patch("inventario.interface.janela_principal.messagebox") as caixas:
-            app.finalizar_sessao()
-        self.assertEqual(caixas.mock_calls, [], "finalizar não faz pergunta")
-        self.assertEqual(os.listdir(app.config["pasta_relatorios"]), [], "nada emitido sem pedir")
+        pasta = app.config["pasta_relatorios"] = tempfile.mkdtemp()
+        self.pedir("app.abrir", pagina="entrada")
+        self.bastao("901025000000001")
+        self.pedir("pagina.finalizar")
+        self.assertEqual((app.painel["frase"], app.painel["numero"]), ("Entrada finalizada", "1"))
+        self.assertEqual(os.listdir(pasta), [], "finalizar não faz pergunta nem emite nada sem pedir")
+        self.assertTrue(self.pagina()["pode_relatorio"], "o relatório fica a um clique")
+        self.pedir("pagina.relatorio")
+        self.assertTrue(self.abriu.called)
+        self.pedir("app.abrir_relatorios")
+        self.na_janela("geral")
+        arquivos = sorted(os.listdir(pasta))
+        self.assertEqual(len(arquivos), 2, arquivos)
+        with open(os.path.join(pasta, arquivos[-1]), encoding="utf-8") as f:
+            self.assertIn("901 025000000001", f.read())
+
         app.config["confirmar_relatorio"] = False
-        app.abrir("saida")
-        self.ler("901025000000001")
-        app.finalizar_sessao()
-        self.assertEqual(len(os.listdir(app.config["pasta_relatorios"])), 1, "configurado para emitir sozinho")
+        self.pedir("app.abrir", pagina="saida")
+        self.bastao("901025000000001")
+        self.pedir("pagina.finalizar")
+        self.assertEqual(len(os.listdir(pasta)), 3, "configurado para emitir sozinho")
 
-    def test_cadastro_seleciona_varios_e_a_leitura_nao_desmarca(self):
-        app = self.app
+    def test_excluir_varios_brincos(self):
         tags = [f"90102500000000{i}" for i in range(1, 6)]
         for t in tags:
-            app.db.salvar_brinco(t, descricao=t[-1])
-        app.abrir("brincos")
-        aba = app.aba_cadastro
-        self.assertEqual(str(aba.tv.cget("selectmode")), "extended")
-        aba.tv.selection_set(tags[1:4])
-        self.root.update()
-        self.assertIn("3 selecionado(s)", aba.lbl_total.cget("text"))
-        self.assertIn("Excluir 3", aba.bt_excluir.cget("text"))
-        self.assertFalse(aba.bt_editar.winfo_manager(), "editar só aparece com um brinco selecionado")
-        app.atualizar_tudo()                 # refazer a tabela não desmarca
-        self.assertEqual(sorted(aba.tv.selection()), tags[1:4])
+            self.db.salvar_brinco(t)
+        R.identificar_animal(self.db, R.salvar_fazenda(self.db, "Boa Vista"), chip=tags[0])
+        self.pedir("app.abrir", pagina="brincos")
+        self.assertEqual(self.pedir("pagina.excluir", tags=tags[1:4]), 3)
+        self.assertEqual(self.ids(), [tags[0], tags[4]])
+        self.assertEqual(self.pedir("pagina.excluir", tags=[tags[0]]), 0, "brinco num animal não sai")
+        self.assertIn("estão em animais", self.app.aviso["texto"])
+        self.pedir("pagina.buscar", filtro="fora")
+        self.assertEqual(self.ids(), [])
 
-    def test_cadastro_exclui_os_selecionados_de_uma_vez(self):
-        app = self.app
-        tags = [f"90102500000000{i}" for i in range(1, 6)]
-        for t in tags:
-            app.db.salvar_brinco(t)
-        app.abrir("brincos")
-        aba = app.aba_cadastro
-        aba.tv.selection_set(tags[1:4])
-        with mock.patch("inventario.interface.abas.cadastro.messagebox.askyesno", return_value=False) as pergunta:
-            aba.excluir()
-        self.assertIn("Excluir 3 brincos", pergunta.call_args[0][1])
-        self.assertEqual(app.db.contagens()[0], 5, "sem confirmar, nada é excluído")
-        with mock.patch("inventario.interface.abas.cadastro.messagebox.askyesno", return_value=True):
-            aba.excluir()
-        self.assertEqual([b["tag"] for b in app.db.listar_brincos()], [tags[0], tags[4]])
-        self.assertEqual(aba.tv.selection(), ())
-        aba.situacao.set("fora")
-        aba.atualizar()
-        self.assertEqual(aba.tv.get_children(), ())
+    def test_planilhas(self):
+        self.db.salvar_brinco("901025000000001", descricao="Mimosa")
+        self.pedir("app.abrir", pagina="brincos")
+        arquivo = os.path.join(tempfile.mkdtemp(), "b.csv")
+        self.pedir("pagina.exportar", caminho=arquivo)
+        self.pedir("pagina.excluir", tags=["901025000000001"])
+        self.pedir("pagina.importar", caminho=arquivo)
+        self.assertEqual(self.db.brinco("901025000000001")["descricao"], "Mimosa")
+        with self.assertRaises(acoes.Recado):
+            self.pedir("pagina.importar", caminho=arquivo + ".nao_existe")
 
-    def test_tabela_ordena_pelo_titulo_e_mantem_a_ordem(self):
-        from inventario.interface import tema
-        app = self.app
-        for t, nome in (("901025000000001", "Zebu"), ("901025000000002", "Amora"), ("901025000000003", "Mimosa")):
-            app.db.salvar_brinco(t, descricao=nome)
-        app.abrir("brincos")
-        tv = app.aba_cadastro.tv
-        tema.ordenar(tv, "Descrição")
-        self.assertEqual([tv.set(i, "Descrição") for i in tv.get_children()], ["Amora", "Mimosa", "Zebu"])
-        tema.ordenar(tv, "Descrição")
-        self.assertEqual([tv.set(i, "Descrição") for i in tv.get_children()], ["Zebu", "Mimosa", "Amora"])
-        app.atualizar_tudo()                 # a ordem escolhida continua depois de atualizar
-        self.assertEqual([tv.set(i, "Descrição") for i in tv.get_children()], ["Zebu", "Mimosa", "Amora"])
-        self.assertEqual(tema.cabecalhos(tv)[4], "Descrição", "a seta da ordenação não vai para a planilha")
-        self.assertLess(tema._chave_de_ordem("9"), tema._chave_de_ordem("10"))
-        self.assertLess(tema._chave_de_ordem("31/01/2026 10:00"), tema._chave_de_ordem("01/02/2026 09:00"))
-
-    def test_so_fica_na_tela_o_que_serve_agora(self):
-        app = self.app
-        app.abrir("entrada")
-        t = app.tela_estoque
-        self.assertFalse(t.tv.master.winfo_manager(), "sem leituras, nem a lista aparece")
-        self.assertEqual(app.painel.lbl_contador.cget("text"), "")
-        self.assertFalse(t.campos_entrada.winfo_manager(), "lote e local ficam recolhidos")
-        t.bt_opcoes.invoke()
-        self.assertTrue(t.campos_entrada.winfo_manager())
-        t.cb_ent_lote.set("Dez/26")
-        t.bt_opcoes.invoke()
-        self.assertEqual(t.bt_opcoes.cget("text"), "Lote Dez/26", "recolhido, diz o lote que está valendo")
-        self.assertEqual(app.config["entrada_lote"], "Dez/26")
-        self.assertEqual(sum(bool(w.winfo_manager()) for w in t.cores.amostras.values()), 1, "só a cor escolhida")
-        t.cores.clicar("Amarelo")
-        self.assertEqual(sum(bool(w.winfo_manager()) for w in t.cores.amostras.values()), 9)
-        t.cores.clicar("Verde")
-        self.assertEqual((t.cor, sum(bool(w.winfo_manager()) for w in t.cores.amostras.values())), ("Verde", 1))
-        self.ler("901025000000071")
-        self.assertTrue(t.tv.master.winfo_manager())
-        self.assertEqual(t.tv["displaycolumns"], ("Brinco",), "deu certo: não precisa de texto ao lado")
-        self.ler("901025000000071")
-        app.abrir("brincos")
-        colunas = app.aba_cadastro.tv["displaycolumns"]
+    def test_so_vai_para_a_tela_o_que_serve_agora(self):
+        self.pedir("app.abrir", pagina="entrada")
+        d = self.pagina()
+        self.assertEqual((d["ultimas"], d["feitos"], d["em_andamento"]), ([], None, False))
+        self.pedir("pagina.opcoes", lote=" Dez/26 ", local="")
+        self.assertEqual((self.pagina()["lote"], self.app.config["entrada_lote"]), ("Dez/26", "Dez/26"))
+        self.bastao("901025000000071")
+        self.assertEqual(self.pagina()["ultimas"][0]["texto"], "", "deu certo: não precisa de texto")
+        self.db.salvar_brinco("901025000000072", status="ativo")
+        self.bastao("901025000000072")
+        self.assertEqual(self.pagina()["ultimas"][0]["texto"], "Já estava no estoque")
+        self.pedir("app.abrir", pagina="brincos")
+        colunas = self.pagina()["tabela"]["colunas"]
         self.assertIn("Lote", colunas)
         self.assertNotIn("Local", colunas, "coluna sem nenhum valor não aparece")
 
     def test_continuar_a_sessao_anterior(self):
         app = self.app
-        bt = app.tela_estoque.bt_retomar
-        app.abrir("entrada")
-        self.assertFalse(bt.visivel, "sem nenhuma sessão ainda, não há o que continuar")
-        self.ler("901025000000071")
-        self.ler("901025000000072")
+        self.pedir("app.abrir", pagina="entrada")
+        self.assertIsNone(self.pagina()["continuar"], "sem nenhuma sessão ainda, não há o que continuar")
+        self.bastao("901025000000071")
+        self.bastao("901025000000072")
         sid = app.sessao_id
-        self.assertFalse(bt.visivel, "com sessão aberta o botão não aparece")
-        app.finalizar_sessao()
+        self.assertIsNone(self.pagina()["continuar"], "com sessão aberta não aparece")
+        self.pedir("pagina.finalizar")
         self.assertIsNone(app.sessao_id)
-        self.assertTrue(bt.visivel)
-        self.assertIn("2 brincos", bt.texto)
-        app.abrir("conferencia")
-        self.assertFalse(bt.visivel, "a anterior é de outro modo")
-        app.abrir("entrada")
-        bt.invoke()
+        self.assertEqual(self.pagina()["continuar"], 2)
+        self.pedir("app.abrir", pagina="conferencia")
+        self.assertIsNone(self.pagina()["continuar"], "a anterior é de outro modo")
+        self.pedir("app.abrir", pagina="entrada")
+        self.pedir("pagina.continuar_anterior")
         self.assertEqual(app.sessao_id, sid)
-        self.assertIsNone(app.db.sessao(sid)["fim"], "a sessão volta a ficar aberta")
-        self.assertIn("retomada", app.painel.lbl_tag.cget("text"))
-        self.assertIn("ADICIONADO", self.ler("901025000000073"))
-        self.assertEqual(len(app.db.leituras_sessao(sid)), 3, "as leituras novas entram na mesma sessão")
-        self.assertEqual(len(app.db.listar_sessoes()), 1, "não cria sessão nova")
+        self.assertIsNone(self.db.sessao(sid)["fim"], "a sessão volta a ficar aberta")
+        self.assertEqual(app.painel["titulo"], "Sessão retomada")
+        self.bastao("901025000000073")
+        self.assertEqual(len(self.db.leituras_sessao(sid)), 3, "as leituras novas entram na mesma sessão")
+        self.assertEqual(len(self.db.listar_sessoes()), 1, "não cria sessão nova")
 
-    def test_sessoes_anteriores_duplo_clique_so_mostra(self):
+    def test_ver_uma_sessao_anterior_nao_mexe_na_atual(self):
         app = self.app
-        app.abrir("conferencia")
-        self.ler("901025000000001")
+        self.pedir("app.abrir", pagina="conferencia")
+        self.bastao("901025000000001")
         conferencia = app.sessao_id
-        app.finalizar_sessao()
-        app.abrir("entrada")
-        self.ler("901025000000002")
+        self.pedir("pagina.finalizar")
+        self.pedir("app.abrir", pagina="entrada")
+        self.bastao("901025000000002")
         entrada = app.sessao_id
-        app.abrir("historico")
-        app.aba_historico.tv.selection_set(str(conferencia))
-        app.aba_historico.ver()
-        self.assertEqual((app.pagina, app.aba_conferencia.sessao_id), ("resultado", conferencia))
+        self.pedir("app.abrir", pagina="sessoes")
+        self.assertEqual(self.pagina()["aberta"]["id"], entrada, "a tela avisa antes de continuar outra")
+        self.pedir("pagina.ver", sessao_id=conferencia)
+        self.assertEqual((app.pagina, app.paginas["resultado"].sessao_id), ("resultado", conferencia))
         self.assertEqual(app.sessao_id, entrada, "a entrada em andamento continua aberta")
-        app.abrir("historico")
-        with mock.patch("inventario.interface.abas.historico.messagebox.askyesno", return_value=False):
-            app.aba_historico.continuar()
-        self.assertEqual(app.sessao_id, entrada)
 
-    def test_brinco_num_animal_nao_fica_pendente_na_conferencia(self):
-        from inventario import rebanho as R
-        from inventario.interface.dialogos import lidos_fora
-        app = self.app
-        R.identificar_animal(app.db, R.salvar_fazenda(app.db, "Boa Vista"), chip="901025000000001")
-        app.abrir("conferencia")
-        self.ler("901025000000001")
-        self.assertEqual(lidos_fora.pendentes(app, app.sessao_id), [])
+    def test_resolver_os_lidos_fora_do_estoque(self):
+        R.identificar_animal(self.db, R.salvar_fazenda(self.db, "Boa Vista"), chip="901025000000001")
+        self.pedir("app.abrir", pagina="conferencia")
+        for i in (1, 2, 3):
+            self.bastao(f"90102500000000{i}")
+        self.pedir("pagina.finalizar")
+        self.assertEqual(self.pagina()["resolver"], 2, "brinco que está num animal não fica pendente")
+        self.pedir("pagina.resolver")
+        self.na_janela("aplicar", tags=["901025000000002"], status="ativo", lote="L1")
+        self.assertEqual(self.db.brinco("901025000000002")["lote"], "L1")
+        self.na_janela("aplicar", tags=["901025000000003"], status="perdido")
+        self.assertEqual(self.db.brinco("901025000000003")["status"], "perdido")
+        self.assertIsNone(self.janela(), "sem nada a resolver, fecha sozinha")
 
     def test_restaurar_backup_esquece_o_que_dava_para_apagar(self):
-        from inventario.interface.dialogos import banco_dados
-        app = self.app
-        app.abrir("entrada")
-        self.ler("901025000000001")
-        copia, _ = app.db.backup(tempfile.mkdtemp())
-        self.ler("901025000000002")
-        with mock.patch.object(banco_dados.filedialog, "askopenfilename", return_value=copia), \
-                mock.patch.object(banco_dados, "messagebox"):
-            self.assertTrue(banco_dados.restaurar_backup(app, self.root))
-        app.tela_estoque.apagar(ultimo=True)
-        self.assertEqual([b["tag"] for b in app.db.listar_brincos()], ["901025000000001"])
-
-    def test_cmd_q_passa_pelo_fechamento_normal(self):
-        if self.root.tk.call("tk", "windowingsystem") != "aqua":
-            self.skipTest("só no macOS")
-        with mock.patch.object(J.App, "sair") as sair:
-            app2 = J.App(self.root, iniciar_bastao=False)      # registra o comando com o sair vigiado
-            self.root.tk.eval("::tk::mac::Quit")               # o que o Cmd+Q e o Dock chamam
-            sair.assert_called_once()
-            app2.cancelar_tarefas()
+        self.pedir("app.abrir", pagina="entrada")
+        self.bastao("901025000000001")
+        copia, _ = self.db.backup(tempfile.mkdtemp())
+        self.bastao("901025000000002")
+        self.pedir("app.abrir_backup")
+        with self.assertRaises(acoes.Recado):
+            self.na_janela("conferir", caminho=self.db.caminho)
+        self.na_janela("restaurar", caminho=copia)
+        self.pedir("pagina.apagar")
+        self.assertEqual([b["tag"] for b in self.db.listar_brincos()], ["901025000000001"])
 
     def test_inserir_em_lote_na_sessao(self):
         app = self.app
-        app.abrir("entrada")
-        j = app.tela_estoque
-        j.var_numero.set("0099")                    # um já lido antes do lote
-        j.inserir()
-        self.assertNotIn("<Key-F4>", self.root.event_info("<<Paste>>"), "F4 não pode colar no campo")
-        j.abrir_lote()
-        self.root.update()
-        lote = j.janela_lote
-        self.assertIn("disabled", lote.bt_inserir.state(), "sem números não insere")
-        lote.var_inicial.set("0098")
-        lote.var_final.set("0102")
-        lote.cores.passo(1)                              # seta: Azul
-        lote.cores.passo(-1)                              # volta: Amarelo
-        self.assertIn("5 brinco(s): Amarelo nº 0098 a 0102", lote.lbl_previa.cget("text"))
-        lote.var_final.set("0090")
-        self.assertIn("menor", lote.lbl_previa.cget("text"))
-        self.assertIn("disabled", lote.bt_inserir.state())
-        lote.var_final.set("0102")
-        lote.confirmar()                            # Enter
-        self.assertFalse(lote.aberta)
-        self.assertEqual(app.db.em_estoque(), 5)
-        self.assertEqual([b["numero_visual"] for b in app.db.listar_brincos()],
+        self.pedir("app.abrir", pagina="entrada")
+        self.pedir("pagina.inserir", texto="0099")  # um já lido antes do lote
+        self.pedir("pagina.abrir_lote")
+        self.assertEqual(self.na_janela("previa", inicial="0098", final=""), {"texto": "", "erro": ""})
+        self.assertEqual(self.na_janela("previa", inicial="0098", final="0102")["texto"], "5 brincos: 0098 a 0102")
+        self.assertIn("menor", self.na_janela("previa", inicial="0098", final="0090")["erro"])
+        self.na_janela("inserir", inicial="0098", final="0102", cor="Amarelo")
+        self.assertIsNone(self.janela())
+        self.assertEqual([b["numero_visual"] for b in self.db.listar_brincos()],
                          ["0098", "0099", "0100", "0101", "0102"], "zeros à esquerda mantidos")
-        self.assertIn("4 adicionados", app.painel.lbl_info.cget("text"))
-        self.assertIn("1 sem efeito", app.painel.lbl_info.cget("text"))
+        self.assertEqual((app.painel["frase"], app.painel["numero"]), ("4 adicionados", "0098 a 0102"))
+        self.assertIn("1 sem efeito", app.painel["detalhe"])
         self.assertEqual(len(app.registros), 6)
-        self.assertEqual(len(app.db.leituras_sessao(app.sessao_id)), 5, "cada brinco do lote é uma leitura")
-        self.assertEqual(len(j.tv.get_children()), 5)
+        self.assertEqual(self.pagina()["lidos"], 5, "cada brinco do lote é uma leitura")
 
-        j.apagar(ultimo=True)                               # cada brinco do lote pode ser apagado
-        self.assertIsNone(app.db.brinco("V-AMARELO-0102"))
-        self.assertEqual(app.db.em_estoque(), 4)
+        self.pedir("pagina.apagar")                 # cada brinco do lote pode ser apagado
+        self.assertIsNone(self.db.brinco("V-AMARELO-0102"))
+        self.assertEqual(self.db.em_estoque(), 4)
 
-        with self.assertRaises(ValueError):         # faixa inválida não grava nada
-            j.inserir_lote("1", "9999999", "Azul")
-        self.assertEqual(app.db.contagens()[0], 4)
-        j.inserir_lote("7", "12", "azul")           # sem zeros à esquerda: 7, 8, …, 12
-        self.assertIsNotNone(app.db.brinco("V-AZUL-12"))
-        self.assertIsNone(app.db.brinco("V-AZUL-07"))
-        self.assertEqual(j.cor, "Azul", "a tela fica na cor do lote")
+        self.pedir("pagina.abrir_lote")
+        with self.assertRaises(acoes.Recado):       # faixa inválida não grava nada, e a janela fica
+            self.na_janela("inserir", inicial="1", final="9999999", cor="Azul")
+        self.assertEqual(self.db.contagens()[0], 4)
+        self.na_janela("inserir", inicial="7", final="12", cor="Azul")      # sem zeros à esquerda: 7, 8, …, 12
+        self.assertIsNotNone(self.db.brinco("V-AZUL-12"))
+        self.assertIsNone(self.db.brinco("V-AZUL-07"))
+        self.assertEqual(self.pagina()["cor"], "Azul", "a tela fica na cor do lote")
 
     def test_brincos_com_letra_digitados_e_em_lote(self):
-        app = self.app
-        app.abrir("entrada")
-        j = app.tela_estoque
-        j.var_numero.set("r07")                     # digitado em minúsculas
-        self.assertEqual(j.var_numero.get(), "R07", "o campo mostra em maiúsculas")
-        j.inserir()
-        self.assertEqual(app.db.brinco("V-AMARELO-R07")["numero_visual"], "R07")
-        j.abrir_lote()
-        lote = j.janela_lote
-        lote.var_inicial.set("r08")
-        lote.var_final.set("R50")
-        self.assertEqual(lote.var_inicial.get(), "R08")
-        self.assertIn("43 brinco(s): Amarelo nº R08 a R50", lote.lbl_previa.cget("text"))
-        lote.var_final.set("S50")
-        self.assertIn("as letras têm de ser as mesmas", lote.lbl_previa.cget("text"))
-        lote.var_final.set("50")                    # sem repetir a letra
-        lote.confirmar()
-        self.assertEqual(app.db.em_estoque(), 44)
-        self.assertEqual((app.painel.lbl_tag.cget("text"), app.painel.lbl_info.cget("text")),
-                         ("Amarelo nº R08 a R50", "43 adicionados"))
-        app.abrir("brincos")
-        app.aba_cadastro.var_busca.set("r5")        # a busca acha pelo número com letra
-        self.root.update()
-        self.assertEqual(len(app.aba_cadastro.tv.get_children()), 1)
+        self.pedir("app.abrir", pagina="entrada")
+        self.pedir("pagina.inserir", texto="r07")   # digitado em minúsculas
+        self.assertEqual(self.db.brinco("V-AMARELO-R07")["numero_visual"], "R07")
+        self.pedir("pagina.abrir_lote")
+        self.assertEqual(self.na_janela("previa", inicial="r08", final="R50")["texto"], "43 brincos: R08 a R50")
+        self.assertIn("as letras têm de ser as mesmas", self.na_janela("previa", inicial="r08", final="S50")["erro"])
+        self.na_janela("inserir", inicial="r08", final="50", cor="Amarelo")     # sem repetir a letra
+        self.assertEqual(self.db.em_estoque(), 44)
+        self.assertEqual(self.app.painel["numero"], "R08 a R50")
+        self.pedir("app.abrir", pagina="brincos")
+        self.pedir("pagina.buscar", texto="r5")     # a busca acha pelo número com letra
+        self.assertEqual(len(self.ids()), 1)
 
-    def test_menu_mais_opcoes(self):
-        app = self.app
-        menu = app.menu_opcoes
-        antes = app.var_som.get()
-        menu.invoke("Som a cada leitura")
-        self.assertEqual(app.var_som.get(), not antes)
-        self.assertEqual(app.config["som"], not antes)
-        menu.invoke("Conectar ao bastão ao abrir")
-        self.assertFalse(app.config["conectar_auto"])
-        menu.invoke("Sessões anteriores")
-        self.assertEqual(app.pagina, "historico")
+    def test_preferencias(self):
+        self.pedir("app.alternar_som")
+        self.assertFalse(self.app.config["som"])
+        self.pedir("app.abrir", pagina="entrada")
+        self.som.reset_mock()
+        self.bastao("901025000000001")
+        self.som.assert_not_called()
+        self.pedir("app.alternar_conectar_auto")
+        self.assertFalse(self.tela()["conectar_auto"])
 
     def test_novo_com_numero_existente_nao_apaga_o_cadastro(self):
-        app = self.app
-        app.db.salvar_brinco("901025000000005", descricao="Mimosa", lote="A")
-        app.editar_brinco(None)
-        self.root.update()
-        win = next(w for w in achar(self.root, tk.Toplevel) if w.title() == "Cadastrar brinco")
-        campo_chip = next(e for e in achar(win, tk.Entry.__mro__[0]) if "Menlo" in str(e.cget("font")))
-        campo_chip.insert(0, "901 025000000005")
-        salvar = next(b for b in achar(win, tk.Widget) if b.winfo_class() == "TButton"
-                      and str(b.cget("text")).startswith("Salvar"))
-        with mock.patch("inventario.interface.dialogos.editar_brinco.messagebox.showwarning") as aviso:
-            salvar.invoke()
-        aviso.assert_called_once()
-        self.assertEqual(app.db.brinco("901025000000005")["descricao"], "Mimosa")
+        self.db.salvar_brinco("901025000000005", descricao="Mimosa", lote="A")
+        self.pedir("app.editar_brinco")
+        with self.assertRaises(acoes.Recado):
+            self.na_janela("salvar", tipo="eletronico", chip="901 025000000005", descricao="")
+        self.assertEqual(self.db.brinco("901025000000005")["descricao"], "Mimosa")
+        self.na_janela("salvar", tipo="eletronico", chip="901 025000000006", descricao="Estrela", status="ativo")
+        self.assertEqual(self.db.brinco("901025000000006")["descricao"], "Estrela")
+
+    def test_escolha_do_bastao(self):
+        dois = [("A", "RFID_UART", -50, True), ("B", "RFID_UART", -70, True)]
+        self.app.fila.put(("dispositivos", dois))
+        self.app.processar_fila()
+        self.assertEqual(self.janela()["tipo"], "bastao")
+        self.na_janela("conectar", posicao=1)
+        self.assertEqual(self.app.config["endereco"], "B")
+        self.app.fila.put(("dispositivos", [dois[0], ("C", "Fone", -40, False)]))
+        self.app.processar_fila()
+        self.assertEqual(self.app.config["endereco"], "A", "com um bastão só, conecta sem perguntar")
+        self.assertIsNone(self.janela())
 
     def test_fechamento_silencioso_e_unico(self):
-        from inventario import recuperacao
-        app = self.app
-        app.config["pasta_relatorios"] = tempfile.mkdtemp()
-        self.ler("901025000000001")
-        with mock.patch("inventario.interface.janela_principal.messagebox") as caixas:
-            app.sair(silencioso=True)
-            app.sair(silencioso=True)                 # segundo pedido não faz nada (nem dá erro)
-        self.assertEqual(caixas.mock_calls, [], "fechamento a pedido do sistema não pode abrir perguntas")
+        pasta = self.app.config["pasta_relatorios"] = tempfile.mkdtemp()
+        self.bastao("901025000000001")
+        self.assertIsNone(self.app.sair(silencioso=True))
+        self.assertIsNone(self.app.sair(silencioso=True), "segundo pedido não faz nada (nem dá erro)")
         self.assertTrue(recuperacao.ler()["fechado_normalmente"])
-        self.assertEqual(os.listdir(app.config["pasta_relatorios"]), [],
-                         "com a confirmação ligada, o relatório não sai sem alguém para confirmar")
-        self.root = tk.Tk()                           # para o tearDown ter o que destruir
-        self.root.withdraw()
+        self.assertEqual(os.listdir(pasta), [], "sem ninguém para pedir, o relatório não sai")
 
-    def test_sinal_do_sistema_fecha_direito(self):
-        import signal
-        import time
-        from inventario import recuperacao
-        anteriores = {s: signal.getsignal(s) for s in (signal.SIGHUP, signal.SIGTERM)}
-        try:
-            J.atender_sinais_de_encerramento(self.root, {"app": self.app}, intervalo_ms=20)
-            self.ler("901025000000001")
-            os.kill(os.getpid(), signal.SIGHUP)       # como fechar a janela do Terminal
-            fim = time.time() + 3
-            while time.time() < fim and not (recuperacao.ler() or {}).get("fechado_normalmente"):
-                try:
-                    self.root.update()
-                except tk.TclError:
-                    break
-                time.sleep(0.02)
-            self.assertTrue(recuperacao.ler()["fechado_normalmente"])
-            self.assertTrue(self.app._saindo)
-        finally:
-            for s, h in anteriores.items():
-                signal.signal(s, h)
-            self.root = tk.Tk()
-            self.root.withdraw()
-
-
-class TestTelaInicial(unittest.TestCase):
-    def test_carrega_e_entrega_preparacao(self):
-        from inventario.interface.inicio import TelaInicial
+    def test_backup_que_falha_ao_fechar(self):
         pasta = tempfile.mkdtemp()
-        with mock.patch.object(caminhos, "ARQ_BANCO", os.path.join(pasta, "inventario.db")), \
-                mock.patch.object(caminhos, "ARQ_CONFIG", os.path.join(pasta, "config.json")):
-            root = tk.Tk()
-            root.withdraw()
-            recebido = []
-            tela = TelaInicial(root, recebido.append)
-            for _ in range(60):
-                root.update()
-                if recebido:
-                    break
-                root.after(50)
-            self.assertEqual(len(recebido), 1, "sem nada a decidir, abre direto, sem clique")
-            self.assertTrue(recebido[0].verificacao["ok"])
-            self.assertFalse(tela.winfo_exists())
-            recebido[0].db.fechar()
-            root.destroy()
+        self.app.config.update(backup_auto=True, pasta_backup=pasta)
+        with mock.patch("inventario.interface.backup.fazer", side_effect=OSError("pen drive fora")):
+            self.assertIn("pen drive fora", self.app.sair())
+            self.assertFalse(self.app._saindo, "o programa continua aberto e pode tentar de novo")
+            self.assertEqual(self.db.contagens()[0], 0, "o banco continua aberto")
+        self.assertIsNone(self.app.sair())
+        self.assertEqual(len([n for n in os.listdir(pasta) if n.endswith(".db")]), 1)
+
+
+class TestInicio(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(mock.patch.stopall)
+        self.pasta = tempfile.mkdtemp()
+        self.banco = os.path.join(self.pasta, "inventario.db")
+        mock.patch.object(caminhos, "ARQ_BANCO", self.banco).start()
+        mock.patch.object(caminhos, "ARQ_CONFIG", os.path.join(self.pasta, "config.json")).start()
+        self.prontas = []
+
+    def carregar(self):
+        inicio = Inicio(self.prontas.append)
+        while inicio.carregando:
+            inicio.avancar()
+        return inicio
+
+    def test_sem_nada_a_decidir_abre_direto(self):
+        self.carregar()
+        self.assertEqual(len(self.prontas), 1, "sem clique")
+        self.assertTrue(self.prontas[0].verificacao["ok"])
+        self.prontas[0].db.fechar()
 
     def test_banco_ilegivel_oferece_restaurar(self):
-        from inventario.armazenamento.banco import Banco
-        from inventario.interface.inicio import TelaInicial
-        pasta = tempfile.mkdtemp()
-        bom = Banco(os.path.join(pasta, "bom.db"))
+        bom = Banco(os.path.join(self.pasta, "bom.db"))
         bom.salvar_brinco("901025000000001")
-        copia, _ = bom.backup(os.path.join(pasta, "bk"))
+        copia, _ = bom.backup(os.path.join(self.pasta, "bk"))
         bom.fechar()
-        banco = os.path.join(pasta, "inventario.db")
-        with open(banco, "wb") as f:
+        with open(self.banco, "wb") as f:
             f.write(b"lixo" * 500)
-        with mock.patch.object(caminhos, "ARQ_BANCO", banco), \
-                mock.patch.object(caminhos, "ARQ_CONFIG", os.path.join(pasta, "config.json")), \
-                mock.patch("tkinter.filedialog.askopenfilename", return_value=copia), \
-                mock.patch("tkinter.messagebox.showinfo"):
-            root = tk.Tk()
-            root.withdraw()
-            recebido = []
-            tela = TelaInicial(root, recebido.append)
+        inicio = self.carregar()
+        self.assertEqual(self.prontas, [])
+        self.assertTrue(inicio.estado()["falha"])
+        self.assertTrue(inicio.estado()["restaurar"])
+        with self.assertRaises(acoes.Recado):
+            inicio.restaurar(self.banco + ".nao_existe")
+        self.assertTrue(inicio.estado()["restaurar"], "dá para escolher outro arquivo")
+        inicio.restaurar(copia)
+        while inicio.carregando:
+            inicio.avancar()
+        self.assertEqual(self.prontas[0].db.contagens()[0], 1)
+        self.prontas[0].db.fechar()
 
-            def esperar(condicao):
-                for _ in range(100):
-                    root.update()
-                    if condicao():
-                        return True
-                    root.after(30)
-                return False
-            self.assertTrue(esperar(lambda: hasattr(tela, "_caixa_falha")), "a falha tem de aparecer, sem travar")
-            self.assertEqual(recebido, [])
-            tela._restaurar_e_recomecar()
-            self.assertTrue(esperar(lambda: recebido), "depois de restaurar, o início continua")
-            self.assertIsNotNone(recebido[0].db.brinco("901025000000001"))
-            self.assertTrue(recebido[0].verificacao["ok"])
-            recebido[0].db.fechar()
-            root.destroy()
+
+class TestPonte(unittest.TestCase):
+    """A ligação com a página, com a thread do programa de verdade."""
+
+    def setUp(self):
+        self.addCleanup(mock.patch.stopall)
+        self.pasta = tempfile.mkdtemp()
+        mock.patch.object(caminhos, "ARQ_BANCO", os.path.join(self.pasta, "inventario.db")).start()
+        mock.patch.object(caminhos, "ARQ_CONFIG", os.path.join(self.pasta, "config.json")).start()
+        mock.patch("inventario.interface.programa.tocar_som").start()
+        self.ponte = ponte.Ponte(iniciar_bastao=False)
+        self.addCleanup(self.ponte._encerrar, silencioso=True)
+        self.ponte._comecar(mock.Mock())
+        fim = time.time() + 10
+        while self.chamar("estado")["estado"]["fase"] != "pronto":
+            self.assertLess(time.time(), fim, "a abertura não terminou")
+            time.sleep(0.01)
+
+    def chamar(self, nome, dados=None):
+        return json.loads(self.ponte.chamar(nome, dados))
+
+    def test_leitura_do_bastao_acorda_a_tela(self):
+        self.chamar("app.abrir", {"pagina": "entrada"})
+        versao = self.chamar("estado")["versao"]
+        recebido = queue.Queue()
+        threading.Thread(target=lambda: recebido.put(self.ponte.esperar(versao)), daemon=True).start()
+        self.ponte._programa.fila.put(("tag", "901025000000001", "FDXB", "x"))
+        self.assertGreater(recebido.get(timeout=3), versao)
+        self.assertEqual(self.chamar("estado")["estado"]["painel"]["numero"], "000001")
+
+    def test_pedidos_de_varias_threads_ao_mesmo_tempo(self):
+        self.chamar("app.abrir", {"pagina": "entrada"})
+        erros = []
+
+        def digitar(inicio):
+            for n in range(inicio, inicio + 10):
+                erros.append(self.chamar("pagina.inserir", {"texto": str(n)})["erro"])
+        threads = [threading.Thread(target=digitar, args=(i,)) for i in (100, 200, 300)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(20)
+        self.assertEqual(erros, [None] * 30)
+        self.assertEqual(self.chamar("estado")["estado"]["conteudo"]["pagina"]["lidos"], 30)
+
+    def test_erros_voltam_como_recado(self):
+        self.chamar("app.editar_brinco")
+        janela_id = self.chamar("estado")["estado"]["conteudo"]["janelas"][0]["id"]
+        r = self.chamar(f"janela:{janela_id}.salvar", {"tipo": "eletronico", "chip": "1"})
+        self.assertIn("15 dígitos", r["erro"])
+        self.assertIn("Ocorreu um erro", self.chamar("app.sair")["erro"], "não é ação da tela")
+        self.assertEqual(self.chamar("estado")["estado"]["fase"], "pronto", "continua funcionando")
+
+    def test_backup_falhou_mantem_aberto_e_da_para_fechar_sem_ele(self):
+        self.ponte._programa.config.update(backup_auto=True, pasta_backup=self.pasta)
+        with mock.patch("inventario.interface.backup.fazer", side_effect=OSError("pen drive fora")):
+            self.assertFalse(self.ponte._encerrar())
+            self.assertEqual(self.chamar("estado")["estado"]["conteudo"]["janelas"][-1]["tipo"], "backup_falhou")
+            self.ponte.fechar_mesmo_assim()
+        self.ponte._janela.destroy.assert_called_once()
+        self.assertTrue(recuperacao.ler()["fechado_normalmente"])
+        self.assertEqual(self.ponte.chamar("estado"), "null")
+        self.assertEqual(self.ponte.esperar(10 ** 9), -1, "quem esperava é solto")
+
+
+class TestJanela(unittest.TestCase):
+    def test_pagina_vai_inteira_num_texto(self):
+        html = janela.pagina()
+        for marca in ("/*ESTILO*/", "/*PROGRAMA*/", "archivo.woff2", "http://", "https://"):
+            self.assertNotIn(marca, html.replace("http://www.w3.org/2000/svg", ""), marca)
+        self.assertIn("data:font/woff2;base64,", html)
+
+    def test_a_tela_sabe_desenhar_tudo(self):
+        """Toda janelinha e toda página do programa têm um desenho, e toda ação pedida pela tela existe."""
+        html = janela.pagina()
+        tipos = {c.tipo for c in vars(janelas).values() if isinstance(c, type) and issubclass(c, janelas.Janela) and c.tipo}
+        self.assertGreater(len(tipos), 10)
+        for tipo in tipos:
+            self.assertIn(f"JANELAS.{tipo} =", html)
+
+    def test_sinal_do_sistema_fecha_direito(self):
+        """Fechar o Terminal (SIGHUP) ou desligar o Mac (SIGTERM), com a thread principal ocupada."""
+        filho = textwrap.dedent("""
+            import os, signal, sys, threading
+            from inventario import recuperacao
+            from inventario.interface import janela, ponte
+            fechou = threading.Event()
+            janela.atender_sinais_de_encerramento(lambda: (p._encerrar(silencioso=True), fechou.set()))
+            p = ponte.Ponte(iniciar_bastao=False)
+            p._comecar()
+            p.chamar("estado")
+            while p._programa is None: pass
+            os.kill(os.getpid(), getattr(signal, sys.argv[1]))
+            assert fechou.wait(5), "não fechou"
+            print("FECHADO", recuperacao.ler()["fechado_normalmente"], flush=True)
+            os._exit(0)
+        """)
+        for sinal in ("SIGHUP", "SIGTERM"):
+            r = subprocess.run([sys.executable, "-c", filho, sinal], cwd=RAIZ, capture_output=True, text=True, timeout=30,
+                               env={**os.environ, "PYTHONPATH": RAIZ, "INVENTARIO_DADOS": tempfile.mkdtemp()})
+            self.assertIn("FECHADO True", r.stdout, r.stderr)
+
+    def test_dois_programas_nao_abrem_juntos(self):
+        with mock.patch.object(caminhos, "PASTA_DADOS", tempfile.mkdtemp()):
+            trava = janela._travar_instancia()
+            self.assertIsNotNone(trava)
+            self.assertIsNone(janela._travar_instancia())
+            trava.close()
 
 
 if __name__ == "__main__":

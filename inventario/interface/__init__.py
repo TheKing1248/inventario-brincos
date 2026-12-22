@@ -1,32 +1,20 @@
-"""Interface gráfica (Tkinter).
+"""Interface gráfica: telas em HTML dentro de uma janela própria do computador (pywebview).
 
-    janela_principal.py  janela e coordenação (bastão, páginas, sessões)
-    lateral.py           barra lateral: uma linha por tarefa
-    componentes.py       peças usadas em várias telas (cabeçalho, botões, cores, faixa da leitura)
-    abas/                páginas do Estoque (entrada/saída/conferência, brincos, resultado, sessões, monitor)
-    rebanho/             páginas do Rebanho (identificar, transferir, contagem, animais, fazendas) e a ficha
-    dialogos/            janelas auxiliares (editar brinco, vários em sequência, escolher bastão, lidos
-                         fora do estoque, backup e banco de dados, relatórios, modo debug)
-    tema.py              cores, sons, textos dos modos e resultados, tabela padrão
-    util.py              funções pequenas usadas em vários lugares
+Não há navegador, internet nem servidor: a página é entregue inteira à janela, e as duas pontas
+conversam por chamadas diretas.
+
+    janela.py      cria a janela, trata o fechamento e os sinais do sistema; é onde o programa começa
+    ponte.py       liga a página ao programa: tudo o que mexe no banco roda numa thread só
+    inicio.py      preparação ao abrir (dados, integridade, recuperação) e o que perguntar se algo deu errado
+    programa.py    coordenação: página na tela, sessões, destino das leituras do bastão, fechamento
+    paginas/       o que cada página mostra e o que cada botão faz, sem nada de aparência
+    janelas.py     o mesmo para as fichas e janelinhas que abrem por cima da página
+    emissao.py     relatórios: quando gerar, onde salvar
+    backup.py      backup e restauração pedidos pela tela
+    textos.py      cor, som e frase de cada resultado
+    util.py        datas, sons, abrir pasta
+    web/           a aparência: página, estilos, comportamento e a fonte Archivo
+
+As telas não decidem nada: mostram o que programa.estado() devolve e pedem ações pelo nome (acoes.py).
+Por isso os testes exercitam as telas sem abrir janela.
 """
-
-import os as _os
-import sys as _sys
-
-
-def _localizar_tcl_tk():
-    """Indica ao Tcl/Tk onde estão os arquivos de biblioteca deles.
-
-    O Python "standalone" (instalado pelo uv), quando usado dentro de um ambiente virtual (.venv),
-    às vezes não acha o init.tcl e falha ao criar janelas ("Can't find a usable init.tcl").
-    Os arquivos ficam em <python base>/lib/tcl8.6 e tk8.6; se existirem e ninguém tiver definido
-    as variáveis, apontamos para eles. Em outros Pythons (python.org, Homebrew) nada muda.
-    """
-    for variavel, pasta in (("TCL_LIBRARY", "tcl8.6"), ("TK_LIBRARY", "tk8.6")):
-        caminho = _os.path.join(_sys.base_prefix, "lib", pasta)
-        if variavel not in _os.environ and _os.path.isfile(_os.path.join(caminho, "init.tcl" if pasta.startswith("tcl") else "tk.tcl")):
-            _os.environ[variavel] = caminho
-
-
-_localizar_tcl_tk()

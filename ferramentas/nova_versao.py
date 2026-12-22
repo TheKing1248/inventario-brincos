@@ -80,27 +80,16 @@ def git(*args, capturar=False):
     return r.stdout.strip() if capturar else ""
 
 
-def ambiente_tk():
-    """O PyInstaller precisa achar os arquivos do Tcl/Tk (ver inventario/interface/__init__.py)."""
-    amb = dict(os.environ)
-    for variavel, pasta in (("TCL_LIBRARY", "tcl8.6"), ("TK_LIBRARY", "tk8.6")):
-        caminho = os.path.join(sys.base_prefix, "lib", pasta)
-        if os.path.isdir(caminho):
-            amb.setdefault(variavel, caminho)
-    return amb
-
-
 def empacotar(versao):
     for pasta in ("build", "dist"):
         shutil.rmtree(os.path.join(RAIZ, pasta), ignore_errors=True)
     r = rodar([sys.executable, "-m", "PyInstaller", "--noconfirm", "--log-level", "WARN",
-               os.path.join("empacotamento", "inventario.spec")], env=ambiente_tk())
+               os.path.join("empacotamento", "inventario.spec")])
     app = os.path.join(RAIZ, "dist", f"{ARQUIVO}.app")
     if r.returncode or not os.path.isdir(app):
         raise RuntimeError("o empacotamento falhou")
     executavel = os.path.join(app, "Contents", "MacOS", ARQUIVO)
-    r = rodar([executavel, "--autoteste"], capture_output=True, text=True, timeout=120,
-              env={k: v for k, v in os.environ.items() if k not in ("TCL_LIBRARY", "TK_LIBRARY")})
+    r = rodar([executavel, "--autoteste"], capture_output=True, text=True, timeout=120)
     print(r.stdout.strip() or r.stderr.strip())
     if r.returncode or f"versão {versao}," not in r.stdout:
         raise RuntimeError("o aplicativo empacotado não passou no autoteste")

@@ -5,11 +5,11 @@ import os
 import subprocess
 import sys
 from datetime import datetime
-from tkinter import filedialog
-
-from inventario.interface.tema import SONS
 
 log = logging.getLogger("inventario.app")
+
+# sons do macOS (/System/Library/Sounds)
+SONS = {"ok": "Glass", "repetido": "Tink", "novo": "Hero", "erro": "Basso"}
 
 
 def data_br(data):
@@ -33,16 +33,7 @@ def abrir_no_finder(caminho, selecionar=True):
         subprocess.Popen(["xdg-open", os.path.dirname(caminho) if selecionar else caminho])
 
 
-def tocar_som(root, tipo):
+def tocar_som(tipo):
     caminho = f"/System/Library/Sounds/{SONS[tipo]}.aiff"
     if sys.platform == "darwin" and os.path.exists(caminho):
         subprocess.Popen(["afplay", caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    else:
-        root.bell()
-
-
-def pedir_arquivo_csv(nome):
-    """Pergunta onde salvar uma planilha. Devolve o caminho ou ''."""
-    return filedialog.asksaveasfilename(title="Salvar planilha", defaultextension=".csv",
-                                        initialfile=f"{nome} {datetime.now():%Y-%m-%d %H%M}.csv",
-                                        filetypes=[("Planilha CSV (abre no Excel)", "*.csv")])

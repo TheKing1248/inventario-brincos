@@ -432,10 +432,38 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 
 **Como foi conferido:** 118 testes (2 só rodam no macOS); um banco e uma configuração criados pela 2.1.0 e abertos pela interface nova; processo morto com `kill -9` e sessão retomada; todas as telas fotografadas em 1180×760 e no tamanho mínimo.
 
-**Falta conferir:** tudo isso foi feito em Linux. Falta abrir no Mac, com o bastão real, antes de gerar a versão. As imagens da documentação usam dados de exemplo.
+As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não viraram versão: a seção 34 trocou as telas.
 
-**Para gerar a versão, no Mac:**
+## 34. Painel gigante: telas novas em outra tecnologia (para a versão 3.0.0)
+
+**Pedido:** depois de usar a segunda rodada no Mac, o Athos ainda achou a interface feia e nada moderna, e pediu para rever tudo.
+
+**O diagnóstico:** o limite era a tecnologia. O Tkinter não desenha bem cantos arredondados, ícones, sombras nem letras muito grandes. Mais um ajuste em cima dele não resolveria.
+
+**A escolha:** foram desenhadas três direções bem diferentes para a mesma tela. O Athos escolheu o **Painel gigante**: a tela inteira muda de cor a cada leitura, e o número dá para ler de longe, no curral.
+
+**O que entrou:** a camada de telas foi escrita de novo em HTML, numa janela própria do Mac (biblioteca `pywebview`). Não usa navegador, internet nem servidor, e o aplicativo continua um só.
+
+**O que não mudou:** as regras, o banco, a comunicação com o bastão, os relatórios e onde os dados ficam.
+
+**O que mudou no uso, além da aparência:**
+- o menu foi para o alto; Backup, Relatórios e o resto ficam no botão **•••**;
+- um clique abre, e a caixa à esquerda marca. Não há mais duplo clique;
+- começar a digitar já escreve no campo da tela, sem clicar nele;
+- as fichas e janelinhas abrem dentro da própria tela;
+- fechar o programa não faz pergunta. A exceção é o backup automático que falhou;
+- **Emitir relatórios sozinho** substitui a opção "Só emitir quando eu pedir".
+
+**Decisões:**
+- uma thread só cuida do banco e do estado; a página pede ações pelo nome e recebe a descrição da tela. Assim os testes exercitam as telas sem abrir janela;
+- a fonte (Archivo, licença livre OFL) vai dentro do programa.
+
+**Problema encontrado:** no primeiro teste com a janela de verdade, o pedido do sistema para encerrar (`SIGTERM`) era ignorado. A espera pelos sinais passou a ser feita por uma thread própria (`signal.sigwait`), que não depende da biblioteca da janela.
+
+**Como foi conferido:** 126 testes; todas as telas fotografadas em dois tamanhos com dados de exemplo; o programa aberto de verdade numa janela WebKit, em Linux, e encerrado pelo sistema.
+
+**Falta conferir:** no Mac, a aparência, o aplicativo empacotado e o bastão real, antes de gerar a versão:
 
 ```bash
-.venv/bin/python ferramentas/nova_versao.py grande "Interface refeita: barra lateral por tarefa, digitação na própria tela e menos perguntas"
+.venv/bin/python ferramentas/nova_versao.py grande "Interface nova: a tela inteira muda de cor a cada leitura e o número aparece gigante"
 ```
