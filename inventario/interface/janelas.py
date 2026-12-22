@@ -17,7 +17,7 @@ from inventario.bastao.protocolo import extrair_tag
 from inventario.interface import backup, emissao, textos
 from inventario.interface.acoes import Recado, acao
 from inventario.interface.paginas import opcoes_de_fazenda, tabela
-from inventario.interface.util import abrir_no_finder, data_br
+from inventario.interface.util import mostrar_arquivo, data_br
 
 log = logging.getLogger("inventario.app")
 
@@ -271,11 +271,11 @@ class Backup(Janela):
     def abrir_pasta(self):
         pasta = self.app.config.get("pasta_backup")
         if pasta and os.path.isdir(pasta):
-            abrir_no_finder(pasta, selecionar=False)
+            mostrar_arquivo(pasta, selecionar=False)
 
     @acao
     def mostrar_arquivo(self):
-        abrir_no_finder(self.db.caminho)
+        mostrar_arquivo(self.db.caminho)
 
 
 class Relatorios(Janela):
@@ -311,7 +311,7 @@ class Relatorios(Janela):
     @acao
     def abrir_pasta(self):
         os.makedirs(emissao.pasta(self.app), exist_ok=True)
-        abrir_no_finder(emissao.pasta(self.app), selecionar=False)
+        mostrar_arquivo(emissao.pasta(self.app), selecionar=False)
 
 
 class Debug(Janela):
@@ -349,7 +349,7 @@ class Debug(Janela):
 
     @acao
     def mostrar_arquivo(self):
-        abrir_no_finder(registro.ARQ_LOG)
+        mostrar_arquivo(registro.ARQ_LOG)
 
     @acao
     def fechar(self):

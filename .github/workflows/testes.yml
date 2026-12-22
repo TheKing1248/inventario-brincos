@@ -1,0 +1,91 @@
+# Roda os testes e abre a janela de verdade no Windows, no Linux e no macOS a cada alteração.
+# Não gera instalador nem publica versão: isso continua sendo feito no Mac (ferramentas/nova_versao.py).
+name: Testes nos três sistemas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows (Python ${{ matrix.python }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.14"]
+    env:
+      PYTHONUTF8: "1"
+      INVENTARIO_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Preparar pelo atalho
+        shell: cmd
+        run: call iniciar-windows.bat preparar
+      - name: Testes
+        run: .venv\Scripts\python.exe -m unittest discover -s testes -t .
+      - name: Partes do Bluetooth
+        run: .venv\Scripts\python.exe -c "import bleak.backends.winrt.client, bleak.backends.winrt.scanner"
+      - name: Janela de verdade
+        shell: pwsh
+        run: |
+          $p = Start-Process .venv\Scripts\python.exe "ferramentas\conferir_janela.py 8" -NoNewWindow -PassThru -RedirectStandardOutput saida.txt
+          $null = $p.Handle
+          for ($i = 0; $i -lt 120 -and -not (Select-String -Quiet "Resposta do programa" saida.txt); $i++) { Start-Sleep 1 }
+          Start-Sleep 2
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $t = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object System.Drawing.Bitmap $t.Width, $t.Height
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$pwd\janela.png")
+          $p.WaitForExit()
+          Get-Content saida.txt -Encoding utf8
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: janela-windows-${{ matrix.python }}
+          path: janela.png
+
+  linux:
+    name: Linux (Ubuntu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pacotes do sistema, como no README
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq python3-venv python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb
+      - name: Preparar pelo atalho
+        run: bash iniciar-linux.sh preparar
+      - name: Testes
+        run: .venv/bin/python -m unittest discover -s testes -t .
+      - name: Janela de verdade
+        run: xvfb-run -a dbus-run-session .venv/bin/python ferramentas/conferir_janela.py
+
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -q -r requirements.txt
+      - name: Testes
+        run: .venv/bin/python -m unittest discover -s testes -t .
+      - name: Janela de verdade
+        run: .venv/bin/python ferramentas/conferir_janela.py

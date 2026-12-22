@@ -96,7 +96,7 @@ JANELAS.backup = (d, j) => {
       h("div.botoes", { style: "margin-top:10px;gap:20px" }, h("button.ligacao", { onclick: escolherPasta }, d.pasta ? "Mudar a pasta…" : "Escolher a pasta…"), d.pasta && h("button.ligacao", { onclick: () => j("abrir_pasta") }, "Abrir a pasta")),
       h("h3", h("button.ligacao", { onclick: () => { detalhes = !detalhes; desenhar(); } }, detalhes ? "Esconder os detalhes do banco" : "Detalhes do banco de dados")),
       ...(detalhes ? [h("div.caminho", d.arquivo), h("div.caminho", `${d.tamanho}, com ${d.conteudo}`), h("div.caminho", { style: "margin-top:8px" }, d.verificacao), h("div.caminho", { style: "margin-top:8px" }, `Selo SHA-256: ${d.selo}`),
-        h("div.botoes", { style: "margin-top:12px;gap:20px" }, h("button.ligacao", { onclick: () => j("verificar") }, "Verificar agora"), h("button.ligacao", { onclick: () => j("mostrar_arquivo") }, "Mostrar no Finder"))] : []));
+        h("div.botoes", { style: "margin-top:12px;gap:20px" }, h("button.ligacao", { onclick: () => j("verificar") }, "Verificar agora"), h("button.ligacao", { onclick: () => j("mostrar_arquivo") }, "Mostrar na pasta"))] : []));
   }
   return { el: [h("h2", "Backup"), miolo], atualizar(novo) { d = novo; desenhar(); } };
 };

@@ -6,12 +6,32 @@ pywebview==6.2.1
 async-timeout==5.0.1
 bottle==0.13.5
 proxy_tools==0.1.0
-pyobjc-core==12.2.2
-pyobjc-framework-Cocoa==12.2.2
-pyobjc-framework-CoreBluetooth==12.2.2
-pyobjc-framework-libdispatch==12.2.2
-pyobjc-framework-Quartz==12.2.2
-pyobjc-framework-Security==12.2.2
-pyobjc-framework-UniformTypeIdentifiers==12.2.2
-pyobjc-framework-WebKit==12.2.2
 typing_extensions==4.16.0
+
+# só no macOS:
+pyobjc-core==12.2.2 ; sys_platform == "darwin"
+pyobjc-framework-Cocoa==12.2.2 ; sys_platform == "darwin"
+pyobjc-framework-CoreBluetooth==12.2.2 ; sys_platform == "darwin"
+pyobjc-framework-libdispatch==12.2.2 ; sys_platform == "darwin"
+pyobjc-framework-Quartz==12.2.2 ; sys_platform == "darwin"
+pyobjc-framework-Security==12.2.2 ; sys_platform == "darwin"
+pyobjc-framework-UniformTypeIdentifiers==12.2.2 ; sys_platform == "darwin"
+pyobjc-framework-WebKit==12.2.2 ; sys_platform == "darwin"
+
+# só no Linux (a janela vem dos pacotes do sistema: ver o README):
+dbus-fast==5.2.0 ; sys_platform == "linux"
+
+# só no Windows: a janela, o cabo USB e o Bluetooth
+pythonnet==3.1.0 ; sys_platform == "win32"
+clr_loader==0.3.1 ; sys_platform == "win32"
+cffi==2.1.1 ; sys_platform == "win32"
+pyserial==3.5 ; sys_platform == "win32"
+winrt-runtime==3.2.1 ; sys_platform == "win32"
+winrt-Windows.Devices.Bluetooth==3.2.1 ; sys_platform == "win32"
+winrt-Windows.Devices.Bluetooth.Advertisement==3.2.1 ; sys_platform == "win32"
+winrt-Windows.Devices.Bluetooth.GenericAttributeProfile==3.2.1 ; sys_platform == "win32"
+winrt-Windows.Devices.Enumeration==3.2.1 ; sys_platform == "win32"
+winrt-Windows.Devices.Radios==3.2.1 ; sys_platform == "win32"
+winrt-Windows.Foundation==3.2.1 ; sys_platform == "win32"
+winrt-Windows.Foundation.Collections==3.2.1 ; sys_platform == "win32"
+winrt-Windows.Storage.Streams==3.2.1 ; sys_platform == "win32"

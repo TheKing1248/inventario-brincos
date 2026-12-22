@@ -1,7 +1,7 @@
 """Relatórios pedidos pela tela ou emitidos sozinhos: quando gerar, em que pasta salvar."""
 
 from inventario import caminhos, relatorios
-from inventario.interface.util import abrir_no_finder
+from inventario.interface.util import mostrar_arquivo
 
 PADROES = {"relatorio_sessao_auto": True, "relatorio_geral_auto": True, "confirmar_relatorio": True,
            "abrir_relatorio": True}
@@ -18,7 +18,7 @@ def pasta(app):
 def _salvar(app, html, nome, abrir_depois):
     destino = relatorios.salvar(html, pasta(app), nome)
     if opcao(app, "abrir_relatorio") if abrir_depois is None else abrir_depois:
-        abrir_no_finder(destino, selecionar=False)
+        mostrar_arquivo(destino, selecionar=False)
     return destino
 
 
