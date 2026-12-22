@@ -563,7 +563,9 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Como foi conferido:** 182 testes (1 pulado), em Linux, com um bastão simulado que responde como na gravação.
 
-**Falta conferir:** no Mac, com o bastão real; e se a temperatura é medida de verdade, comparando com um termômetro.
+**No Mac, com o bastão real (22/12/2026, 16h28):** instalada no MacBook Air no lugar da anterior, com backup e os dados iguais. O bastão respondeu ao pedido de versão, aceitou a hora e informou a bateria (100%).
+
+**Falta conferir:** a hora no visor do bastão; uma leitura nesta versão; e se a temperatura é medida de verdade, comparando com um termômetro.
 
 ## 41. Apagar as leituras guardadas no bastão (22/12/2026)
 
