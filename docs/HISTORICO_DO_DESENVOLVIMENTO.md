@@ -500,3 +500,19 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 155 testes (1 pulado), em Linux, e um arquivo gerado pelo próprio aplicativo, em simulação, importado duas vezes.
 
 **Falta conferir:** no Mac, com um arquivo vindo de um celular de verdade.
+
+## 37. Contagem no celular: ida e volta do rebanho (22/12/2026)
+
+**Pedido:** levar para o aplicativo Android funções deste programa, como a contagem, para ele ser a extensão de campo.
+
+**O que mudou:** no **•••**, dois itens novos: **Levar o rebanho para o celular…** e **Trazer do celular…**. `celular.py` gera o arquivo de ida e importa leituras e contagens do arquivo de volta. Nenhuma tabela mudou, e as regras da contagem deste programa são as mesmas.
+
+**Decisões:**
+- o resultado da contagem é o do dia em que foi feita, e não é recalculado aqui;
+- o animal é achado pelo brinco ou pela marca de fogo, porque o número interno muda de um computador para outro;
+- contagem de fazenda que não existe aqui recusa o arquivo inteiro, para não importar pela metade;
+- o arquivo passou de CSV a JSON, para caber mais de uma tabela. O CSV anterior continua aceito.
+
+**Como foi conferido:** 163 testes (1 pulado), em Linux, e a ida e volta com o aplicativo em simulação: rebanho gerado aqui, contagem feita lá e importada duas vezes.
+
+**Falta conferir:** no Mac, com um celular de verdade.

@@ -85,6 +85,8 @@ function desenharTopo() {
 }
 function abrirMais() {
   abrirMenu(menuPrincipal, [...(tela.menu?.() || []), "-", ["Backup…", () => acao("app.abrir_backup")], ["Relatórios…", () => acao("app.abrir_relatorios")], ["Sessões anteriores", () => acao("app.abrir", { pagina: "sessoes" })], "-",
+    ["Levar o rebanho para o celular…", () => comArquivo("salvar_json", "rebanho para o celular", "", (caminho) => acao("app.levar_para_o_celular", { caminho }))],
+    ["Trazer do celular…", () => comArquivo("abrir_celular", "", "", (caminho) => acao("app.trazer_do_celular", { caminho }))], "-",
     ["Som a cada leitura", () => acao("app.alternar_som"), { marcado: estado.som }], ["Conectar ao abrir", () => acao("app.alternar_conectar_auto"), { marcado: estado.conectar_auto }], ["Procurar bastão", () => acao("app.procurar_bastao")], "-",
     ["Monitor do bastão", () => acao("app.abrir", { pagina: "monitor" })], ["Modo debug", () => acao("app.alternar_debug"), { marcado: estado.debug }]]);
 }

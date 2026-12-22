@@ -1,13 +1,14 @@
 # Integração com o aplicativo do celular
 
-O aplicativo Android ([app-bastao](https://github.com/TheKing1248/app-bastao)) lê os chips no curral, com o mesmo bastão, e gera um arquivo para este programa.
+O aplicativo Android ([app-bastao](https://github.com/TheKing1248/app-bastao)) é a extensão deste programa no campo: lê os chips, mostra de que animal são e faz a contagem do rebanho, com o mesmo bastão.
 
 ## Como usar
 
-1. No celular, toque em **Enviar ao computador** e mande o arquivo por Bluetooth, WhatsApp, e-mail ou Drive.
-2. Aqui, vá em **Brincos → ••• → Importar de uma planilha…** e escolha o arquivo `bastao-….csv`.
+**Levar o rebanho:** abra o **•••** e toque em **Levar o rebanho para o celular…**. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **Contagem → Receber do computador**.
 
-O programa reconhece o arquivo do celular sozinho, pelas colunas.
+**Trazer do celular:** lá, toque em **Enviar ao computador** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, abra o **•••** e toque em **Trazer do celular…**.
+
+A planilha `.csv` da versão 0.3 do aplicativo continua aceita, também em **Importar de uma planilha…**.
 
 ## O que a importação faz
 
@@ -21,15 +22,22 @@ O programa reconhece o arquivo do celular sozinho, pelas colunas.
 - **O código de verificação é conferido outra vez.** Linha que não confere é ignorada e contada no aviso.
 - **É tudo ou nada:** se der erro no meio, nada é gravado.
 
-## Formato do arquivo
+### Contagens
 
-CSV em UTF-8 com BOM, separado por `;`, com uma linha por leitura:
+- A contagem finalizada aparece em **Contagens anteriores**, com o resultado e a lista de quem faltou do dia em que foi feita. Cada animal que passou ganha a contagem no histórico.
+- O animal é achado pelo brinco ou pela marca de fogo. O número interno só desempata uma marca repetida.
+- Se a fazenda da contagem não existe aqui, nada é importado, e o aviso diz qual é.
+- A mesma contagem não entra duas vezes: é reconhecida por nome, fazenda, lote e início.
 
-```
-chip;numero_visual;descricao;lote;local;observacao;lido_em;alterado_em;tipo_chip;codigo;linha_do_bastao
-901025000195597;0123;Mimosa;Curral;Pasto 2;;2026-12-22 08:00:00;2026-12-22 08:03:10;FDXB;BBC5;UFDXB    901 025000195597*BBC5
-```
+## Formato dos arquivos
 
-As colunas `chip`, `lido_em`, `alterado_em` e `linha_do_bastao` identificam o arquivo. `numero_visual`, `descricao`, `local` e `observacao` só aparecem quando algum brinco as usa. `linha_do_bastao` vem vazia quando o número foi digitado.
+Os dois são JSON, com `formato` e `versao`. Um arquivo de outra versão é recusado.
 
-O código fica em `inventario/armazenamento/celular.py`, e os testes em `testes/test_celular.py`. A descrição completa do lado do celular está no documento técnico do app.
+| Arquivo | `formato` | Conteúdo |
+|---|---|---|
+| Ida | `rebanho-para-o-celular` | `fazendas` e `animais`, de todas as situações |
+| Volta | `celular-para-o-computador` | `leituras` e `contagens`, com os `itens` de cada uma |
+
+O [documento técnico do app](https://github.com/TheKing1248/app-bastao/blob/main/docs/DOCUMENTO_TECNICO.md) tem um exemplo de cada um, campo por campo. Mudou um campo? Mude os dois programas e os dois documentos.
+
+O código fica em `inventario/armazenamento/celular.py`, e os testes em `testes/test_celular.py`.

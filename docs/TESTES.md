@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **155 testes** e leva cerca de 10 segundos.
+A suíte tem **163 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -91,6 +91,7 @@ A suíte tem **155 testes** e leva cerca de 10 segundos.
 | `test_situacao_nao_muda` / `test_sessao_aberta_continua_aberta` | vendido continua vendido; a sessão em andamento não é afetada |
 | `test_linhas_ruins_sao_ignoradas` | código que não confere, número diferente, data inválida |
 | `test_apostrofo_contra_formula_sai` | texto como `-5 kg` chega sem o apóstrofo |
+| `TestRebanhoNoCelular` | levar o rebanho, trazer a contagem, não duplicar, fazenda desconhecida, arquivo errado |
 
 ### `test_interface.py`: as telas (sem janela e sem bastão)
 | Teste | Confere |

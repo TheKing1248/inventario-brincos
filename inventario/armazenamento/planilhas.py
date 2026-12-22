@@ -96,11 +96,12 @@ def ler_cadastro_csv(caminho):
 def importar_cadastro(banco, caminho):
     """Importa a planilha para o cadastro. Devolve (importados, ignorados).
 
-    O arquivo gerado pelo aplicativo do celular é reconhecido pelas colunas e traz também as leituras."""
+    A planilha da versão 0.3 do aplicativo do celular é reconhecida pelas colunas e traz também as leituras."""
     with open(caminho, encoding="utf-8-sig", errors="replace", newline="") as f:
         cabecalho = f.readline().strip().split(";")
     if celular.e_do_celular(cabecalho):
-        return celular.importar(banco, caminho)
+        r = celular.importar(banco, caminho)
+        return r["brincos"], r["ignoradas"]
     registros, ignorados = ler_cadastro_csv(caminho)
     with banco.transacao():                   # tudo ou nada: importação interrompida não fica pela metade
         for tag, campos in registros:

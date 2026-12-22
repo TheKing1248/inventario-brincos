@@ -130,6 +130,8 @@ class Ponte:
         modo, filtros = {
             "abrir_csv": (FileDialog.OPEN, ("Planilha CSV (*.csv;*.txt)", "Todos os arquivos (*.*)")),
             "abrir_db": (FileDialog.OPEN, ("Banco de dados (*.db)", "Todos os arquivos (*.*)")),
+            "abrir_celular": (FileDialog.OPEN, ("Arquivo do celular (*.json;*.csv)", "Todos os arquivos (*.*)")),
+            "salvar_json": (FileDialog.SAVE, ("Arquivo para o celular (*.json)",)),
             "salvar_csv": (FileDialog.SAVE, planilha), "salvar_log": (FileDialog.SAVE, ("Texto (*.log)",)),
             "pasta": (FileDialog.FOLDER, ())}[tipo]
         if modo == FileDialog.SAVE:
