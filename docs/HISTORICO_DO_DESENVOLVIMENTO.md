@@ -702,6 +702,8 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 - as tabelas ganharam uma coluna (`brincos.situacao_em`) e um índice. O banco é atualizado sozinho ao abrir;
 - o formato da troca com o celular não mudou.
 
-**Como foi conferido:** 254 testes (1 pulado), em Linux.
+**Depois, com o manejo:** esta versão junta também o perfil do animal, os manejos e o Fertili (seções 44 a 47), revisados do mesmo jeito.
+
+**Como foi conferido:** 298 testes (1 pulado), em Linux, e a ida e volta com o código do aplicativo 0.10.1, em simulação: estoque, contagem, manejo e perfil, por arquivo e por Bluetooth.
 
 **Falta conferir:** no Mac, com o bastão real.

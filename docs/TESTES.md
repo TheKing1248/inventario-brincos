@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **218 testes** e leva cerca de 10 segundos.
+A suíte tem **298 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -171,7 +171,7 @@ A suíte tem **218 testes** e leva cerca de 10 segundos.
 | `test_banco_da_versao_1_ganha_as_tabelas_e_uma_copia_de_seguranca` | banco antigo é atualizado e a cópia `.antes-do-rebanho` é feita uma vez só |
 | `test_integridade_acusa_vinculo_quebrado` | a verificação acusa brinco e fazenda alterados por fora |
 
-### `test_celular_manejo.py`: manejos na troca com o celular (7 testes)
+### `test_celular_manejo.py`: manejos na troca com o celular (9 testes)
 
 IATF começada no campo, etapa já lançada aqui, arquivo errado que não muda nada, linha ruim, perfil completado no campo, o que vai para o celular e o arquivo da versão 3.
 

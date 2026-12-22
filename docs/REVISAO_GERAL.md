@@ -46,6 +46,14 @@ A revisão do aplicativo Android está no repositório dele: [app-bastao](https:
 | Corrigir a ficha de um brinco no computador fazia a saída feita no campo ser desprezada | só uma mudança de situação tem precedência |
 | Um arquivo enorme era lido inteiro para a memória | acima de 20 MB, é recusado |
 
+### Manejo
+
+| O que acontecia | Agora |
+|---|---|
+| Um manejo apagado no computador voltava na próxima sincronização com o celular | não volta: a chave dele fica guardada |
+| Ao tirar de um manejo um animal que faltou numa contagem, o perfil podia ser apagado, e a contagem ficava com um animal que não existe | o perfil continua |
+| Finalizar um manejo não conferia o banco | confere e sela, como no fim de uma sessão |
+
 ### Bastão e segurança
 
 | O que acontecia | Agora |

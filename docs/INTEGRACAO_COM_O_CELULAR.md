@@ -35,6 +35,7 @@ A planilha `.csv` que o aplicativo gera é só para o Excel. Este programa a rec
 - A contagem finalizada aparece em **Contagens anteriores**, com o resultado e a lista de quem faltou do dia em que foi feita. Cada animal que passou ganha a contagem no histórico.
 - O animal é achado pelo brinco ou pela marca de fogo. O número interno só desempata uma marca repetida.
 - **Contagem começada do zero no campo:** a fazenda e os animais que o celular cadastrou são cadastrados aqui. Se um deles não puder entrar, por exemplo porque o brinco consta como vendido, só ele fica de fora.
+- Um manejo apagado neste programa não volta do celular.
 - Um arquivo com mais de 20 MB é recusado antes de ser lido: não é do aplicativo.
 - Se a fazenda da contagem não existe aqui e não foi criada no campo, nada é importado, e o aviso diz qual é.
 - A mesma contagem não entra duas vezes: é reconhecida por nome e início.

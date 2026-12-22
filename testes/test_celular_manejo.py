@@ -123,7 +123,7 @@ class TestManejosDoCelular(ComPrograma):
 
     def test_tirar_do_manejo_quem_faltou_numa_contagem_mantem_o_perfil(self):
         self.trazer(manejo(VACINA, "vacina", passou(NOVO), produto="Raiva"))
-        contagem = C.iniciar(self.db, "Balanço", self.fazenda)
+        contagem = C.iniciar(self.db, self.fazenda)
         C.finalizar(self.db, contagem)
         item = M.itens(self.db, M.listar(self.db)[0]["id"])[0]
         self.assertFalse(M.desfazer(self.db, item["id"]))
