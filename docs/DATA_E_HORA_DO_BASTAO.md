@@ -1,6 +1,6 @@
 # Data, hora e outros comandos do bastão
 
-**Situação em 22/12/2026: o comando que acerta a data e a hora está confirmado.** Ele foi encontrado no código do CT Data Helper 1.3.2 e visto em uma gravação do Bluetooth entre o aplicativo e o bastão real, que respondeu sem erro. Os programas deste projeto ainda não enviam nenhum comando.
+**Situação em 22/12/2026: o comando que acerta a data e a hora está confirmado.** Ele foi encontrado no código do CT Data Helper 1.3.2 e visto em uma gravação do Bluetooth entre o aplicativo e o bastão real, que respondeu sem erro. O programa do computador envia os comandos `20`, `22` e `25` ao conectar por Bluetooth; isso foi testado com o bastão simulado e ainda falta testar com o real.
 
 ## Como foi descoberto
 
@@ -36,7 +36,7 @@ O aplicativo também usa um segundo formato, curto, logo ao conectar: `FE 00 FE 
 
 ## Leitura com temperatura
 
-A linha de leitura pode trazer a temperatura depois do número: `UFDXB    900 000000000000 35.0*CCCC` (número fictício). O código de verificação cobre a temperatura também. O programa do computador reconhece o número nesse formato, mas descarta a temperatura.
+A linha de leitura pode trazer a temperatura depois do número: `UFDXB    900 000000000000 35.0*CCCC` (número fictício). O código de verificação cobre a temperatura também. O programa do computador guarda e mostra essa temperatura.
 
 ## Data e hora
 
@@ -80,6 +80,6 @@ Desligue o bastão de verdade e feche o programa Inventário antes, para o celul
 
 ## Próximos passos
 
-1. Acertar a hora do bastão automaticamente ao conectar, no programa do computador e no aplicativo do celular, conferindo a resposta.
-2. Mostrar a bateria, a quantidade de leituras guardadas e a temperatura.
+1. Com autorização do dono, conferir no bastão real o acerto da hora e a bateria pelo programa do computador.
+2. Fazer o mesmo no aplicativo do celular.
 3. Não testar o `42` enquanto houver leituras que não foram copiadas.

@@ -398,3 +398,141 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 - relatório próprio da contagem e uma janela de contagens anteriores.
 
 **Medido:** com um rebanho de 3.000 animais e um lote de 2.000, gravar uma leitura leva menos de 1 ms e recalcular a tela, 44 ms.
+
+## 33. Interface refeita (para a versão 3.0.0)
+
+**Pedido:** refazer toda a interface. A aparência antiga não era o principal: o problema era não ser prática, com muita informação desnecessária. Só as telas; o que o programa faz por trás e os dados ficam como estão.
+
+**O que não mudou:** as regras (`estoque.py`, `rebanho.py`, `contagem.py`), o banco (`armazenamento/`), a comunicação com o bastão e os relatórios. O banco e a configuração da 2.1.0 abrem sem conversão.
+
+**A ideia:** cada tarefa é uma linha numa barra lateral, e tudo o que ela precisa está numa tela só. Saíram a barra de módulos, as abas, a escolha de modo e as linhas de botões. O que não é do dia a dia foi para "Mais opções…". Um botão só aparece quando serve.
+
+**O que mudou no uso:**
+- Entrada, Saída e Conferência digitam brinco sem chip na própria tela. A janela "Digitar brincos" deixou de existir, e a leitura do bastão não abre mais janela;
+- 15 dígitos digitados são reconhecidos como chip, sem alternar com F2;
+- olhar outro modo não encerra a sessão; ela é finalizada na primeira leitura do outro modo;
+- em Brincos e em Sessões anteriores, o bastão só consulta. Antes, a leitura feita ali mudava o estoque;
+- finalizar não pergunta do relatório: há o botão **Ver relatório**. A conferência termina na página Resultado, com um botão para resolver os lidos fora do estoque;
+- "Continuar a anterior" vale para o modo que está na tela, e dois cliques numa sessão antiga só a mostram;
+- em Identificar, os dados que se repetem ficam recolhidos numa linha;
+- a contagem não perde animal lido com uma ficha aberta;
+- o programa abre direto na última tela, e só pergunta algo se caiu no meio de uma sessão ou se o banco tem problema.
+
+**O que deixou de existir:** o cadastro rápido, que cadastrava brincos sem sessão (agora os brincos entram pela tela Entrada), e a opção de fazer backup *antes* de começar (o backup manual e o automático ao fechar continuam).
+
+**Segunda rodada: menos coisa na tela.** Depois de usar, o Athos achou a interface ainda poluída. Regra adotada: à vista, só o que a tarefa pede naquele momento.
+- cada tela tem no máximo um botão principal; o resto foi para o botão **•••**;
+- saíram as frases de explicação, as molduras das tabelas e os rótulos repetidos; o fundo ficou branco e a barra lateral, clara;
+- na lista de leituras, só o que saiu do normal leva texto; coluna sem valor e lista vazia não aparecem;
+- lote e local da Entrada e as outras cores de brinco ficam recolhidos; o que está valendo continua escrito;
+- o resultado da conferência é o próprio título ("Faltam 31 de 65");
+- em Identificar, na primeira vez só se pede a fazenda.
+
+**Itens da auditoria da 2.1.0 atendidos no caminho:** E-01 (a parte da interface), E-02, E-03 (sessões e relatório), E-04 a E-11 e R-01 (contagem). Da B-03, só a parte do redesenho: a cada leitura se redesenha apenas a página que está na tela.
+
+**Como foi conferido:** 118 testes (2 só rodam no macOS); um banco e uma configuração criados pela 2.1.0 e abertos pela interface nova; processo morto com `kill -9` e sessão retomada; todas as telas fotografadas em 1180×760 e no tamanho mínimo.
+
+As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não viraram versão: a seção 34 trocou as telas.
+
+## 34. Painel gigante: telas novas em outra tecnologia (para a versão 3.0.0)
+
+**Pedido:** depois de usar a segunda rodada no Mac, o Athos ainda achou a interface feia e nada moderna, e pediu para rever tudo.
+
+**O diagnóstico:** o limite era a tecnologia. O Tkinter não desenha bem cantos arredondados, ícones, sombras nem letras muito grandes. Mais um ajuste em cima dele não resolveria.
+
+**A escolha:** foram desenhadas três direções bem diferentes para a mesma tela. O Athos escolheu o **Painel gigante**: a tela inteira muda de cor a cada leitura, e o número dá para ler de longe, no curral.
+
+**O que entrou:** a camada de telas foi escrita de novo em HTML, numa janela própria do Mac (biblioteca `pywebview`). Não usa navegador, internet nem servidor, e o aplicativo continua um só.
+
+**O que não mudou:** as regras, o banco, a comunicação com o bastão, os relatórios e onde os dados ficam.
+
+**O que mudou no uso, além da aparência:**
+- o menu foi para o alto; Backup, Relatórios e o resto ficam no botão **•••**;
+- um clique abre, e a caixa à esquerda marca. Não há mais duplo clique;
+- começar a digitar já escreve no campo da tela, sem clicar nele;
+- as fichas e janelinhas abrem dentro da própria tela;
+- fechar o programa não faz pergunta. A exceção é o backup automático que falhou;
+- **Emitir relatórios sozinho** substitui a opção "Só emitir quando eu pedir".
+
+**Decisões:**
+- uma thread só cuida do banco e do estado; a página pede ações pelo nome e recebe a descrição da tela. Assim os testes exercitam as telas sem abrir janela;
+- a fonte (Archivo, licença livre OFL) vai dentro do programa.
+
+**Problema encontrado:** no primeiro teste com a janela de verdade, o pedido do sistema para encerrar (`SIGTERM`) era ignorado. A espera pelos sinais passou a ser feita por uma thread própria (`signal.sigwait`), que não depende da biblioteca da janela.
+
+**Como foi conferido:** 126 testes; todas as telas fotografadas em dois tamanhos com dados de exemplo; o programa aberto de verdade numa janela WebKit, em Linux, e encerrado pelo sistema.
+
+**Falta conferir:** no Mac, a aparência, o aplicativo empacotado e o bastão real, antes de gerar a versão:
+
+```bash
+.venv/bin/python ferramentas/nova_versao.py grande "Interface nova: a tela inteira muda de cor a cada leitura e o número aparece gigante"
+```
+
+## 35. Código verificador e leitura por cabo USB (22/12/2026)
+
+**Pedido:** conferir o código do fim de cada leitura, recusando número corrompido, e aceitar o bastão pelo cabo USB, além do Bluetooth.
+
+**O que foi descoberto antes:** o bastão foi ligado por USB e escutado sem receber nenhum comando. Ele manda as mesmas linhas do Bluetooth por uma porta serial, a 115200. Comparando três brincos, o código foi identificado como um CRC-16 (detalhes em [PROTOCOLO_DO_BASTAO.md](PROTOCOLO_DO_BASTAO.md)).
+
+**O que mudou:**
+- `protocolo.py` confere o código. Antes, um dígito trocado passava, porque só se contavam os 15 dígitos. Agora a leitura é recusada, com aviso em qualquer tela, e nada é gravado;
+- `conexao_usb.py` lê pelo cabo, sem biblioteca nova e sem enviar nada ao bastão;
+- `leitor.py` junta os dois caminhos: a mesma leitura que chega pelos dois vale uma vez só.
+
+**Decisão:** linhas de outros bastões, que não mandam código, continuam aceitas sem conferência.
+
+**Como foi conferido:** 146 testes (1 pulado aqui, por só valer onde há instaladores), em Linux, com uma porta serial simulada que manda os mesmos bytes do bastão real.
+
+**Falta conferir:** no Mac, com o bastão real no cabo e por Bluetooth, antes de gerar a versão.
+
+## 36. Importar as leituras do celular (22/12/2026)
+
+**Pedido:** passar para este programa tudo o que o aplicativo Android guarda: chips, informações extras e leituras.
+
+**O que mudou:** `armazenamento/celular.py` importa o arquivo gerado pelo aplicativo. O caminho na tela é o mesmo de antes, **Importar de uma planilha…**: `planilhas.py` reconhece o arquivo pelas colunas. Nenhuma tela nem tabela mudou.
+
+**Decisões:**
+- arquivo, e não conexão direta: funciona sem internet, vai por Bluetooth ou WhatsApp e serve de cópia;
+- campo vazio no celular não apaga o cadastro. Na importação de planilha comum, que não mudou, apaga;
+- a leitura é reconhecida por chip, data e linha original, para o celular poder mandar tudo sempre;
+- o código de verificação é conferido de novo aqui.
+
+**Como foi conferido:** 155 testes (1 pulado), em Linux, e um arquivo gerado pelo próprio aplicativo, em simulação, importado duas vezes.
+
+**Falta conferir:** no Mac, com um arquivo vindo de um celular de verdade.
+
+## 37. Contagem no celular: ida e volta do rebanho (22/12/2026)
+
+**Pedido:** levar para o aplicativo Android funções deste programa, como a contagem, para ele ser a extensão de campo.
+
+**O que mudou:** no **•••**, dois itens novos: **Levar o rebanho para o celular…** e **Trazer do celular…**. `celular.py` gera o arquivo de ida e importa leituras e contagens do arquivo de volta. Nenhuma tabela mudou, e as regras da contagem deste programa são as mesmas.
+
+**Decisões:**
+- o resultado da contagem é o do dia em que foi feita, e não é recalculado aqui;
+- o animal é achado pelo brinco ou pela marca de fogo, porque o número interno muda de um computador para outro;
+- contagem de fazenda que não existe aqui recusa o arquivo inteiro, para não importar pela metade;
+- o arquivo passou de CSV a JSON, para caber mais de uma tabela. O CSV anterior continua aceito.
+
+**Como foi conferido:** 163 testes (1 pulado), em Linux, e a ida e volta com o aplicativo em simulação: rebanho gerado aqui, contagem feita lá e importada duas vezes.
+
+**Falta conferir:** no Mac, com um celular de verdade.
+
+## 38. Hora do bastão, bateria e temperatura (22/12/2026)
+
+**Pedido:** acertar a hora do bastão sozinho e mostrar a bateria e a temperatura, neste programa e no aplicativo Android.
+
+**O que foi descoberto antes:** os comandos foram lidos no aplicativo CT Data Helper e confirmados em uma gravação do Bluetooth entre ele e o bastão real (detalhes em [DATA_E_HORA_DO_BASTAO.md](DATA_E_HORA_DO_BASTAO.md)).
+
+**O que mudou:**
+- ao conectar por Bluetooth, o programa pergunta a versão, acerta a hora do bastão pela do computador e lê a bateria, que é atualizada a cada 5 minutos e aparece no alto;
+- a temperatura que vier na leitura aparece na tela e fica guardada na tabela nova `temperaturas`. A ficha do animal mostra a última.
+
+**Decisões:**
+- só o `RFID_UART` recebe pedidos, porque foi o único conferido. Pelo cabo, o programa continua sem enviar nada;
+- sem resposta a um pedido, o programa não pede mais nada naquela conexão e continua recebendo as leituras;
+- os comandos que apagam a memória e que mudam a configuração do bastão não existem no programa;
+- nenhuma tabela que já existia mudou.
+
+**Como foi conferido:** 177 testes (1 pulado), em Linux, com um bastão simulado que responde como na gravação.
+
+**Falta conferir:** no Mac, com o bastão real; e se a temperatura é medida de verdade, comparando com um termômetro.

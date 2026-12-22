@@ -10,10 +10,10 @@ Para ver o nome de cada teste, acrescente `-v`.
 
 Os testes **nunca mexem nos dados reais**:
 - `testes/__init__.py` aponta a pasta de dados (`INVENTARIO_DADOS`) para uma pasta temporária;
-- cada teste de interface usa um banco novo;
+- cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **112 testes** e leva cerca de 5 segundos.
+A suíte tem **163 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -25,6 +25,18 @@ A suíte tem **112 testes** e leva cerca de 5 segundos.
 | `test_rejeita_invalidos` | textos sem número válido devolvem nada |
 | `test_formatar` | exibição `901 025000195597` |
 | `test_reconhece_bastao` | nomes comuns de bastões na busca |
+| `test_codigo_da_linha_real_confere` | o CRC calculado da linha real é `BBC5` |
+| `test_qualquer_caractere_trocado_e_recusado` / `test_linha_cortada_e_recusada_em_qualquer_ponto` | cada caractere trocado, cada corte possível e duas linhas coladas são recusados |
+| `test_bastao_que_nao_manda_codigo_continua_aceito` | linhas de outros bastões, sem código, continuam valendo |
+| `test_eventos_de_cada_linha` / `test_montador_junta_os_pedacos` | o que cada linha gera; a linha `ERROR` do cabo é ignorada; pedaços viram linhas |
+
+### `test_bastao_usb.py`: cabo USB, com uma porta serial simulada
+| Teste | Confere |
+|---|---|
+| `test_le_recusa_e_percebe_o_cabo_saindo` | leitura boa, leitura corrompida, cabo retirado; nenhum byte é enviado ao bastão |
+| `test_so_usa_o_cabo_depois_de_ligar_e_larga_ao_desligar` / `test_porta_que_nao_abre_avisa_uma_vez_so` | quando a porta é usada e o aviso de falha |
+| `test_so_a_porta_do_conversor_do_bastao` / `test_sem_conseguir_conferir_nao_abre_porta_nenhuma` | outros aparelhos seriais não são abertos |
+| `TestLeitorBastao` (6 testes) | a mesma leitura pelos dois caminhos vale uma; a situação mostrada com cabo e Bluetooth juntos |
 
 ### `test_estoque.py`: regras dos modos
 | Teste | Confere |
@@ -69,43 +81,54 @@ A suíte tem **112 testes** e leva cerca de 5 segundos.
 | `test_exportar_neutraliza_formula` | `=HYPERLINK(...)` sai como texto |
 | `test_importacao_e_tudo_ou_nada` | erro no meio não grava nada |
 
-### `test_interface.py`: a janela de verdade (sem bastão)
+### `test_celular.py`: arquivo do aplicativo Android
 | Teste | Confere |
 |---|---|
-| `test_fluxo_entrada_saida_conferencia` | os três modos pela interface: textos e cores do painel, contador, estoque, finalização |
-| `test_digitar_brincos_abre_janela_e_cada_enter_vale_como_leitura` | **Digitar brincos** (F3) abre a janela; cada Enter vale como leitura no modo atual, esvazia o campo e não abre a ficha de cadastro; o mesmo número repetido recebe resposta; trocar o modo com a janela aberta vale na hora |
-| `test_janelas_abrem_sem_erro` | banco de dados, cadastro e debug abrem |
-| `test_relatorios_gerados` | relatório da sessão e relatório geral, com todos os brincos e o selo |
+| `test_cadastro_e_leituras` | cadastro, sessão, datas, tipo do chip e linha original |
+| `test_importar_de_novo_nao_duplica` | o mesmo arquivo, ou um mais novo, só acrescenta o que falta |
+| `test_vazio_no_celular_nao_apaga` / `test_vale_o_mais_recente` | como os dois lados se combinam |
+| `test_em_dois_lotes_vale_a_ultima_leitura` | brinco lido em dois lotes |
+| `test_situacao_nao_muda` / `test_sessao_aberta_continua_aberta` | vendido continua vendido; a sessão em andamento não é afetada |
+| `test_linhas_ruins_sao_ignoradas` | código que não confere, número diferente, data inválida |
+| `test_apostrofo_contra_formula_sai` | texto como `-5 kg` chega sem o apóstrofo |
+| `TestRebanhoNoCelular` | levar o rebanho, trazer a contagem, não duplicar, fazenda desconhecida, arquivo errado |
+
+### `test_interface.py`: as telas (sem janela e sem bastão)
+| Teste | Confere |
+|---|---|
+| `test_fluxo_entrada_saida_conferencia` | os três modos: cor, frase e número do painel, contador, estoque, finalização |
+| `test_digitar_cada_enter_vale_como_leitura` | cada Enter vale como leitura no modo atual; repetido recebe resposta; 15 dígitos são um chip; número inválido é recusado |
+| `test_olhar_outro_modo_nao_encerra_a_sessao` | abrir outro modo não encerra a sessão; ela é finalizada na primeira leitura do outro modo |
+| `test_bastao_na_pagina_brincos_so_consulta` | em Brincos, a leitura mostra o brinco e não muda o estoque |
+| `test_todas_as_paginas_abrem_e_a_ultima_fica_guardada` | todas as páginas abrem sem erro; o programa reabre na última usada; configuração da 2.1.0 |
+| `test_a_tela_so_chama_o_que_e_acao` | a página não alcança nada além das ações |
+| `test_lista_so_vai_de_novo_quando_muda` | o conteúdo da página só é reenviado quando muda |
+| `test_leitura_do_bastao` | a repetição imediata é ignorada; com uma ficha aberta a leitura não se perde |
 | `test_erro_num_evento_nao_para_a_leitura` | um erro de gravação não interrompe a fila do bastão |
-| `test_relatorio_so_com_confirmacao` | "não" → nenhum relatório; "sim" → relatório emitido |
-| `test_carrega_e_entrega_preparacao` | tela inicial carrega e entrega a escolha de modo |
-| `test_banco_ilegivel_oferece_restaurar` | com o banco ilegível, a tela inicial oferece restaurar e depois continua o início |
-| `test_cadastro_seleciona_varios_e_a_leitura_nao_desmarca` | seleção de vários brincos, contador e botões; uma leitura nova não desfaz a seleção |
-| `test_cadastro_exclui_os_selecionados_de_uma_vez` | a exclusão pede confirmação com a quantidade e apaga só os selecionados |
-| `test_cadastro_rapido_insere_em_sequencia_so_com_o_teclado` | cadastro rápido: grava e esvazia o campo, troca de cor dando a volta na lista, recusa repetido e chip sem 15 dígitos sem abrir aviso, desfaz o último, aplica lote, lembra as escolhas ao reabrir |
-| `test_inserir_em_lote_na_sessao` | F4 abre o lote; a prévia mostra a faixa e acusa faixa inválida; cada brinco vira uma leitura; zeros à esquerda mantidos; o já lido conta como sem efeito; faixa grande demais não grava nada |
-| `test_brincos_com_letra_digitados_e_em_lote` | número com letra digitado em minúsculas aparece e é gravado em maiúsculas; lote de R08 a R50 insere 43; letras diferentes no inicial e no final são recusadas; a busca acha pelo número com letra |
-| `test_faixa_com_letras_na_frente` (em `test_identificacao.py`) | faixas com letras na frente, com e sem zeros, e final sem repetir a letra |
-| `test_inserir_em_lote_no_cadastro_pula_os_que_existem` | pelo cadastro, o lote não mexe em brinco existente, aplica o lote/local e não abre sessão |
-| `test_faixa_simples_e_com_zeros_a_esquerda`, `test_faixas_invalidas_explicam_o_motivo` (em `test_identificacao.py`) | geração da faixa de números e os motivos de recusa |
-| `test_cmd_q_passa_pelo_fechamento_normal` | o comando de sair do macOS (Cmd+Q, Dock) chama o fechamento normal do programa |
-| `test_botao_retomar_ultima_sessao` | o botão fica desligado sem sessão anterior e com sessão aberta; retoma a última sessão com o modo dela, e as leituras novas entram nela |
-| `test_apagar_brinco_inserido_desfaz_a_leitura` | apagar o último e o selecionado; brinco criado pela leitura sai do cadastro; leituras repetidas saem junto; saída apagada devolve o brinco ao estoque com os dados de antes |
-| `test_leitura_do_bastao_abre_a_janela_e_aparece_nela` | a leitura do bastão abre a janela e entra na lista; a repetição ignorada não entra; com outra janela aberta, grava e mostra só na faixa de resumo |
-| `test_cadastro_rapido_teclas_ligadas_e_setas_trocam_a_cor` | Enter, Enter numérico, F2, Esc, Cmd+Z e as quatro setas estão ligados; a seta troca a cor sem mexer no cursor |
-| `test_tabela_ordena_pelo_titulo_e_mantem_a_ordem` | ordenar pelo título da coluna, inverter, manter após atualizar; números e datas em ordem certa |
-| `test_menu_opcoes_liga_e_desliga` | os itens do menu Opções mudam e salvam a configuração |
-| `test_novo_com_numero_existente_nao_apaga_o_cadastro` | **Novo** com número já cadastrado avisa e não grava por cima |
-| `test_fechamento_silencioso_e_unico` | fechamento a pedido do sistema não abre perguntas, marca o fechamento normal e ignora um segundo pedido |
-| `test_sinal_do_sistema_fecha_direito` | um `SIGHUP` de verdade (como fechar a janela do Terminal) leva ao fechamento limpo |
+| `test_leitura_corrompida_avisa_e_nao_grava` | leitura recusada avisa em todas as telas, não grava nada e não abre sessão |
+| `test_a_tela_diz_quando_o_bastao_esta_no_cabo` | a situação do bastão informa quando a conexão é pelo cabo |
+| `test_programa_liga_o_cabo_e_o_bluetooth` | abrir, procurar e desconectar valem para os dois caminhos |
+| `test_apagar_desfaz_a_leitura` | apagar a última e a de um brinco; o criado pela leitura sai do cadastro; saída apagada devolve o brinco com os dados de antes |
+| `test_inserir_em_lote_na_sessao`, `test_brincos_com_letra_digitados_e_em_lote` | prévia da faixa, zeros à esquerda, letras, já lidos, faixa inválida não grava nada |
+| `test_continuar_a_sessao_anterior`, `test_ver_uma_sessao_anterior_nao_mexe_na_atual` | reabrir a última do modo; ver não reabre |
+| `test_resolver_os_lidos_fora_do_estoque` | pôr no estoque e marcar como perdido; brinco num animal não fica pendente |
+| `test_excluir_varios_brincos`, `test_planilhas`, `test_novo_com_numero_existente_nao_apaga_o_cadastro` | a tela Brincos e a ficha |
+| `test_so_vai_para_a_tela_o_que_serve_agora` | contador, textos e colunas vazias ficam de fora |
+| `test_janelas_abrem`, `test_preferencias`, `test_escolha_do_bastao` | janelinhas, som, conexão, um ou mais bastões por perto |
+| `test_relatorios_gerados` | finalizar não pergunta; o relatório sai pelo botão, ou sozinho se configurado |
+| `test_restaurar_backup_esquece_o_que_dava_para_apagar` | depois de restaurar, não se apaga leitura do banco antigo |
+| `test_fechamento_silencioso_e_unico`, `test_backup_que_falha_ao_fechar` | fechamento sem perguntas e uma vez só; se o backup falha, o programa continua aberto |
+| `TestInicio` (2 testes) | abre direto sem nada a decidir; com o banco ilegível, oferece restaurar e continua |
+| `TestPonte` (4 testes) | com a thread de verdade: a leitura acorda a página, pedidos ao mesmo tempo, erros como recado, fechar sem backup |
+| `TestJanela` (4 testes) | a página vai inteira, sem endereços externos; toda janelinha tem desenho; `SIGHUP` e `SIGTERM` de verdade fecham direito; dois programas não abrem juntos |
 
 ### `test_recuperacao.py`: recuperação após travamento
 | Teste | Confere |
 |---|---|
 | `test_retomar_depois_de_sigkill` | processo morto com `SIGKILL` no meio de uma saída: detecção, leituras preservadas, banco íntegro, retomada no modo e no motivo certos, continuação na mesma sessão, fim do aviso após fechar normalmente |
 | `test_finalizar_depois_de_sigkill` | a opção "finalizar" encerra a sessão e gera o relatório |
-| `test_tela_inicial_oferece_retomar` | quadro de recuperação com o número certo de brincos |
-| `test_janela_grava_marcador` | a janela atualiza o marcador a cada leitura |
+| `test_abertura_oferece_retomar` | a abertura para, diz quantos brincos estão salvos e oferece retomar |
+| `test_programa_grava_marcador` | o programa atualiza o marcador a cada leitura |
 | `test_falha_grave_fica_registrada` | falha de segmentação provocada é registrada em `travamentos.log` |
 
 ### `test_rebanho.py`: regras do módulo Rebanho (14 testes)
@@ -136,23 +159,24 @@ A suíte tem **112 testes** e leva cerca de 5 segundos.
 | `test_trazer_os_de_fora_transfere_e_corrige_o_lote` | os de fora são transferidos, têm o lote corrigido e passam a contar |
 | `test_relatorio_da_contagem` | o relatório traz totais, observações, faltantes e os de fora, com os textos protegidos |
 
-### `test_interface_rebanho.py`: o módulo Rebanho na janela (9 testes)
+### `test_interface_rebanho.py`: as telas do Rebanho (11 testes)
 | Teste | Confere |
 |---|---|
-| `test_barra_de_modulos_troca_a_tela_e_o_destino_do_bastao` | a barra troca a área da janela; no Rebanho a leitura não vira leitura de estoque |
-| `test_identificar_animal_com_bastao_e_teclado` | chip pelo bastão, número, Enter, marca de fogo, Enter; campos fixos; setas; Cmd+Z e apagar selecionado |
+| `test_a_pagina_aberta_decide_o_destino_do_bastao` | no Rebanho a leitura não vira leitura de estoque |
+| `test_dados_que_se_repetem_ficam_guardados` | em Identificar, os dados que valem para todos ficam guardados e resumidos |
+| `test_contagem_nao_perde_animal_com_a_ficha_aberta` | com a ficha aberta, a leitura do bastão continua entrando na contagem |
+| `test_identificar_animal_com_bastao_e_teclado` | chip pelo bastão, número, Enter, marca de fogo, Enter; campos fixos; Cmd+Z e apagar um animal |
 | `test_identificar_recusa_e_explica` | sem fazenda, sem identificação, chip curto, chip repetido, brinco perdido |
 | `test_nova_fazenda_pela_tela` | a janelinha de fazenda |
 | `test_transferir_lendo_em_sequencia_e_desfazer` | bastão e digitação, já no destino, desconhecido, desfazer |
-| `test_lista_de_animais_busca_e_transferencia_dos_selecionados` | busca, filtro por fazenda e transferência dos selecionados |
+| `test_lista_de_animais_busca_e_transferencia_dos_marcados` | busca, filtro por fazenda, planilha e transferência dos marcados |
 | `test_ficha_mostra_o_historico_e_anota_correcoes` | linha do tempo, fazendas por onde passou, brincos e correção |
 | `test_contagem_passando_o_bastao` | a contagem inteira pela tela: placar, cada resposta, listas, Cmd+Z, digitação, retomada após fechar, trazer os de fora, finalizar com relatório e contagens anteriores |
-| `test_finalizar_com_faltantes_pede_confirmacao` | sem confirmar, a contagem continua aberta; confirmando, os faltantes ficam gravados |
+| `test_finalizar_com_faltantes` | a tela sabe quantos faltam, para confirmar; os faltantes ficam gravados |
 
 ## Observações
 
-- O processo morto com `SIGKILL` não abre janela. No macOS, um processo em segundo plano pode ficar esperando indefinidamente ao criar uma janela Tk. O fato de a janela gravar o marcador é conferido à parte, em `test_janela_grava_marcador`.
-- **O que não é coberto por testes automáticos:** o Bluetooth de verdade e a aparência das janelas. Esses foram verificados com o bastão real: conexão, leituras em conferência, finalização com verificação, selo e relatório.
+- **O que não é coberto por testes automáticos:** o Bluetooth de verdade e a aparência das telas. A aparência é conferida por fotos de todas as telas, no tamanho normal e no mínimo; o bastão, no Mac.
 
 ## `test_versao.py` (4 testes)
 

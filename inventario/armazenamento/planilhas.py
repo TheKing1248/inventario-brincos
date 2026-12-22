@@ -4,6 +4,7 @@ import csv
 import logging
 
 from inventario import identificacao
+from inventario.armazenamento import celular
 from inventario.bastao.protocolo import extrair_tag
 from inventario.estoque import STATUS
 
@@ -93,7 +94,14 @@ def ler_cadastro_csv(caminho):
 
 
 def importar_cadastro(banco, caminho):
-    """Importa a planilha para o cadastro. Devolve (importados, ignorados)."""
+    """Importa a planilha para o cadastro. Devolve (importados, ignorados).
+
+    A planilha da versão 0.3 do aplicativo do celular é reconhecida pelas colunas e traz também as leituras."""
+    with open(caminho, encoding="utf-8-sig", errors="replace", newline="") as f:
+        cabecalho = f.readline().strip().split(";")
+    if celular.e_do_celular(cabecalho):
+        r = celular.importar(banco, caminho)
+        return r["brincos"], r["ignoradas"]
     registros, ignorados = ler_cadastro_csv(caminho)
     with banco.transacao():                   # tudo ou nada: importação interrompida não fica pela metade
         for tag, campos in registros:

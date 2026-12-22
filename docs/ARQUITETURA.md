@@ -3,34 +3,36 @@
 ## 1. Visão geral
 
 ```
-            Bluetooth LE                     fila (queue.Queue)
- ┌────────┐  notificações  ┌──────────────┐  ("tag", ...)   ┌──────────────────┐
- │ Bastão │ ─────────────▶ │ thread BLE   │ ──────────────▶ │ thread principal │
- └────────┘   texto/linha  │ asyncio+bleak│  ("status", ..) │ Tkinter (janela) │
-                           └──────────────┘                 └────────┬─────────┘
-                                                                     │ chama
-                                              ┌──────────────────────▼───────┐
-                                              │ estoque.py (regras dos modos)│
-                                              └──────────────────────┬───────┘
-                                                                     │ grava (transação)
-                                              ┌──────────────────────▼───────┐
-                                              │ armazenamento/ (SQLite, WAL) │
-                                              └──────────────────────────────┘
+ ┌────────┐ notificações ┌─────────────┐  fila   ┌───────────────────┐  JSON  ┌──────────────────┐
+ │ Bastão │ ───────────▶ │ thread BLE  │ ──────▶ │ thread "programa" │ ◀────▶ │ página (HTML/JS) │
+ └────────┘ Bluetooth LE │ asyncio     │         │ Programa          │ Ponte  │ janela do Mac    │
+                         └─────────────┘         └─────────┬─────────┘        └──────────────────┘
+                                                           │ chama
+                                           ┌───────────────▼──────────────┐
+                                           │ estoque.py, rebanho.py, ...  │
+                                           └───────────────┬──────────────┘
+                                                           │ grava (transação)
+                                           ┌───────────────▼──────────────┐
+                                           │ armazenamento/ (SQLite, WAL) │
+                                           └──────────────────────────────┘
 ```
 
-O programa tem **duas threads**:
+As threads:
 
-- **Thread do Bluetooth:** roda um laço `asyncio` com a biblioteca `bleak`. Procura e conecta ao bastão, recebe as notificações, monta as linhas de texto e extrai o número do brinco. Ela **nunca** mexe na janela nem no banco: só coloca eventos numa fila.
-- **Thread principal:** roda o Tkinter. A cada 100 ms, `_processar_fila` esvazia a fila e trata cada evento. Interface e banco de dados só são acessados por aqui.
+- **Do Bluetooth:** roda um laço `asyncio` com a biblioteca `bleak`. Procura e conecta ao bastão, recebe as notificações, monta as linhas de texto e extrai o número do brinco. Ela **nunca** mexe na tela nem no banco: só coloca eventos numa fila.
+- **Do cabo USB:** procura a porta serial do bastão a cada segundo e, quando o cabo está ligado, lê as linhas. Só escuta: não envia nada ao bastão. Também só coloca eventos na fila.
+- **"programa"** (`ponte.py`): a única que usa o banco e o estado do programa. Atende os pedidos da página, um de cada vez, e entre eles esvazia a fila do bastão (a cada 50 ms).
+- **Principal:** é da janela do sistema (pywebview, que no Mac usa o WebKit). Não roda nada do programa.
+- **Da página:** o pywebview chama cada método da `Ponte` numa thread nova; o método passa o pedido para a thread "programa" e espera a resposta.
 
-Isso evita os problemas clássicos de concorrência. O Tkinter e o SQLite não são seguros para uso entre threads, e cada um fica numa thread só.
+O SQLite só pode ser usado pela thread que abriu a conexão. Concentrar tudo numa thread só resolve isso e dispensa travas.
 
 ## 2. Módulos
 
 ```
 inventario/
 ├── __init__.py            versão e mapa do pacote
-├── __main__.py            python -m inventario  →  interface.janela_principal.main()
+├── __main__.py            python -m inventario  →  interface.janela.main()
 ├── caminhos.py            onde ficam os arquivos (dados/, banco, config, log)
 ├── configuracao.py        Configuracao(dict): preferências em config.json (gravação atômica)
 ├── arquivos.py            gravar_json_atomico(): grava em arquivo temporário + os.replace
@@ -42,23 +44,32 @@ inventario/
 ├── relatorios.py          monta os relatórios HTML (independe da interface)
 ├── recuperacao.py         marcador de sessão em andamento e registro de travamentos
 ├── bastao/
-│   ├── protocolo.py       como interpretar o texto do bastão (UUIDs, regex, extrair_tag)
+│   ├── protocolo.py       como interpretar o texto do bastão (UUIDs, regex, código de verificação)
+│   ├── leitor.py          LeitorBastao: junta Bluetooth e cabo USB para a interface
+│   ├── conexao_usb.py     LeitorUSB: thread que lê a porta serial do cabo
 │   └── conexao_ble.py     LeitorBLE: thread asyncio, busca, conexão, reconexão
 ├── armazenamento/
 │   ├── esquema.py         tabelas, índices e migrações
 │   ├── banco.py           Banco: consultas, transações, backup, restauração, selo
 │   ├── integridade.py     integrity_check, consistência, hash SHA-256, selo
+│   ├── celular.py         trocar dados com o aplicativo Android
 │   └── planilhas.py       exportar/importar CSV
 └── interface/
-    ├── __init__.py        localiza as bibliotecas Tcl/Tk (Python standalone)
-    ├── inicio.py          tela de carregamento e opções de início (TelaInicial)
-    ├── janela_principal.py App: monta a janela e coordena tudo
-    ├── painel.py          faixa de resumo: última leitura, contador e estoque
-    ├── tema.py            cores, sons, textos de cada resultado, tabela padrão
-    ├── util.py            datas, abrir no Finder, tocar som, escolher CSV
-    ├── abas/              leituras, cadastro, conferência, histórico (sessões), monitor
-    └── dialogos/          editar brinco, cadastro rápido, escolher bastão, lidos fora do estoque,
-                           banco de dados/backup, relatórios, debug
+    ├── janela.py          main(): cria a janela, trava de instância única, fechamento e sinais do sistema
+    ├── ponte.py           Ponte: o que a página pode chamar; a thread do programa
+    ├── inicio.py          preparação ao abrir; só pergunta se houver algo a decidir (Inicio)
+    ├── programa.py        Programa: página na tela, painel, sessões, destino das leituras, fechamento
+    ├── acoes.py           @acao marca o que a página pode pedir; Recado é o erro que vira aviso
+    ├── paginas/           o que cada página mostra (dados) e o que cada botão faz: estoque (Entrada, Saída e
+    │                      Conferência), brincos, resultado, sessoes, monitor, identificar, transferir, contagem,
+    │                      animais, fazendas
+    ├── janelas.py         o mesmo para as fichas e janelinhas: brinco, lote, animal, backup, relatórios, debug…
+    ├── textos.py          cor, som e frase de cada resultado; o número em partes, para destacar o final
+    ├── emissao.py         quando e onde salvar os relatórios
+    ├── backup.py          backup e restauração pedidos pela tela
+    ├── util.py            datas, abrir no Finder, tocar som
+    └── web/               a aparência: index.html, estilo.css, pecas.js (peças), telas.js (páginas),
+                           janelas.js (janelinhas), app.js (liga tudo, teclado) e a fonte Archivo
 ```
 
 **Regra de dependência:** as camadas de baixo não conhecem as de cima.
@@ -68,14 +79,14 @@ inventario/
 
 ## 3. O caminho de uma leitura, passo a passo
 
-1. **Bastão → Bluetooth.** O bastão lê o chip e envia por notificação BLE (característica `FFE1`) uma linha como `UFDXB    901 025000195597*BBC5\r`. A linha pode chegar em vários pedaços.
-2. **`LeitorBLE._recebeu`** junta os pedaços num buffer e separa as linhas pelo `\r`/`\n`. Se uma linha ficar sem terminador por 0,5 s, ela é processada assim mesmo (`_descarregar`).
-3. **`protocolo.extrair_tag`** descarta o código de verificação depois do `*` e acha os 15 dígitos, `901025000195597`. **`extrair_tipo`** acha o tipo do chip, `FDXB`.
-4. **Fila.** A thread BLE coloca `("bruto", linha)` (para a aba Monitor) e `("tag", número, tipo, linha)` na fila.
-5. **`App._processar_fila`** (thread principal) retira o evento. Um erro num evento é registrado e mostrado em vermelho, mas **nunca para o laço**: a leitura do bastão continua.
-6. **`App.registrar_tag`**:
+1. **Bastão → Bluetooth ou cabo USB.** O bastão lê o chip e envia por notificação BLE (característica `FFE1`) uma linha como `UFDXB    901 025000195597*BBC5\r`. A linha pode chegar em vários pedaços.
+2. **`MontadorDeLinhas`** (usado por `LeitorBLE` e `LeitorUSB`) junta os pedaços e separa as linhas pelo `\r`/`\n`. Se uma linha ficar sem terminador por 0,5 s, ela é processada assim mesmo (`descarregar`).
+3. **`protocolo.problema_da_linha`** confere o código de verificação depois do `*`. Se não bater, a linha vira `("recusada", linha, motivo)`: a tela avisa para passar o bastão de novo e nada é gravado. **`extrair_tag`** acha os 15 dígitos, `901025000195597`. **`extrair_tipo`** acha o tipo do chip, `FDXB`.
+4. **Fila.** A thread coloca `("bruto", linha)` (para a página Monitor) e `("tag", número, tipo, linha)` na fila.
+5. **`Programa.processar_fila`** (thread "programa") retira o evento. Um erro num evento é registrado e mostrado em vermelho, mas **nunca para o laço**: a leitura do bastão continua.
+6. **`Programa.leitura_do_bastao`** entrega a leitura à página que está na tela. Nas páginas do Rebanho ela não vira leitura de estoque. Em Brincos e em Sessões anteriores ela é só consulta. Em Entrada, Saída e Conferência segue para **`Programa.registrar_tag`**:
    - ignora a mesma tag repetida em menos de 1,5 s (o bastão às vezes manda duas vezes);
-   - cria uma sessão automaticamente se não houver uma aberta;
+   - cria uma sessão se não houver uma aberta neste modo; a de outro modo é finalizada aqui, e não ao trocar de tela (`_garantir_sessao`);
    - chama `estoque.processar_leitura`.
 7. **`estoque.processar_leitura`**, dentro de **uma transação** (`with banco.transacao()`):
    - vê se o brinco já foi lido nesta sessão;
@@ -83,9 +94,9 @@ inventario/
    - grava a leitura na tabela `leituras` com o resultado.
 
    Se algo falhar no meio, nada é gravado. Assim não existe brinco que muda de situação sem registro de leitura.
-8. **`App._registrar_estado`** atualiza `dados/sessao_em_andamento.json` (recuperação após travamento).
-9. **`App._mostrar_resultado`** pinta o painel e toca o som. **`atualizar_tudo`** atualiza as abas.
-10. **`App.leitura_do_bastao`** (quem chamou `registrar_tag`) mostra a leitura na janela "Digitar brincos", abrindo-a se estiver fechada. `registrar_tag` guarda em `ultimo_registro` o número da leitura e como o brinco era antes, para a janela poder apagá-la (`Banco.desfazer_leituras`, numa transação).
+8. **`Programa._registrar_estado`** atualiza `dados/sessao_em_andamento.json` (recuperação após travamento).
+9. **`Programa.mostrar`** monta o painel (cor, frase, número) e toca o som. A `Ponte` acorda a página, que estava parada em `esperar`; ela pede o estado novo e redesenha só o que mudou.
+10. `registrar_tag` guarda em `Programa.registros` o número da leitura e como o brinco era antes, para a tela poder apagá-la (`Banco.desfazer_leituras`, numa transação).
 
 ### Regras de cada modo (`estoque.py`)
 
@@ -143,6 +154,8 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 
 **`leituras`**: cada leitura, inclusive as repetidas (trilha de auditoria).
 
+**`temperaturas`**: chip, temperatura em °C e quando, para as leituras que trouxeram a temperatura, em qualquer tela.
+
 | coluna | descrição |
 |---|---|
 | `id`, `sessao_id`, `tag`, `lido_em` | |
@@ -181,29 +194,43 @@ Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos n
 - **`_manter_conexao`** é um laço de reconexão: acha o aparelho, conecta, ativa as notificações e espera. Se cair, tenta de novo a cada 2 s.
 - Para descobrir por onde os dados chegam, ele usa o serviço/característica conhecidos (`FFE0`/`FFE1`). Se não existirem, ativa notificação em **todas** as características que notificam, o que facilita suportar outros bastões.
 
+- Depois de conectar ao `RFID_UART`, **`_conversar`** envia três pedidos, um de cada vez: versão, hora e bateria (de novo a cada 5 minutos). A resposta não diz a qual pedido pertence, então o primeiro pedido sem resposta encerra a conversa. A conexão e as leituras não dependem dela. As respostas são separadas das linhas de leitura em `_recebeu`.
+
+### Cabo USB (`bastao/conexao_usb.py`) e a junção dos dois (`bastao/leitor.py`)
+
+- `LeitorUSB` só abre a porta que o macOS (`ioreg`) diz ser do conversor do bastão (CH340, `1a86:7523`). Outros aparelhos seriais não são tocados. Se não der para conferir, não abre nenhuma.
+- A porta é aberta só para leitura e com exclusividade, em 115200 8N1. Usa apenas a biblioteca padrão do Python (`termios`).
+- `LeitorBastao` é o que a interface usa. Com o cabo e o Bluetooth ligados, a mesma leitura pode chegar pelos dois: só a primeira passa. Enquanto o cabo funciona, a situação do Bluetooth não aparece na tela.
+- A conexão do cabo segue a opção **Conectar ao bastão ao abrir**. **Desconectar o bastão** larga os dois; **Conectar bastão** volta a usar os dois.
+
 ## 7. Interface (`interface/`)
 
-- **`main()`**:
-  1. cria a janela raiz escondida;
-  2. tenta a **trava de instância única** (`fcntl.flock` em `dados/.programa_aberto`);
-  3. liga o registro de travamentos (`faulthandler`);
-  4. passa a atender os sinais de encerramento do sistema (`atender_sinais_de_encerramento`);
-  5. mostra a `TelaInicial`.
-- **Encerramento pelo sistema:** fechar a janela do Terminal manda `SIGHUP` e desligar o Mac manda `SIGTERM`. O sinal só anota o pedido. Uma verificação periódica na thread da interface chama `App.sair(silencioso=True)`, que faz o fechamento completo (backup automático, verificação, selo, marca de fechamento normal) sem abrir nenhuma pergunta.
-- **`App.sair`** roda uma vez só (um segundo clique em fechar é ignorado) e sempre termina: um erro num passo é registrado e os passos seguintes continuam.
-- **Banco que não abre:** se a `TelaInicial` falhar ao abrir o banco, ela oferece **Restaurar um backup…**. `banco.substituir_por_backup` verifica o backup, guarda os arquivos atuais numa pasta `banco_com_defeito_<data>` e põe o backup no lugar; o carregamento recomeça.
-- **`TelaInicial`** executa as etapas de carregamento uma por vez, com `after`, para a janela continuar respondendo. Ela entrega um objeto `Preparacao` (configuração, banco aberto e verificado, escolhas do usuário, dados de uma eventual interrupção) para a janela principal.
-- **`App`** monta a janela, recebe a `Preparacao` e coordena bastão, modos, sessões, abas e diálogos.
-- **Abas** são `ttk.Frame` com `titulo` e `atualizar()`. As tabelas usam a chave do brinco como identificador da linha.
-- **Diálogos** são funções `abrir(app, …)` em módulos separados.
+As telas são uma página HTML numa janela própria, aberta pelo **pywebview**. Não há navegador, servidor nem internet: `janela.pagina()` junta estilos, código e fonte num texto só e entrega à janela.
 
-### Detalhe de macOS: foco das janelas
+### Como a página e o programa conversam
 
-`App.ativar_janela` apenas dá foco (`focus_force`), sem `lift()`/`raise` nem `-topmost`. No Tk 8.6.12 com macOS recente, trazer a janela para a frente derrubou o programa com falha de segmentação (veja o [histórico](HISTORICO_DO_DESENVOLVIMENTO.md)). Os diálogos aparecem na frente por serem `transient` da janela principal.
+A página usa os métodos da `Ponte`:
 
-### Módulos na janela
+| Método | O que faz |
+|---|---|
+| `chamar(ação, dados, conhecido)` | executa uma ação e devolve, em JSON, `{valor, erro, versao, estado}` |
+| `esperar(versao)` | só volta quando houver algo novo, como uma leitura do bastão |
+| `escolher_arquivo(tipo, …)` | janelas do sistema para abrir, salvar e escolher pasta |
+| `tingir(cor)` | no Mac, a barra de título acompanha a cor da tela |
 
-`App._montar_modulos` desenha a barra de módulos e `App.mostrar_modulo` troca o que ocupa a janela: `area_estoque` (tudo o que já existia) ou `area_rebanho` (`interface/rebanho/modulo.py`, com as abas Identificar animais, Transferir, Contagem, Animais e Fazendas). A barra do bastão, relatórios, banco e opções é comum. `App.leitura_do_bastao` entrega a leitura ao módulo que está na tela: no Rebanho ela não vira leitura de estoque.
+- **O estado manda.** `Programa.estado()` descreve a tela inteira: página, painel, janelinhas abertas, situação do bastão. A página desenha o que recebe e não decide nada. O conteúdo da página, que pode ser uma lista grande, só vai junto quando mudou (`conteudo_n`).
+- **Só ações.** O nome diz o alvo: `app.abrir`, `pagina.finalizar`, `janela:7.salvar`. Só métodos marcados com `@acao` são aceitos. `Recado` e `ErroRebanho` viram aviso na tela; qualquer outro erro vai também para o log.
+- **Para criar uma página:** uma classe em `paginas/` com `dados()` e suas ações, registrada em `Programa.paginas`, e um desenho em `TELAS`, no `telas.js`. Para uma janelinha, uma classe em `janelas.py` e um desenho em `JANELAS`, no `janelas.js`.
+- **Texto na página** é sempre inserido como texto, nunca como HTML: uma descrição com `<script>` aparece escrita e não é executada.
+
+### Abertura e fechamento
+
+- **`main()`** bloqueia os sinais de encerramento (abaixo), tenta a **trava de instância única** (`fcntl.flock` em `dados/.programa_aberto`), liga o registro de travamentos (`faulthandler`) e abre a janela.
+- **`Inicio`** executa as etapas de carregamento uma por vez e entrega uma `Preparacao` (configuração, banco aberto e verificado, escolhas do usuário, dados de uma eventual interrupção) para o `Programa`.
+- **Banco que não abre:** a abertura oferece **Restaurar um backup…**. `banco.substituir_por_backup` verifica o backup, guarda os arquivos atuais numa pasta `banco_com_defeito_<data>` e põe o backup no lugar; o carregamento recomeça.
+- **Fechar** (botão vermelho, Cmd+Q, Dock) dispara `closing`, que espera `Programa.sair`: backup automático, verificação, selo e marca de fechamento normal. Se o backup automático falhar, a janela continua aberta e pergunta.
+- **`Programa.sair`** roda uma vez só e sempre termina: um erro num passo é registrado e os seguintes continuam.
+- **Encerramento pelo sistema:** fechar a janela do Terminal manda `SIGHUP` e desligar o Mac manda `SIGTERM`. A thread principal está dentro da janela do sistema e não roda funções Python de sinal. Por isso os dois sinais ficam bloqueados e uma thread só espera por eles (`signal.sigwait`); ela faz o fechamento completo sem perguntas.
 
 ## 8. Registro (logging) e modo debug
 
@@ -211,7 +238,7 @@ Os loggers formam uma hierarquia:
 
 | logger | o que registra |
 |---|---|
-| `inventario.bastao` | Bluetooth |
+| `inventario.bastao` | bastão: Bluetooth e cabo USB |
 | `inventario.sql` | banco (cada comando SQL aparece em nível DEBUG, via `set_trace_callback`) |
 | `inventario.estoque` | regras |
 | `inventario.app` | interface |
@@ -220,7 +247,7 @@ Os loggers formam uma hierarquia:
 Para onde vai cada registro:
 
 - **Arquivo:** `dados/inventario.log`, rotativo (3 × 1 MB).
-- **Memória:** `MemoriaHandler` guarda os últimos 5.000 registros, protegidos por trava. A janela de debug lê deles (`desde(último)`) a cada 300 ms.
+- **Memória:** `MemoriaHandler` guarda os últimos 5.000 registros, protegidos por trava. A janela de debug lê deles (`desde(último)`) a cada 500 ms.
 - **Nível:** com o modo debug ligado, o nível vai para DEBUG. Desligado, fica em INFO.
 
 ## 9. Relatórios (`relatorios.py`)
@@ -228,7 +255,7 @@ Para onde vai cada registro:
 - Os relatórios são funções puras: recebem o `Banco` e devolvem HTML.
 - **Todo texto vindo do banco passa por `html.escape`**: uma descrição com `<script>` aparece como texto e não é executada.
 - `salvar` grava com data e hora no nome, então nunca sobrescreve, e limpa caracteres do nome.
-- `interface/dialogos/relatorios.py` decide quando gerar (fim de sessão, fechamento) e onde salvar.
+- `interface/emissao.py` decide quando gerar (fim de sessão, fechamento) e onde salvar.
 
 ## 10. Configuração
 
@@ -237,20 +264,20 @@ Para onde vai cada registro:
 | chave | significado |
 |---|---|
 | `endereco`, `nome` | bastão escolhido |
-| `som`, `debug` | opções da barra |
+| `som`, `debug`, `conectar_auto` | itens do botão ••• |
+| `pagina` | a última página usada, aberta ao iniciar |
 | `modo`, `entrada_lote`, `entrada_local`, `motivo_saida` | modo e opções |
-| `rapido_tipo`, `rapido_cor`, `rapido_lote`, `rapido_local` | últimas escolhas no cadastro rápido |
+| `rapido_cor` | última cor escolhida para os brincos digitados |
 | `pasta_backup`, `backup_auto`, `ultimo_backup` | backup |
 | `relatorio_sessao_auto`, `relatorio_geral_auto`, `abrir_relatorio`, `pasta_relatorios` | relatórios |
-| `mostrar_inicio`, `conectar_auto` | tela inicial |
 
 ## 11. Ambiente de execução
 
-- **Python:** 3.10 ou mais novo com Tkinter. Testado em 3.10.8 (Tk 8.6.12) e **3.13.5 (Tk 8.6.14)**. O 3.13.5 é o recomendado, porque o Tk 8.6.12 tem problemas de clique e foco no macOS recente.
-- **Dependência única:** `bleak` 3.1.0 (e as dependências dele, com versões fixas em `requirements.txt`).
+- **Python:** 3.10 ou mais novo.
+- **Dependências:** `bleak` 3.1.0 (Bluetooth) e `pywebview` 6.2.1 (janela), com as dependências deles em versões fixas em `requirements.txt`.
 - **Lançador** `Iniciar Inventário.command`:
   - confere o Python;
   - cria `.venv` na primeira vez;
-  - **confere `import bleak` toda vez**, refazendo uma instalação interrompida;
+  - **confere `import bleak, webview` toda vez**, refazendo uma instalação interrompida;
   - abre com `python -m inventario`.
 - **Permissão de Bluetooth:** o macOS concede ao app que inicia o processo (o Terminal). Um processo iniciado por outro programa sem essa permissão é encerrado pelo sistema ao tentar usar o Bluetooth.

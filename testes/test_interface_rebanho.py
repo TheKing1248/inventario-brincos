@@ -1,317 +1,246 @@
-"""Módulo Rebanho na interface: barra de módulos, tela de campo, transferência, lista e ficha."""
+"""Rebanho na interface: identificar, transferir, contar, a lista e a ficha, como a tela pede."""
 
 import os
 import tempfile
-import tkinter as tk
 import unittest
-from unittest import mock
 
 import testes  # noqa: F401
-from inventario import caminhos
 from inventario import contagem as C
 from inventario import estoque as E
 from inventario import rebanho as R
-from inventario.interface import janela_principal as J
-from inventario.interface.rebanho import ficha
-from inventario.interface.rebanho.fazendas import editar_fazenda
-from inventario.interface.rebanho.transferir import transferir_selecionados
+from inventario.interface import textos
+from testes.test_interface import ComPrograma
 
 CHIP = "901025000000001"
 CHIP2 = "901025000000002"
 
 
-class TestInterfaceRebanho(unittest.TestCase):
+class TestInterfaceRebanho(ComPrograma):
     def setUp(self):
-        pasta = tempfile.mkdtemp()
-        mock.patch.object(caminhos, "ARQ_BANCO", os.path.join(pasta, "inventario.db")).start()
-        mock.patch.object(caminhos, "ARQ_CONFIG", os.path.join(pasta, "config.json")).start()
-        self.root = tk.Tk()
-        self.root.withdraw()
-        mock.patch("inventario.interface.janela_principal.tocar_som").start()
-        mock.patch.object(J.App, "_perguntar_relatorio", return_value=True).start()
-        mock.patch("inventario.interface.util.subprocess.Popen").start()
-        self.app = J.App(self.root, iniciar_bastao=False)
-        self.db = self.app.db
+        super().setUp()
         self.boa_vista = R.salvar_fazenda(self.db, "Boa Vista")
         self.santa_rita = R.salvar_fazenda(self.db, "Santa Rita")
         for tag in (CHIP, CHIP2, "V-AMARELO-R08"):
             self.db.salvar_brinco(tag, status="ativo")
-        self.app.mostrar_modulo("rebanho")
-        self.mod = self.app.area_rebanho
-        self.tela = self.mod.aba_identificar
-        self.tela.cb_fazenda.set("Boa Vista")
+        self.pedir("app.abrir", pagina="identificar")
 
-    def tearDown(self):
-        mock.patch.stopall()
-        self.app.cancelar_tarefas()
-        self.root.destroy()
+    @property
+    def painel(self):
+        return self.app.painel
 
-    def bastao(self, tag):
-        self.mod._ultima = ("", 0.0)
-        self.app.leitura_do_bastao(tag, "FDXB", tag)
-        self.root.update()
-
-    def test_barra_de_modulos_troca_a_tela_e_o_destino_do_bastao(self):
-        app = self.app
-        self.assertEqual((app.modulo, app.area_rebanho.winfo_manager(), app.area_estoque.winfo_manager()),
-                         ("rebanho", "pack", ""))
-        self.assertEqual(app.config["modulo"], "rebanho")
+    def test_a_pagina_aberta_decide_o_destino_do_bastao(self):
+        self.assertEqual(self.app.config["pagina"], "identificar")
         self.bastao(CHIP)
         self.assertEqual(self.db.contagens()[1], 0, "no Rebanho, a leitura não vira leitura de estoque")
-        self.assertEqual(self.tela.var_chip.get(), "901 025000000001")
-        self.assertIsNone(app._janela_digitar, "a janela de digitar brincos não abre")
-
-        app.mostrar_modulo("estoque")
-        self.assertEqual((app.area_rebanho.winfo_manager(), app.area_estoque.winfo_manager()), ("", "pack"))
-        self.assertTrue(set(app.botoes_modulo) == {"estoque", "rebanho"})
-        self.assertTrue(self.root.bind("<Command-Key-2>"))
-        app.var_modo.set("entrada")
-        app.trocar_modo()
-        app._ultimo_evento = ("", 0)
-        app.leitura_do_bastao(CHIP2, "FDXB", CHIP2)
+        self.assertEqual(self.pagina()["chip"], "901 025000000001")
+        self.pedir("app.abrir", pagina="entrada")
+        self.bastao(CHIP2)
         self.assertEqual(self.db.contagens()[1], 1, "no Estoque, a leitura é registrada na sessão")
-        app.mostrar_modulo("rebanho")
-        self.assertFalse(app._janela_digitar.aberta, "trocar de módulo fecha a janela de digitar brincos")
+        self.pedir("app.abrir", pagina="identificar")
+        self.assertEqual(self.pagina()["chip"], "901 025000000001", "o chip continua à espera do número")
+
+    def test_dados_que_se_repetem_ficam_guardados(self):
+        self.assertEqual((self.painel["titulo"], self.pagina()["resumo"]), ("Escolha a fazenda", ""))
+        self.pedir("pagina.mudar_fixos", fazenda_id=self.boa_vista, raca=" Nelore ", sexo="F", pedir_marca=False)
+        self.assertEqual(self.painel["titulo"], "Leia o chip")
+        self.assertEqual(self.pagina()["resumo"], "Boa Vista  ·  Fêmea  ·  Nelore")
+        self.assertFalse(self.pagina()["pedir_marca"])
+        self.assertEqual(self.app.config["rebanho_raca"], "Nelore")
+
+    def test_contagem_nao_perde_animal_com_a_ficha_aberta(self):
+        aid = R.identificar_animal(self.db, self.boa_vista, chip=CHIP)["animal_id"]
+        self.pedir("app.abrir", pagina="contagem")
+        cid = self.pedir("pagina.iniciar", fazenda_id=self.boa_vista)
+        self.pedir("pagina.ficha", animal_id=aid)
+        self.bastao(CHIP)
+        self.assertEqual(C.resumo(self.db, cid)["contados"], 1)
 
     def test_identificar_animal_com_bastao_e_teclado(self):
-        tela = self.tela
-        for tecla in ("<Return>", "<KP_Enter>", "<Down>", "<Up>", "<Command-z>", "<Escape>"):
-            self.assertTrue(tela.ent_numero.bind(tecla), tecla)
-        tela.cb_raca.set("Nelore")
-        tela.var_sexo.set("F")
+        self.pedir("pagina.mudar_fixos", fazenda_id=self.boa_vista, raca="Nelore", sexo="F")
         self.bastao(CHIP)
-        self.assertIn("está no estoque", tela.lbl_estado_chip.cget("text"))
-        tela.var_numero.set("r08")
-        self.assertEqual(tela.var_numero.get(), "R08")
-        tela._enter("numero")                       # com marca de fogo ligada, o Enter passa para ela
-        self.assertEqual(R.contar(self.db), (0, 0))
-        tela.var_marca.set("47")
-        tela._enter("marca")
+        self.assertEqual(self.painel["cor"], textos.NOVO)
+        self.assertFalse(self.pagina()["chip_novo"])
+        self.assertTrue(self.pedir("pagina.gravar", chip="901 025000000001", numero="r08", marca="47"))
         self.assertEqual(R.contar(self.db), (1, 1))
         a = R.animal(self.db, 1)
         self.assertEqual((a["chip"], a["visual"], a["marca_fogo"], a["sexo"], a["raca"], a["fazenda"]),
                          (CHIP, "V-AMARELO-R08", "47", "F", "Nelore", "Boa Vista"))
         self.assertEqual(self.db.brinco(CHIP)["status"], E.APLICADO_NO_ANIMAL)
-        self.assertIn("GRAVADO", tela.lbl_resultado.cget("text"))
-        self.assertEqual((tela.var_chip.get(), tela.var_numero.get(), tela.var_marca.get()), ("", "", ""))
-        self.assertEqual(len(tela.tv.get_children()), 1)
-        self.assertIn("1 agora  ·  1 no rebanho", tela.lbl_contador.cget("text"))
-        self.assertEqual(self.app.config["rebanho_raca"], "Nelore", "os campos fixos ficam guardados")
+        self.assertEqual((self.painel["cor"], self.painel["frase"], self.painel["numero"]),
+                         (textos.OK, "Animal nº 1 gravado", "R08"))
+        d = self.pagina()
+        self.assertEqual((d["chip"], d["gravados"], len(d["ultimos"])), ("", 1, 1), "pronto para o próximo")
 
-        # sem marca de fogo, o Enter no número já grava; a seta troca a cor; brinco novo é cadastrado
-        tela.var_pedir_marca.set(False)
-        tela._seta(1)
-        self.assertEqual(tela.cor, "Azul")
-        tela.var_numero.set("15")
-        tela._enter("numero")
+        self.pedir("pagina.escolher_cor", cor="Azul")           # brinco que não estava no estoque é cadastrado
+        self.pedir("pagina.gravar", numero="15")
         self.assertEqual(R.animal(self.db, 2)["visual"], "V-AZUL-15")
-        self.assertIn("não estavam no estoque", tela.lbl_resultado.cget("text"))
+        self.assertIn("não estava no estoque", self.painel["detalhe"])
 
-        tela.apagar(ultimo=True)                    # Cmd+Z
+        self.pedir("pagina.apagar")                             # Cmd+Z
         self.assertEqual(R.contar(self.db), (1, 1))
         self.assertIsNone(self.db.brinco("V-AZUL-15"))
-        tela.tv.selection_set(tela.tv.get_children()[0])
-        tela.apagar()
+        self.pedir("pagina.apagar", animal_id=1)
         self.assertEqual(R.contar(self.db), (0, 0))
         self.assertEqual(self.db.brinco(CHIP)["status"], "ativo")
         self.assertTrue(self.db.verificar_integridade()["ok"])
 
     def test_identificar_recusa_e_explica(self):
-        tela = self.tela
-        tela.cb_fazenda.set("")
-        tela.var_numero.set("R08")
-        self.assertIsNone(tela.gravar())
-        self.assertIn("fazenda", tela.lbl_resultado.cget("text"))
-        tela.cb_fazenda.set("Boa Vista")
-        tela.var_numero.set("")
-        self.assertIsNone(tela.gravar())            # nada informado
-        self.assertIn("pelo menos uma identificação", tela.lbl_resultado.cget("text"))
-        tela.var_chip.set("123")
-        self.assertIsNone(tela.gravar())
-        self.assertIn("15 dígitos", tela.lbl_resultado.cget("text"))
-        tela.limpar_campos()
-        self.bastao(CHIP)
-        tela.gravar()
-        self.bastao(CHIP)                           # o mesmo chip de novo
-        self.assertIn("já está no animal nº 1", tela.lbl_resultado.cget("text"))
-        self.assertEqual(tela.var_chip.get(), "")
+        self.assertFalse(self.pedir("pagina.gravar", numero="R08"))
+        self.assertIn("fazenda", self.painel["frase"])
+        self.pedir("pagina.mudar_fixos", fazenda_id=self.boa_vista)
+        self.assertFalse(self.pedir("pagina.gravar"))           # nada informado
+        self.assertIn("pelo menos uma identificação", self.painel["frase"])
+        self.assertFalse(self.pedir("pagina.gravar", chip="123"))
+        self.assertIn("15 dígitos", self.painel["frase"])
+        self.assertFalse(self.pedir("pagina.gravar", numero="1-2!"))
+        self.assertIn("inválido", self.painel["frase"])
+        self.pedir("pagina.gravar", chip=CHIP)
+        self.bastao(CHIP)                                       # o mesmo chip de novo
+        self.assertEqual((self.painel["cor"], self.painel["frase"]), (textos.REPETIDO, "Já está no animal nº 1"))
+        self.assertEqual(self.pagina()["chip"], "")
         self.db.salvar_brinco(CHIP2, status="perdido")
         self.bastao(CHIP2)
-        self.assertIn("consta como perdido", tela.lbl_resultado.cget("text"))
+        self.assertIn("consta como perdido", self.painel["detalhe"])
         self.assertEqual(R.contar(self.db), (1, 1))
 
     def test_nova_fazenda_pela_tela(self):
-        win = editar_fazenda(self.app, ao_salvar=lambda i: None)
-        win.salvar()                                # sem nome
-        self.assertTrue(self.app.dialogo_aberto)
-        win.campos["nome"].insert(0, "Fazenda Nova")
-        win.campos["municipio"].insert(0, "Rio Verde")
-        win.salvar()
-        self.assertFalse(self.app.dialogo_aberto)
-        self.assertIn("Fazenda Nova", [f["nome"] for f in R.listar_fazendas(self.db)])
-        self.mod.aba_fazendas.atualizar()
-        self.assertEqual(len(self.mod.aba_fazendas.tv.get_children()), 3)
+        self.pedir("pagina.nova_fazenda")
+        with self.assertRaises(R.ErroRebanho):                  # sem nome
+            self.na_janela("salvar", nome="")
+        self.na_janela("salvar", nome="Fazenda Nova", municipio="Rio Verde")
+        self.assertIsNone(self.janela())
+        self.assertIn("Fazenda Nova", self.pagina()["resumo"], "a nova já fica escolhida")
+        self.pedir("app.abrir", pagina="fazendas")
+        self.assertEqual(len(self.ids()), 3)
 
     def test_transferir_lendo_em_sequencia_e_desfazer(self):
         R.identificar_animal(self.db, self.boa_vista, chip=CHIP, visual="V-AMARELO-R08")
         R.identificar_animal(self.db, self.boa_vista, chip=CHIP2, marca_fogo="47")
-        self.mod.abas.select(self.mod.aba_transferir)
-        self.root.update()
-        aba = self.mod.aba_transferir
+        self.pedir("app.abrir", pagina="transferir")
         self.bastao(CHIP)                           # sem destino escolhido
-        self.assertIn("destino", aba.lbl_resultado.cget("text"))
-        aba.cb_fazenda.set("Santa Rita")
-        aba.cb_pasto.set("Mangueiro")
-        self.bastao(CHIP)
-        self.assertIn("TRANSFERIDO", aba.lbl_resultado.cget("text"))
-        aba.var_texto.set("47")                     # pela marca de fogo, digitada
-        aba.digitado()
+        self.assertEqual(self.painel["cor"], textos.ERRO)
+        self.assertIn("destino", self.painel["frase"])
+        self.pedir("pagina.escolher", fazenda_id=self.santa_rita, pasto="Mangueiro")
+        self.assertEqual(self.bastao(CHIP), "Foi para Santa Rita")
+        self.assertTrue(self.pedir("pagina.digitar", texto="47"))       # pela marca de fogo
         self.assertEqual([R.animal(self.db, i)["fazenda"] for i in (1, 2)], ["Santa Rita", "Santa Rita"])
         self.assertEqual(R.animal(self.db, 1)["pasto"], "Mangueiro")
-        self.bastao(CHIP)
-        self.assertIn("já está em Santa Rita", aba.lbl_resultado.cget("text"))
-        aba.var_texto.set("999")
-        aba.digitado()
-        self.assertIn("Nenhum animal", aba.lbl_resultado.cget("text"))
-        self.bastao("901025000000077")
-        self.assertIn("não está em nenhum animal", aba.lbl_resultado.cget("text"))
-        self.assertEqual(len(aba.tv.get_children()), 2)
-        aba.desfazer(ultimo=True)
+        self.assertEqual(self.bastao(CHIP), "Já está em Santa Rita")
+        self.assertFalse(self.pedir("pagina.digitar", texto="999"))
+        self.assertIn("Nenhum animal", self.painel["frase"])
+        self.assertIn("não está em nenhum animal", self.bastao("901025000000077"))
+        self.assertEqual(len(self.pagina()["ultimos"]), 2)
+        self.pedir("pagina.apagar")
         self.assertEqual(R.animal(self.db, 2)["fazenda"], "Boa Vista")
-        self.assertEqual(len(aba.tv.get_children()), 1)
+        self.assertEqual(self.pagina()["feitos"], 1)
         self.assertTrue(self.db.verificar_integridade()["ok"])
 
-    def test_lista_de_animais_busca_e_transferencia_dos_selecionados(self):
+    def test_lista_de_animais_busca_e_transferencia_dos_marcados(self):
         R.identificar_animal(self.db, self.boa_vista, chip=CHIP, raca="Nelore")
         R.identificar_animal(self.db, self.santa_rita, marca_fogo="47", raca="Angus")
-        self.mod.abas.select(self.mod.aba_animais)
-        self.root.update()
-        aba = self.mod.aba_animais
-        self.assertEqual(len(aba.tv.get_children()), 2)
-        aba.var_busca.set("angus")
-        self.assertEqual(aba.tv.get_children(), ("2",))
-        aba.var_busca.set("")
-        aba.cb_fazenda.set("Boa Vista")
-        aba.atualizar()
-        self.assertEqual(aba.tv.get_children(), ("1",))
-        aba.tv.selection_set("1")
-        win = transferir_selecionados(self.app, aba.selecionados(), ao_terminar=lambda n: self.app.atualizar_tudo())
-        win.confirmar()                             # sem fazenda: fica aberta
-        self.assertTrue(self.app.dialogo_aberto)
-        win.cb_fazenda.set("Santa Rita")
-        win.confirmar()
-        self.assertFalse(self.app.dialogo_aberto)
+        self.pedir("app.abrir", pagina="animais")
+        self.assertEqual(len(self.ids()), 2)
+        self.pedir("pagina.buscar", texto="angus")
+        self.assertEqual(self.ids(), [2])
+        self.pedir("pagina.buscar", fazenda_id=self.boa_vista)
+        self.assertEqual(self.ids(), [1])
+        arquivo = os.path.join(tempfile.mkdtemp(), "a.csv")
+        self.pedir("pagina.exportar", caminho=arquivo)
+        with open(arquivo, encoding="utf-8-sig") as f:
+            self.assertIn("Nelore", f.read())
+        self.pedir("pagina.transferir", ids=[1])
+        with self.assertRaises(R.ErroRebanho):      # sem fazenda: fica aberta
+            self.na_janela("confirmar")
+        self.na_janela("confirmar", fazenda_id=self.santa_rita)
+        self.assertIsNone(self.janela())
         self.assertEqual(R.animal(self.db, 1)["fazenda"], "Santa Rita")
-        self.assertEqual(aba.tv.get_children(), (), "saiu do filtro da Boa Vista")
+        self.assertEqual(self.ids(), [], "saiu do filtro da Boa Vista")
 
     def test_contagem_passando_o_bastao(self):
         for n, fazenda, lote in ((1, self.boa_vista, "L1"), (2, self.boa_vista, "L1"), (3, self.boa_vista, "L2"),
                                  (4, self.santa_rita, "L1")):
             R.identificar_animal(self.db, fazenda, chip=f"90102500000001{n}", lote=lote, marca_fogo=f"M{n}")
-        self.mod.abas.select(self.mod.aba_contagem)
-        self.root.update()
-        aba = self.mod.aba_contagem
-        self.bastao("901025000000011")              # sem contagem aberta
-        self.assertIn("Nenhuma contagem em andamento", aba.lbl_resultado.cget("text"))
-        aba.cb_fazenda.set("")
-        self.assertIsNone(aba.iniciar())            # sem fazenda
-        aba.cb_fazenda.set("Boa Vista")
-        aba._fazenda_mudou()
-        self.assertEqual(list(aba.cb_lote["values"]), ["(fazenda inteira)", "L1", "L2"])
-        aba.cb_lote.set("L1")
-        aba.ent_responsavel.insert(0, "Zé")
-        aba.ent_obs.insert(0, "curral novo")
-        cid = aba.iniciar_ou_finalizar()
-        self.assertEqual(aba.lbl_placar.cget("text"), "0 contados de 2   ·   faltam 2")
-        self.assertEqual(str(aba.cb_fazenda.cget("state")), "disabled", "com a contagem andando, a fazenda não muda")
+        self.pedir("app.abrir", pagina="contagem")
+        self.assertEqual(self.bastao("901025000000011"), "Nenhuma contagem em andamento")
+        self.assertIsNone(self.pedir("pagina.iniciar")) # sem fazenda
+        boa = next(f for f in self.pagina()["fazendas"] if f["id"] == self.boa_vista)
+        self.assertEqual(boa["lotes"], ["L1", "L2"])
+        cid = self.pedir("pagina.iniciar", fazenda_id=self.boa_vista, lote="L1", responsavel="Zé",
+                         observacao="curral novo")
+        d = self.pagina()
+        self.assertEqual((d["andando"], d["contados"], d["esperados"]), (True, 0, 2))
 
+        self.assertEqual(self.bastao("901025000000011"), "Contado")
+        self.assertEqual(self.painel["detalhe"], "Falta 1")
         self.bastao("901025000000011")
-        self.assertIn("CONTADO: nº 1", aba.lbl_resultado.cget("text"))
-        self.bastao("901025000000011")
-        self.assertIn("Já contado", aba.lbl_resultado.cget("text"))
-        self.bastao("901025000000013")
-        self.assertIn("DE OUTRO LOTE", aba.lbl_resultado.cget("text"))
-        self.bastao("901025000000014")
-        self.assertIn("DE OUTRA FAZENDA", aba.lbl_resultado.cget("text"))
-        self.bastao("901025000000099")
-        self.assertIn("CHIP SEM ANIMAL", aba.lbl_resultado.cget("text"))
-        self.assertEqual(aba.lbl_placar.cget("text"), "1 contados de 2   ·   faltam 1   ·   2 de fora   ·   1 sem animal")
-        self.assertEqual([aba.listas.tab(i, "text") for i in range(3)],
-                         ["Contados (1)", "Faltando (1)", "Fora do esperado (3)"])
-        self.assertEqual(len(aba.tv_faltando.get_children()), 1)
+        self.assertEqual(self.painel["cor"], textos.REPETIDO)
+        self.assertEqual(self.bastao("901025000000013"), "De outro lote")
+        self.assertEqual(self.bastao("901025000000014"), "De outra fazenda")
+        self.assertIn("sem animal", self.bastao("901025000000099").lower())
+        self.assertEqual([n for _k, _nome, n in self.pagina()["listas"]], [1, 1, 3])
+        self.pedir("pagina.ver_lista", lista="faltando")
+        self.assertEqual(len(self.janela()["dados"]["tabela"]["linhas"]), 1)
 
-        aba.apagar(ultimo=True)                     # Cmd+Z tira o chip sem animal
-        self.assertEqual(len(aba.tv_fora.get_children()), 2)
-        aba.var_texto.set("m2")                     # o que faltava, digitado pela marca de fogo
-        aba.digitado()
-        self.assertIn("TODOS OS 2 ESPERADOS FORAM CONTADOS", aba.lbl_resultado.cget("text"))
+        self.pedir("pagina.apagar")                 # Cmd+Z tira o chip sem animal
+        self.na_janela("ver", lista="fora")
+        self.assertEqual(len(self.janela()["dados"]["tabela"]["linhas"]), 2)
+        self.assertTrue(self.pedir("pagina.digitar", texto="m2"))       # o que faltava, pela marca de fogo
+        self.assertEqual(self.painel["frase"], "Contado. Não falta nenhum!")
 
         # o programa fecha e abre no meio da contagem: ela continua de onde parou
-        aba.contagem_id = None
-        aba.atualizar()
-        self.assertEqual(aba.contagem_id, cid)
-        self.assertEqual(aba.ent_responsavel.get(), "Zé")
-        self.assertIn("em andamento", aba.lbl_resultado.cget("text"))
+        self.app.paginas["contagem"].contagem_id = None
+        self.pedir("app.abrir", pagina="contagem")
+        self.assertEqual(self.app.paginas["contagem"].contagem_id, cid)
+        self.assertEqual(self.painel["detalhe"], "Continue de onde parou.")
 
-        with mock.patch("inventario.interface.rebanho.contagem.messagebox.askyesno", return_value=True):
-            self.assertEqual(aba.trazer_de_fora(), 2)
+        self.assertEqual(self.pedir("pagina.trazer_de_fora"), 2)
         self.assertEqual(R.animal(self.db, 4)["fazenda"], "Boa Vista")
-        self.assertEqual(aba.lbl_placar.cget("text"), "4 contados de 4   ·   faltam 0")
-        aba.ent_obs.delete(0, "end")
-        aba.ent_obs.insert(0, "tudo certo")
-        with mock.patch("inventario.interface.rebanho.contagem.relatorios.gerar_contagem") as gerar:
-            totais = aba.iniciar_ou_finalizar()
-        gerar.assert_called_once_with(self.app, cid)
+        self.assertEqual((self.pagina()["contados"], self.pagina()["esperados"]), (4, 4))
+        self.pedir("pagina.anotar", observacao="tudo certo")
+        pasta = self.app.config["pasta_relatorios"] = tempfile.mkdtemp()
+        totais = self.pedir("pagina.finalizar")
         self.assertEqual((totais["contados"], totais["faltando"]), (4, 0))
+        self.assertEqual(self.painel["numero"], "4 de 4")
+        self.assertEqual(os.listdir(pasta), [], "finalizar não emite nada sem pedir...")
+        self.pedir("pagina.relatorio")
+        self.assertEqual(len(os.listdir(pasta)), 1, "...e o relatório fica a um clique")
         c = C.contagem(self.db, cid)
         self.assertTrue(c["fim"])
-        self.assertEqual(c["observacao"], "tudo certo")
-        self.assertIsNone(aba.contagem_id)
-        self.assertEqual(str(aba.cb_fazenda.cget("state")), "readonly")
-        win = aba.abrir_anteriores()
-        self.assertEqual(win.tv.item(win.tv.get_children()[0], "values")[7], "4")
-        win.fechar()
+        self.assertEqual((c["observacao"], c["responsavel"]), ("tudo certo", "Zé"))
+        self.pedir("pagina.anteriores")
+        self.assertIn("4 de 4", self.janela()["dados"]["tabela"]["linhas"][0]["valores"])
         self.assertTrue(self.db.verificar_integridade()["ok"])
 
-    def test_finalizar_com_faltantes_pede_confirmacao(self):
+    def test_finalizar_com_faltantes(self):
         R.identificar_animal(self.db, self.boa_vista, chip=CHIP)
-        aba = self.mod.aba_contagem
-        aba.atualizar()
-        aba.cb_fazenda.set("Boa Vista")
-        cid = aba.iniciar()
-        with mock.patch("inventario.interface.rebanho.contagem.messagebox.askyesno", return_value=False):
-            self.assertIsNone(aba.finalizar())
-        self.assertEqual(aba.contagem_id, cid, "sem confirmar, a contagem continua aberta")
-        with mock.patch("inventario.interface.rebanho.contagem.messagebox.askyesno", return_value=True), \
-                mock.patch("inventario.interface.rebanho.contagem.relatorios.gerar_contagem"):
-            self.assertEqual(aba.finalizar()["faltando"], 1)
+        self.pedir("app.abrir", pagina="contagem")
+        cid = self.pedir("pagina.iniciar", fazenda_id=self.boa_vista)
+        self.assertEqual(self.pagina()["faltando"], 1, "é o que a tela usa para pedir a confirmação")
+        self.assertEqual(self.pedir("pagina.finalizar")["faltando"], 1)
+        self.assertEqual(self.painel["detalhe"], "1 ficou faltando")
         self.assertEqual([a["id"] for a in C.faltando(self.db, cid)], [1])
 
     def test_ficha_mostra_o_historico_e_anota_correcoes(self):
         aid = R.identificar_animal(self.db, self.boa_vista, chip=CHIP, marca_fogo="47", raca="Nelore")["animal_id"]
         R.transferir(self.db, aid, self.santa_rita, "Mangueiro")
-        self.mod.abas.select(self.mod.aba_animais)
-        self.root.update()
-        self.bastao(CHIP)                           # na aba Animais, ler o chip abre a ficha
-        self.assertTrue(self.app.dialogo_aberto)
-        self.app.dialogo_aberto = False
-        win = ficha.abrir(self.app, aid)
-        self.assertIn("Santa Rita · pasto Mangueiro", win.lbl_onde.cget("text"))
-        eventos = [win.tv_tempo.item(i, "values")[1] for i in win.tv_tempo.get_children()]
+        self.pedir("app.abrir", pagina="animais")
+        self.bastao(CHIP)                           # em Animais, ler o chip abre a ficha
+        d = self.janela()["dados"]
+        self.assertEqual((d["id"], d["fazenda"], d["pasto"]), (aid, "Santa Rita", "Mangueiro"))
+        eventos = [e["nome"] for e in d["eventos"]]
         self.assertEqual(eventos[0], "Transferência")
         self.assertEqual(sorted(eventos[1:]), ["Entrada", "Identificação"])
-        fazendas = [win.tv_fazendas.item(i, "values") for i in win.tv_fazendas.get_children()]
-        self.assertEqual([f[0] for f in fazendas], ["Santa Rita", "Boa Vista"])
-        self.assertEqual(fazendas[0][3], "(está aqui)")
-        self.assertEqual(win.tv_brincos.item(win.tv_brincos.get_children()[0], "values")[2], "(em uso)")
-        win.campos["raca"].set("Angus")
-        win.campos["sexo"].set("Fêmea")
-        self.assertEqual(sorted(win.salvar()), ["raca", "sexo"])
-        self.assertEqual(win.tv_tempo.item(win.tv_tempo.get_children()[0], "values")[1], "Correção da ficha")
+        self.assertEqual([(f["nome"], bool(f["ate"])) for f in d["fazendas"]], [("Santa Rita", False), ("Boa Vista", True)])
+        self.assertEqual(d["brincos"][0]["ate"], "", "em uso")
+        self.assertEqual(sorted(self.na_janela("salvar", raca="Angus", sexo="F")), ["raca", "sexo"])
+        self.assertEqual(self.janela()["dados"]["eventos"][0]["nome"], "Correção da ficha")
         self.assertEqual(R.animal(self.db, aid)["sexo"], "F")
-        win.fechar()
-        self.assertFalse(self.app.dialogo_aberto)
+        self.na_janela("fechar")
+        self.bastao(CHIP2)                          # chip sem animal: vai para Identificar, já preenchido
+        self.assertEqual((self.app.pagina, self.pagina()["chip"]), ("identificar", "901 025000000002"))
 
+
+del ComPrograma     # senão o unittest o carregaria outra vez por este módulo
 
 if __name__ == "__main__":
     unittest.main()

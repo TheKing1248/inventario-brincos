@@ -7,18 +7,29 @@ para a interface:
     ("status", estado, mensagem)     estado: procurando|conectando|conectado|desconectado|erro
     ("bruto", texto)
     ("tag", tag15, tipo_chip, texto_bruto)
+    ("recusada", texto_bruto, motivo)
+    ("aparelho", {"versao": "4.55", "hora": True, "bateria": 100})     só o que o bastão respondeu
+
+Ao conectar, acerta a hora do bastão pela do computador e pergunta a bateria. Isso só é feito com o
+aparelho conhecido (RFID_UART), e para no primeiro pedido sem resposta: a leitura não depende disso.
 """
 
 import asyncio
 import logging
-import re
 import threading
+from datetime import datetime
 
 from bleak import BleakClient, BleakScanner
 
-from inventario.bastao.protocolo import UUID_DADOS, extrair_tag, extrair_tipo, parece_bastao
+from inventario.bastao.protocolo import (
+    PEDIR_BATERIA, PEDIR_VERSAO, UUID_DADOS, MontadorDeLinhas, dados_da_resposta, eventos_da_linha, montar_pedido,
+    parece_bastao, pedido_da_hora)
 
 log = logging.getLogger("inventario.bastao")
+
+NOME_CONHECIDO = "RFID_UART"        # o único aparelho em que os pedidos foram conferidos
+ESPERA_RESPOSTA_S = 2.0             # o bastão responde em cerca de 0,1 s
+INTERVALO_BATERIA_S = 300
 
 
 class LeitorBLE:
@@ -29,15 +40,16 @@ class LeitorBLE:
         self._thread.start()
         self._tarefa = None
         self.endereco = None
-        self._buffer = ""
+        self._montador = MontadorDeLinhas()
         self._flush = None
+        self._resposta = None           # pedido à espera da resposta do bastão (Future)
 
     # ---------- chamadas feitas pela interface (thread principal) ----------
     def procurar(self, segundos=8):
         asyncio.run_coroutine_threadsafe(self._procurar(segundos), self.loop)
 
     # Os métodos públicos só agendam o trabalho na thread do Bluetooth e voltam na hora:
-    # a interface nunca fica esperando. Toda troca de estado (_tarefa, _buffer) acontece lá.
+    # a interface nunca fica esperando. Toda troca de estado (_tarefa, _montador) acontece lá.
     def conectar(self, endereco):
         log.info("Conectar ao bastão %s", endereco)
         self.endereco = endereco
@@ -62,7 +74,7 @@ class LeitorBLE:
                 await anterior          # assim o "desconectado" da antiga sai antes do "conectado" da nova
             except (asyncio.CancelledError, Exception):
                 pass
-        self._buffer = ""
+        self._montador = MontadorDeLinhas()
         if endereco:
             self._tarefa = asyncio.ensure_future(self._manter_conexao(endereco))
 
@@ -116,7 +128,11 @@ class LeitorBLE:
                     for c in caracts:
                         await cli.start_notify(c, self._recebeu)
                     self.fila.put(("status", "conectado", f"Conectado: {disp.name or endereco}"))
-                    await caiu.wait()
+                    conversa = asyncio.ensure_future(self._conversar(cli, disp.name, caracts[0]))
+                    try:
+                        await caiu.wait()
+                    finally:
+                        conversa.cancel()
                 log.warning("Bastão desconectou; vou tentar reconectar")
                 self.fila.put(("status", "desconectado", "Bastão desconectado. Reconectando…"))
             except asyncio.CancelledError:
@@ -127,6 +143,39 @@ class LeitorBLE:
                 log.exception("Falha na conexão BLE")
                 self.fila.put(("status", "erro", f"Falha na conexão: {e}. Tentando de novo…"))
             await asyncio.sleep(2)
+
+    async def _conversar(self, cli, nome, caract):
+        """Acerta a hora e acompanha a bateria. Qualquer falha encerra só a conversa, não a conexão."""
+        if (nome or "").strip() != NOME_CONHECIDO or caract.uuid.lower() != UUID_DADOS:
+            return
+        try:
+            versao = await self._pedir(cli, caract, montar_pedido(PEDIR_VERSAO), 3)
+            self.fila.put(("aparelho", {"versao": f"{versao[1]}.{versao[2]:02d}"}))
+            hora = await self._pedir(cli, caract, pedido_da_hora(datetime.now()), 1)
+            log.info("Hora do bastão %s", "acertada" if hora[0] == 0 else f"recusada (código {hora[0]})")
+            self.fila.put(("aparelho", {"hora": hora[0] == 0}))
+            while True:
+                bateria = await self._pedir(cli, caract, montar_pedido(PEDIR_BATERIA), 2)
+                self.fila.put(("aparelho", {"bateria": min(bateria[1], 100)}))
+                await asyncio.sleep(INTERVALO_BATERIA_S)
+        except asyncio.TimeoutError:
+            log.warning("O bastão não respondeu a um pedido; não peço mais nada nesta conexão")
+        except Exception:
+            log.exception("Falha ao conversar com o bastão; as leituras continuam")
+
+    async def _pedir(self, cli, caract, pedido, tamanho):
+        """Envia um pedido e devolve os dados da resposta. Depois de um TimeoutError não se pode pedir
+        de novo na mesma conexão: a resposta atrasada seria tomada pela do pedido seguinte."""
+        self._resposta = self.loop.create_future()
+        try:
+            log.debug("Pedido ao bastão: %s", pedido.hex(" "))
+            await cli.write_gatt_char(caract, pedido, response="write-without-response" not in caract.properties)
+            dados = await asyncio.wait_for(self._resposta, ESPERA_RESPOSTA_S)
+        finally:
+            self._resposta = None
+        if len(dados) != tamanho:
+            raise ValueError(f"resposta inesperada: {dados.hex(' ')}")
+        return dados
 
     @staticmethod
     def _caracteristicas_de_dados(cli):
@@ -140,30 +189,19 @@ class LeitorBLE:
     def _recebeu(self, caract, dados: bytearray):
         log.debug("Bytes recebidos de %s: hex=%s texto=%r", getattr(caract, "uuid", caract),
                   bytes(dados).hex(" "), bytes(dados))
-        self._buffer += bytes(dados).decode("latin-1", errors="replace")
-        partes = re.split(r"[\r\n]+", self._buffer)
-        self._buffer = partes.pop()
-        for linha in partes:
-            self._processar(linha)
+        resposta = dados_da_resposta(dados)
+        if resposta is not None:                # não é leitura: não pode entrar no meio de uma linha
+            if self._resposta and not self._resposta.done():
+                self._resposta.set_result(resposta)
+            return
+        self._entregar(self._montador.receber(dados))
         # linha sem terminador: processa depois de uma pausa
         if self._flush:
             self._flush.cancel()
-        if self._buffer:
-            self._flush = self.loop.call_later(0.5, self._descarregar)
+        if self._montador.resto:
+            self._flush = self.loop.call_later(0.5, lambda: self._entregar(self._montador.descarregar()))
 
-    def _descarregar(self):
-        log.debug("Linha sem terminador, processando após pausa: %r", self._buffer)
-        linha, self._buffer = self._buffer, ""
-        self._processar(linha)
-
-    def _processar(self, linha):
-        texto = linha.strip()
-        if not texto:
-            return
-        self.fila.put(("bruto", texto))
-        tag = extrair_tag(texto)
-        if tag:
-            log.debug("Linha %r -> brinco %s, chip %s", texto, tag, extrair_tipo(texto) or "?")
-            self.fila.put(("tag", tag, extrair_tipo(texto), texto))
-        else:
-            log.warning("Linha recebida sem número de brinco reconhecível: %r", texto)
+    def _entregar(self, linhas):
+        for linha in linhas:
+            for evento in eventos_da_linha(linha):
+                self.fila.put(evento)
