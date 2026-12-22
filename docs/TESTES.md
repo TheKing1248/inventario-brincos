@@ -175,7 +175,11 @@ A suíte tem **324 testes** e leva cerca de 10 segundos.
 
 O que vira pergunta e o que não vira; o que cada escolha grava; edição repetida ou refeita no celular; categoria e sexo numa pergunta só; regra do rebanho que recusa a escolha; deixar para depois; clique repetido; animal apagado. A sincronização por Bluetooth com diferença está em `test_celular_bluetooth.py`.
 
-### `test_celular_manejo.py`: manejos na troca com o celular (9 testes)
+### `test_manejo_em_lote.py`: vários manejos de uma vez (13 testes)
+
+Listas, mudança no meio, correção de um animal só, lote e troca de brinco (com desfazer), animal sem chip, número repetido, Fertili e a tela com mil animais.
+
+### `test_celular_manejo.py`: manejos na troca com o celular (16 testes)
 
 IATF começada no campo, etapa já lançada aqui, arquivo errado que não muda nada, linha ruim, perfil completado no campo, o que vai para o celular e o arquivo da versão 3.
 

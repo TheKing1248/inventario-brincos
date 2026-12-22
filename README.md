@@ -16,7 +16,7 @@ O menu no alto leva direto a cada tarefa, em dois grupos:
 
 - **Estoque de brincos:** entrada, saída e conferência dos brincos, e a lista de todos eles.
 - **Rebanho:** os animais. Cada brinco aplicado representa um animal, com chip, brinco numerado e marca de fogo, a fazenda onde está, as fazendas por onde passou e todo o histórico. Identificar o animal já dá saída no brinco. Tem também a **contagem do rebanho** para o balanço: escolhe-se a fazenda e o lote e passa-se o bastão. Ver [docs/REBANHO.md](docs/REBANHO.md).
-- **Manejo:** IATF com a data de cada etapa (D0, D8, D10), remédio, vacina, cura, pesagem, diagnóstico de gestação e qualquer outro. Escolhe-se o manejo e passa-se o bastão; tudo fica no perfil do animal, junto com categoria, sexo e idade. Ver [docs/MANEJO.md](docs/MANEJO.md).
+- **Manejo:** IATF com a data de cada etapa (D0, D8, D10), remédio, vacina, cura, pesagem, diagnóstico de gestação e qualquer outro. Escolhe-se uma lista (por exemplo, "Compra de gado": lote, vacinas e brinco de mosca) ou um manejo só e passa-se o bastão: cada animal recebe tudo de uma vez. A lista pode mudar no meio, e o brinco perdido ou estragado é trocado sem perder o histórico. Tudo fica no perfil do animal, junto com categoria, sexo e idade. Ver [docs/MANEJO.md](docs/MANEJO.md).
 - **Celular no campo:** o aplicativo Android faz as mesmas tarefas no curral. O estoque e o rebanho vão para ele, e o que foi feito no campo volta para cá, onde este banco decide o que entra. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).
 
 O uso é pensado para o curral: você escolhe a tarefa e vai lendo os brincos em sequência, **sem confirmar nada no computador**. Cada resultado tem uma cor e um som.
@@ -40,7 +40,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 | **Diferenças:** celular e computador não batem, e você escolhe o que manter | |
 | ![Diferenças](docs/imagens/diferencas.png) | |
 
-**Manejo:** escolher, passar o bastão, ver quem falta em cada etapa e o perfil do animal
+**Manejo:** montar a lista, passar o bastão, mudar a lista no meio e trocar o brinco
 
 ![Manejo](docs/imagens/manejo.png)
 

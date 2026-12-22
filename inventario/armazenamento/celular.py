@@ -55,8 +55,8 @@ CAMPOS = ("numero_visual", "descricao", "local", "observacao")
 PREFIXO_DA_SESSAO = "Celular: "
 PASTA_DAS_COPIAS, MANTER_COPIAS = "antes_do_celular", 10
 
-FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 4
-ACEITAS = (3, 4)                  # a 4 só acrescentou os manejos e os perfis: o que vem da 3 continua valendo
+FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 5
+ACEITAS = (3, 4, 5)               # a 4 acrescentou os manejos e os perfis; a 5, as listas, o lote e a troca de brinco
 CAMPOS_DO_ANIMAL = ("chip", "visual", "marca_fogo", "nome", "sexo", "categoria", "raca", "nascimento", "fazenda_id", "lote",
                     "pasto", "situacao", "atualizado_em")
 CAMPOS_DO_BRINCO = ("tag", "numero_visual", "descricao", "lote", "local", "observacao", "status", "atualizado_em")
@@ -128,9 +128,10 @@ def importar(banco, caminho):
     with banco.transacao():
         _importar_sessoes(banco, conteudo["sessoes"], total)
         _importar_cadastros(banco, conteudo["cadastros"], fichas, total)
+        trocas = celular_manejo.importar_trocas(banco, conteudo, total)
         for c in conteudo["contagens"]:
-            _importar_contagem(banco, c, total)
-        celular_manejo.importar(banco, conteudo, ultimo_animal, total)
+            _importar_contagem(banco, c, total, trocas)
+        celular_manejo.importar(banco, conteudo, ultimo_animal, total, trocas)
     log.info("Importado do celular %s: %s", caminho, total)
     return total
 
@@ -295,7 +296,7 @@ def _texto(valor):
     return str(valor or "").strip()
 
 
-def _importar_contagem(banco, c, total):
+def _importar_contagem(banco, c, total, trocas):
     """Grava uma contagem feita no celular, se ela ainda não está aqui."""
     nome, lote = _limpo(c.get("nome")) or C.nome_sugerido(), _limpo(c.get("lote"))
     inicio, fim = c.get("inicio"), c.get("fim")
@@ -312,7 +313,7 @@ def _importar_contagem(banco, c, total):
     onde = fazenda + (f", lote {lote}" if lote else "")
     totais, vistos = dict.fromkeys(C.DESCRICOES, 0), set()
     for item in c.get("itens") or ():
-        lido = _ler_item(banco, item, fazenda_id, lote, total)
+        lido = _ler_item(banco, item, fazenda_id, lote, total, trocas)
         if lido is None or (lido["animal_id"] or lido["chip"]) in vistos:
             total["ignoradas"] += 1
             log.warning("Contagem do celular, item ignorado: %r", item)
@@ -338,7 +339,7 @@ def _fazenda(banco, nome_dele, c, o_que="A contagem"):
                       "Nada foi importado.")
 
 
-def _ler_item(banco, item, fazenda_id, lote, total):
+def _ler_item(banco, item, fazenda_id, lote, total, trocas):
     """O item pronto para gravar, ou None se ele não é confiável ou o animal não existe aqui."""
     chip, bruto, resultado = item.get("chip") or "", item.get("linha_do_bastao") or "", item.get("resultado")
     if resultado not in (C.CONTADO, *C.DE_FORA, C.SEM_ANIMAL, C.FALTANDO) or not _data_valida(item.get("lido_em")):
@@ -348,7 +349,7 @@ def _ler_item(banco, item, fazenda_id, lote, total):
     detalhe, animal_id = item.get("detalhe") or "", None
     if resultado != C.SEM_ANIMAL:
         visual, marca_fogo = item.get("visual") or "", _limpo(item.get("marca_fogo"))
-        animal_id = _achar_animal(banco, chip, visual, marca_fogo, item.get("animal"))
+        animal_id = _achar_animal(banco, chip, visual, marca_fogo, item.get("animal"), trocas, item["lido_em"])
         recusa = "o animal deste chip não está neste computador"
         if animal_id is None and item.get("novo") and resultado in (C.CONTADO, C.FALTANDO):
             try:
@@ -365,9 +366,12 @@ def _ler_item(banco, item, fazenda_id, lote, total):
     return {"animal_id": animal_id, "chip": chip, "lido_em": item["lido_em"], "resultado": resultado, "detalhe": detalhe}
 
 
-def _achar_animal(banco, chip, visual, marca_fogo, numero):
-    """O animal com este brinco (mesmo que já o tenha perdido) ou com esta marca de fogo."""
+def _achar_animal(banco, chip, visual, marca_fogo, numero, trocas=None, quando=""):
+    """O animal com este brinco (mesmo que já o tenha perdido) ou com esta marca de fogo.
+    trocas: as que não entraram aqui; no celular, o brinco novo já era do animal que o recebeu lá."""
     for tag in (chip, visual):
+        if tag and trocas and tag in trocas and quando >= trocas[tag][1]:
+            return trocas[tag][0]
         if tag and (linha := banco.con.execute(
                 "SELECT animal_id FROM animal_brincos WHERE tag=? ORDER BY retirado_em IS NOT NULL, id DESC LIMIT 1",
                 (tag,)).fetchone()):

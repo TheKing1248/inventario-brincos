@@ -732,3 +732,26 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Instalado no Mac em 22/12/2026, às 20:27** (commit `cc2d2c9`), no lugar da versão anterior, com backup do programa e dos dados antes. No Mac, 323 testes passaram e 1 foi pulado. O banco passou ao esquema 2, com a integridade conferida e as mesmas contagens de antes. O bastão real conectou, aceitou a hora e informou a bateria. O número mostrado pelo programa continua 2.1.0.
 
 **Falta conferir:** no Mac, as telas novas e a sincronização com o celular de verdade.
+
+## 50. Vários manejos de uma vez, listas e troca de brinco (22/12/2026)
+
+**Pedido:** iniciar o manejo com uma lista pronta e passar o bastão, com todos os animais recebendo tudo; mudar a lista no meio, valendo dali em diante; montar as listas antes, no computador; trocar o brinco perdido ou estragado em qualquer manejo; e achar o animal pela marca de fogo ou pelo brinco numérico, mesmo sem chip.
+
+**O que mudou**
+- **Trabalho com vários manejos.** Por dentro, cada manejo continua separado, então o histórico, o Fertili e a exportação não mudaram. Os do mesmo trabalho têm a mesma chave em `manejos.lote`.
+- **Listas** (`inventario/conjuntos.py`): montadas antes ou guardadas do que foi usado.
+- **Lote** e **troca de brinco** são manejos novos. A troca só existe num animal, nunca na lista.
+- **Animal sem chip** pode ganhar perfil no próprio manejo, pela marca ou pelo brinco numérico, e o chip depois.
+- **Fertili:** a troca sai na tela "Alterações de Brinco Eletrônico", e a comparação reconhece o chip antigo.
+- **Celular:** formato 5. Exige o aplicativo 0.12.
+- Banco no esquema 3: tabelas `conjuntos` e `manejo_telas`, colunas `manejos.lote`, `manejos.na_lista` e `manejo_animais.antes`.
+
+**Decisões**
+- a mudança da lista vale para os próximos, e a correção de um animal é outro botão, para uma não ser confundida com a outra;
+- ler de novo um animal que já passou não acrescenta nada, porque o que falta nele pode ter sido tirado de propósito;
+- a lista é trocada por outra em vez de alterada, para não haver conflito entre celular e computador;
+- uma troca de brinco do celular que não serve aqui não entra, mas as leituras do brinco novo não vão para o animal errado.
+
+**Como foi conferido:** 344 testes (1 pulado), em Linux, 20 deles novos, e as telas em Chromium, em 1000×632 e 1000×560. A tela com mil animais no trabalho responde em menos de meio segundo.
+
+**Falta conferir:** no Mac, com o bastão real, e a sincronização com o aplicativo 0.12 em aparelho de verdade.

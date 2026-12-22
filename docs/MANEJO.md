@@ -6,7 +6,7 @@ O brinco com chip, o brinco numerado e a marca de fogo apontam para **um animal 
 
 ## 1. Lançar um manejo
 
-1. Em **Manejo**, toque no que vai ser feito e preencha o que a tela pede.
+1. Em **Manejo**, toque numa **lista** guardada ou num manejo só, e preencha o que a tela pede.
 
 | Manejo | O que informar |
 |---|---|
@@ -16,10 +16,35 @@ O brinco com chip, o brinco numerado e a marca de fogo apontam para **um animal 
 | **Cura** | o que foi curado: umbigo, bicheira, casco. Produto é opcional |
 | **Pesagem** | nada no começo. Depois de cada animal, o peso em kg |
 | **Diagnóstico** | nada no começo. Depois de cada animal, **Prenha** ou **Vazia** |
-| **Outro** | o nome: castração, desmama |
+| **Lote** | o lote. O animal entra nele, na fazenda do trabalho; se estava em outra, é transferido |
+| **Outro** | o nome: brinco de mosca, castração, desmama |
 
-2. **Passe o bastão** nos animais. Cada um é gravado na hora. Sem chip, digite o número do brinco ou a marca de fogo.
+2. **Passe o bastão** nos animais. Cada um recebe a lista inteira, na hora, e o painel mostra o que ficou gravado nele.
 3. **Finalizar.**
+
+### Listas
+
+Uma lista junta os manejos que são feitos de uma vez. Exemplo, "Compra de gado": lote, vacina de raiva, polivalente e brinco de mosca.
+
+- **Montar antes:** **Nova lista…**, dê um nome e acrescente os manejos. Ela vai para o celular na sincronização, e a que for criada lá vem para cá.
+- **Alterar ou apagar:** toque na lista; as duas opções ficam na janela de começar.
+- **Usadas no curral:** ao finalizar, cada combinação de dois ou mais manejos usada no trabalho fica guardada também, sem nome.
+
+### Mudar no meio do trabalho
+
+| O que fazer | Onde | Vale para |
+|---|---|---|
+| Tirar, pôr ou acrescentar um manejo | **Mudar…** | os próximos animais, até mudar de novo |
+| Voltar a uma lista já usada neste trabalho | o botão dela, abaixo do número | os próximos animais |
+| Corrigir o que ficou gravado num animal | **Mudar só este**, ou clique nele nos últimos | só esse animal |
+
+Quem já passou não muda quando a lista muda. Ler de novo o mesmo animal também não acrescenta nada.
+
+### Animal sem chip e troca de brinco
+
+- **Sem chip:** digite a marca de fogo ou o número do brinco. Se houver mais de um animal com o número, a tela pergunta qual. Se não houver nenhum, oferece criar o perfil.
+- **Trocar brinco:** ache o animal pela marca, pelo número ou pelo chip antigo, diga se o antigo foi **perdido** ou está **estragado** e leia o novo. O perfil e o histórico continuam os mesmos. O brinco antigo fica no histórico, com a data e o motivo, e sai do estoque. O animal que ainda não passou recebe também a lista.
+- Serve do mesmo jeito para pôr o primeiro chip num animal que só tinha marca ou número.
 
 | Cor | Significado |
 |---|---|
@@ -53,8 +78,10 @@ Cada etapa é lançada no dia em que é feita. Depois do D0, a IATF aparece na t
 | Tabela | Conteúdo |
 |---|---|
 | `iatf` | nome, dias das etapas, data do D0, quando foi encerrada |
-| `manejos` | tipo, produto, dose, motivo, sêmen, inseminador, observação, data; na IATF, qual protocolo e qual etapa |
-| `manejo_animais` | os animais de cada manejo, com o evento na linha do tempo; o peso ou o resultado (`valor`) e quando foi lançado no Fertili (`fertili_em`) |
+| `conjuntos` | as listas guardadas: nome e manejos (JSON). A apagada fica marcada, para não voltar do celular |
+| `manejo_telas` | as combinações usadas no trabalho em andamento |
+| `manejos` | o trabalho de que faz parte (`lote`) e se está na lista dos próximos (`na_lista`); tipo, produto, dose, motivo, sêmen, inseminador, observação, data; na IATF, qual protocolo e qual etapa |
+| `manejo_animais` | os animais de cada manejo, com o evento na linha do tempo; o peso, o resultado ou o brinco novo (`valor`), como o animal estava antes do lote ou da troca, para desfazer (`antes`), e quando foi lançado no Fertili (`fertili_em`) |
 
 `iatf` e `manejos` têm uma `chave` própria, igual em qualquer aparelho, para a troca com o celular. A verificação de integridade confere se cada manejo está na linha do tempo do animal.
 
@@ -84,7 +111,7 @@ As planilhas se ligam pela coluna `animal` e trazem também chip, brinco e marca
 | IATF, etapa do meio | Remoções de Implantes | Animal, Data, Observação |
 | IATF, última etapa | Inseminações | Animal, Data, Sêmen, Inseminador, Muco, Marca de Bastão, Observação |
 | Remédio, vacina, cura | Manejos Sanitários | Animal, Data, Procedimento Sanitário (já cadastrado lá), Observação |
-| Chip | Alterações de Brinco Eletrônico | Animal, Data, Número, Observação |
+| Troca de brinco com chip | Alterações de Brinco Eletrônico | Animal, Data, Número, Observação |
 
 - A ligação entre as etapas da IATF e essas telas é uma interpretação: lá não existe lançamento com o nome IATF.
 - A **categoria** não tem coluna na importação.
@@ -95,7 +122,7 @@ As planilhas se ligam pela coluna `animal` e trazem também chip, brinco e marca
 
 | Lista | O que mostra |
 |---|---|
-| Diferentes | sexo, nascimento, chip ou número que não batem |
+| Diferentes | sexo, nascimento, chip ou número que não batem; e quem trocou de brinco e lá ainda está com o antigo |
 | Só no Fertili | está lá e não está aqui |
 | Só aqui | está aqui e não está lá |
 | Repetidos | o mesmo número, ou o mesmo chip, em mais de um animal de lá |
@@ -105,12 +132,11 @@ A ligação é pelo chip. Sem ele, vale o número, desde que não se repita. Nad
 **Lançar.** Em **Manejo → ••• → Lançar no Fertili…** ficam os manejos finalizados que faltam lançar. Clique em um e em **Copiar para o Fertili**; lá, abra a tela de importação indicada, cole e salve. A grade abre com 50 linhas: para mais animais, acrescente linhas antes. Depois, **Já lancei no Fertili** tira os animais da lista, para não lançar duas vezes. **Salvar planilha…** guarda o mesmo bloco em arquivo.
 
 - Animal sem número do Fertili, ou com número repetido, fica fora do bloco e continua a lançar.
-- "Lançar à mão": não há tela de importação para esse manejo.
+- "Lançar à mão": não há tela de importação para esse manejo, como o lote.
 - **Remédio, vacina e cura:** o nome tem de ser igual ao procedimento cadastrado lá.
 - **Não conferido no Fertili:** a colagem em si, os formatos de data e de resultado, e o arquivo exportado de verdade. As colunas foram copiadas das telas de lá.
 
 ## 6. O que ainda não existe
 
-- Lançar manejo no celular. Este programa já recebe os manejos dele ([formato](INTEGRACAO_COM_O_CELULAR.md)); falta a tela no aplicativo.
-- Planilha no formato do Fertili 360.
-- Diagnóstico de gestação, pesagem e carência do remédio.
+- Carência do remédio.
+- Lançamento direto no Fertili: o bloco é copiado e colado por quem usa.

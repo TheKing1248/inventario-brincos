@@ -66,7 +66,7 @@ Uma pergunta por vez, com o valor e a data de cada lado. Só há pergunta quando
 Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
 
 ```json
-{"formato": "rebanho-para-o-celular", "versao": 4, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
+{"formato": "rebanho-para-o-celular", "versao": 5, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
 ```
 
 | Arquivo | `formato` | Conteúdo |
@@ -107,6 +107,23 @@ Regras:
 - manejo sem data, incompleto ou de IATF desconhecida recusa o arquivo inteiro.
 
 O código fica em `inventario/armazenamento/celular_manejo.py`, e os testes em `testes/test_celular_manejo.py`.
+
+### Listas, lote e troca de brinco (versão 5)
+
+A versão 5 acrescentou dois tipos de manejo e as listas. Um programa da versão 4 recusaria esses tipos, por isso o número subiu. Aqui, os arquivos de volta das versões 3 e 4 continuam aceitos; o de ida é sempre da 5.
+
+| Campo | Sentido | Conteúdo |
+|---|---|---|
+| `conjuntos[]` | ida e volta | `chave`, `nome` (pode ser vazio) e `itens`, cada um com `tipo` e `nome`, `produto`, `dose`, `motivo`; na IATF, `dia` e `dias`. Na volta, `apagado: true` apaga |
+| `conjuntos_apagados` | ida | chaves das listas que o celular deve tirar |
+| `manejos[].lote` | volta | a mesma chave em todos os manejos de um trabalho |
+| `manejos[]` com `tipo: "lugar"` | volta | `nome` é o lote. Cada animal leva `lote_antes`, o que o celular tinha |
+| `manejos[]` com `tipo: "troca"` | volta | `nome` é `chip` ou `número`, `motivo` é `Perdido` ou `Estragado`. No animal, `chip`, `visual` e `marca_fogo` são os de antes, `valor` é o brinco novo e `linha_do_bastao` é a leitura dele |
+
+- Uma lista não é alterada: mudar é apagar e criar outra. Assim não há conflito entre os dois lados. A inválida é contada como linha com erro, sem recusar o arquivo.
+- As trocas são aplicadas antes do resto do arquivo, porque depois delas o celular chama o animal pelo brinco novo.
+- **Troca que não serve aqui** (o brinco já é de outro animal, ou o deste já mudou neste computador): vale o computador, a recusa fica no histórico do animal, e as leituras do brinco novo nesse arquivo continuam sendo dele.
+- **Lote:** se o animal mudou de lote ou de fazenda aqui sem o celular saber, fica onde está, com o aviso no histórico.
 
 ### Edições e diferenças (versão 4)
 

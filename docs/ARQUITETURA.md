@@ -42,6 +42,7 @@ inventario/
 ├── rebanho.py             REGRAS do módulo Rebanho: animais, fazendas, brincos aplicados, linha do tempo
 ├── manejo.py              REGRAS dos manejos: IATF em etapas, remédio, vacina, cura; ver MANEJO.md
 ├── idade.py               nascimento e idade: "8 meses" vira o mês de nascimento
+├── conjuntos.py           as listas de manejo guardadas
 ├── exportacao.py          pacote de planilhas (perfis e manejos) para outro sistema, com SHA-256
 ├── contagem.py            REGRAS da contagem do rebanho (balanço): esperados, contados, faltando, de fora
 ├── relatorios.py          monta os relatórios HTML (independe da interface)
@@ -172,7 +173,7 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 
 Índices: `ix_leituras_sessao (sessao_id, tag)` e `ix_leituras_tag (tag, lido_em)`, este para a última leitura de cada brinco.
 
-**Módulo Rebanho:** `fazendas`, `animais`, `animal_brincos`, `eventos_animal`, `contagens` e `contagem_itens`, descritas em [REBANHO.md](REBANHO.md), seção 5; `iatf`, `manejos` e `manejo_animais`, em [MANEJO.md](MANEJO.md), seção 4.
+**Módulo Rebanho:** `fazendas`, `animais`, `animal_brincos`, `eventos_animal`, `contagens` e `contagem_itens`, descritas em [REBANHO.md](REBANHO.md), seção 5; `iatf`, `manejos`, `manejo_animais`, `manejo_telas` e `conjuntos`, em [MANEJO.md](MANEJO.md), seção 4.
 
 ### Migrações
 

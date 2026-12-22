@@ -28,7 +28,7 @@ def manejo(chave, tipo, *animais, data="2026-12-01", **extra):
 PROTOCOLO = {"chave": IATF, "nome": "Lote 1", "dias": [0, 8, 10], "d0": "2026-12-01"}
 
 
-class TestManejosDoCelular(ComPrograma):
+class ComCelular(ComPrograma):
     def setUp(self):
         super().setUp()
         self.pasta = tempfile.mkdtemp()
@@ -43,6 +43,11 @@ class TestManejosDoCelular(ComPrograma):
         self.assertTrue(self.db.verificar_integridade()["ok"])
         return r
 
+    def pagina_celular(self):
+        return self.app.paginas["celular"].dados()
+
+
+class TestManejosDoCelular(ComCelular):
     def test_iatf_do_campo_e_de_novo_sem_duplicar(self):
         lote = (manejo(D8, "iatf", passou(A, "2026-12-09"), data="2026-12-09", iatf=IATF, dia=8),
                 manejo(D0, "iatf", passou(A), passou(NOVO), passou(TOURO), iatf=IATF, dia=0, categoria="Novilha"))
@@ -54,9 +59,6 @@ class TestManejosDoCelular(ComPrograma):
         self.assertTrue(self.pagina_celular()["manejos"])
         self.assertEqual(self.trazer(*lote)["manejos"], 0)
         self.assertEqual(len(M.listar(self.db)), 2)
-
-    def pagina_celular(self):
-        return self.app.paginas["celular"].dados()
 
     def test_etapa_ja_lancada_aqui_nao_repete_e_a_aberta_continua(self):
         self.trazer(manejo(D0, "iatf", passou(A), passou(B), iatf=IATF, dia=0))
@@ -99,7 +101,7 @@ class TestManejosDoCelular(ComPrograma):
         with open(caminho, encoding="utf-8") as f:
             envelope = json.load(f)
         c = json.loads(envelope["conteudo"])
-        self.assertEqual(envelope["versao"], 4)
+        self.assertEqual(envelope["versao"], 5)
         self.assertEqual(c["iatfs"], [{**PROTOCOLO, "etapas": {"0": [1], "8": [], "10": []}}])
         self.assertEqual(c["manejos_do_animal"], {"1": [{"data": "2026-12-01", "texto": "IATF D0 · Lote 1 · Implante"}]})
         self.assertEqual((c["manejos_recebidos"], c["sugestoes"]["produtos"]["iatf"]), ([D0], ["Implante"]))
@@ -129,3 +131,73 @@ class TestManejosDoCelular(ComPrograma):
         self.assertFalse(M.desfazer(self.db, item["id"]))
         self.assertIsNotNone(R.animal_do_brinco(self.db, NOVO))
         self.assertTrue(self.db.verificar_integridade()["ok"])
+
+
+LUGAR, TROCA = "e" * 32, "f" * 32
+
+
+class TestLoteETrocaDoCelular(ComCelular):
+    def troca(self, antigo, novo, hora="09:00:00", chave=TROCA, **extra):
+        return manejo(chave, "troca", passou(antigo, hora=hora, valor=novo, **{"linha_do_bastao": linha(novo)["linha_do_bastao"], **extra}),
+                      nome="chip", motivo="Perdido")
+
+    def historico(self, animal_id):
+        return " | ".join(e["descricao"] or "" for e in self.db.con.execute(
+            "SELECT descricao FROM eventos_animal WHERE animal_id=?", (animal_id,)))
+
+    def test_depois_da_troca_o_brinco_novo_e_do_mesmo_animal(self):
+        vacina = manejo(VACINA, "vacina", passou(A, hora="08:00:00"), passou(NOVO, hora="09:05:00"), produto="Raiva")
+        duas = manejo(VACINA, "vacina", passou(NOVO, hora="09:05:00"), produto="Raiva")
+        for r in (self.trazer(duas, self.troca(A, NOVO)), self.trazer(duas, self.troca(A, NOVO)), self.trazer(vacina)):
+            self.assertEqual(r["animais"], 0)
+        self.assertEqual((R.animal(self.db, 1)["chip"], len(M.do_animal(self.db, 1)), len(R.buscar_animais(self.db))), (NOVO, 2, 3))
+
+    def test_animal_criado_e_trocado_no_campo(self):
+        outro = "901025000002009"
+        r = self.trazer(self.troca(NOVO, outro), manejo(VACINA, "vacina", passou(NOVO), passou(TOURO), produto="Raiva"))
+        self.assertEqual((r["animais"], R.animal_do_brinco(self.db, outro)["id"], len(R.buscar_animais(self.db))), (1, 4, 4))
+
+    def test_troca_que_nao_serve_aqui_nao_mistura_os_animais(self):
+        r = self.trazer(self.troca(A, B), manejo(VACINA, "vacina", passou(B, hora="09:05:00"), produto="Raiva"))
+        self.assertEqual((r["sem_efeito"], R.animal(self.db, 1)["chip"], R.animal(self.db, 2)["chip"]), (1, A, B))
+        self.assertEqual((len(M.do_animal(self.db, 1)), len(M.do_animal(self.db, 2))), (1, 0), "a vacina é de quem ganhou o brinco lá")
+        self.assertIn("não entrou", self.historico(1))
+
+    def test_brinco_ja_trocado_aqui_fica(self):
+        aqui = "901025000002008"
+        R.trocar_brinco(self.db, 1, aqui, "Perdido", "perdido")
+        self.trazer(self.troca(A, NOVO), manejo(VACINA, "vacina", passou(NOVO, hora="09:05:00"), produto="Raiva"))
+        self.assertEqual((R.animal(self.db, 1)["chip"], len(R.buscar_animais(self.db)), len(M.do_animal(self.db, 1))), (aqui, 3, 1))
+
+    def test_troca_ruim_e_contada(self):
+        for extra in ({"valor": "123"}, {"valor": A}, {"linha_do_bastao": linha(A)["linha_do_bastao"]}, {"feito_em": "ontem"}):
+            item = {**self.troca(A, NOVO), "animais": [{**self.troca(A, NOVO)["animais"][0], **extra}]}
+            self.assertEqual(self.trazer(item)["ignoradas"], 1, extra)
+        self.assertEqual((M.listar(self.db), R.animal(self.db, 1)["chip"]), ([], A))
+
+    def test_lote_do_campo_e_o_que_mudou_aqui_fica(self):
+        self.trazer(manejo(LUGAR, "lugar", passou(A, lote_antes=""), nome="Compra", lote=LUGAR))
+        self.assertEqual((R.animal(self.db, 1)["lote"], M.listar(self.db)[0]["lote"]), ("Compra", LUGAR))
+        R.corrigir_animal(self.db, 1, lote="Daqui")
+        r = self.trazer(manejo(D0, "lugar", passou(A, lote_antes="Compra"), nome="Outro"))
+        self.assertEqual((r["sem_efeito"], R.animal(self.db, 1)["lote"]), (1, "Daqui"))
+
+    def test_listas_vao_e_voltam(self):
+        itens = [{"tipo": "vacina", "produto": "Raiva"}, {"tipo": "outro", "nome": "Brinco de mosca"}]
+        def trazer(*listas):
+            caminho = gravar(os.path.join(self.pasta, "v.json"), extra={"conjuntos": list(listas)})
+            return self.pedir("app.trazer_do_celular", caminho=caminho)["ignoradas"]
+        self.assertEqual(trazer({"chave": LUGAR, "nome": "Compra", "itens": itens}, {"chave": TROCA, "nome": "", "itens": [{"tipo": "vacina"}]},
+                                {"chave": "x", "itens": itens}, "lixo"), 3)
+
+        def ida():
+            caminho = os.path.join(self.pasta, "i.json")
+            celular.exportar_rebanho(self.db, caminho)
+            with open(caminho, encoding="utf-8") as f:
+                return json.loads(json.load(f)["conteudo"])
+        self.assertEqual(ida()["conjuntos"], [{"chave": LUGAR, "nome": "Compra", "itens": itens}])
+        trazer({"chave": LUGAR, "apagado": True})
+        self.assertEqual((ida()["conjuntos"], ida()["conjuntos_apagados"]), ([], [LUGAR]))
+        trazer({"chave": LUGAR, "nome": "Compra", "itens": itens})
+        self.assertEqual(ida()["conjuntos"], [], "a que foi apagada não volta")
+

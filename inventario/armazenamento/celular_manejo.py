@@ -5,6 +5,11 @@ Regras:
     - manejo só chega finalizado, e o que está em andamento aqui não é afetado;
     - o animal é achado pelo brinco ou pela marca de fogo; se não existe aqui, o perfil é criado com a data do campo;
     - animal que já passou nesta etapa da IATF, ou que aqui consta como macho, fica de fora dela e é contado em sem_efeito;
+    - a troca de brinco entra antes do resto, porque depois dela o celular chama o animal pelo brinco novo. A que não
+      serve aqui (o brinco já é de outro animal, ou já foi trocado neste computador) não entra, fica anotada no
+      histórico do animal, e as leituras do brinco novo neste arquivo continuam sendo dele;
+    - lote: se o animal mudou de lote ou de fazenda aqui depois, fica onde está, e isso também é anotado;
+    - as listas de manejo guardadas vêm e vão, reconhecidas pela chave (ver conjuntos.py);
     - perfil: campo vazio nunca apaga, e o que mudou nos dois lados espera a escolha na tela (ver divergencias.py).
       O número do brinco e a marca de fogo entram em quem ainda não tem.
 """
@@ -12,6 +17,7 @@ Regras:
 import logging
 from datetime import date
 
+from inventario import conjuntos
 from inventario import identificacao as ID
 from inventario import manejo as M
 from inventario import rebanho as R
@@ -36,7 +42,7 @@ def exportar(banco):
     for animal_id, in banco.con.execute("SELECT DISTINCT animal_id FROM manejo_animais"):
         historico[str(animal_id)] = [{"data": m["data"], "texto": M.descrever(m, m["valor"])}
                                      for m in M.do_animal(banco, animal_id)[:HISTORICO]]
-    return {"iatfs": iatfs, "manejos_do_animal": historico,
+    return {"conjuntos": conjuntos.listar(banco), "conjuntos_apagados": conjuntos.apagados(banco), "iatfs": iatfs, "manejos_do_animal": historico,
             "manejos_recebidos": [r[0] for r in banco.con.execute(
                 "SELECT chave FROM manejos UNION SELECT chave FROM manejos_apagados")],
             "sugestoes": {"produtos": {t: M.valores_usados(banco, "produto", t) for t in M.TIPOS},
@@ -45,14 +51,42 @@ def exportar(banco):
 
 
 # ------------------------- celular -> computador -------------------------
-def importar(banco, conteudo, ultimo_animal, total):
+def importar(banco, conteudo, ultimo_animal, total, trocas):
     """Roda dentro da transação de celular.importar: um erro desfaz o arquivo inteiro.
-    ultimo_animal: o maior número de animal antes deste arquivo; acima dele, foi este arquivo que cadastrou."""
+    ultimo_animal: o maior número de animal antes deste arquivo; acima dele, foi este arquivo que cadastrou.
+    trocas: o que importar_trocas devolveu."""
     protocolos = {p.get("chave"): p for p in conteudo.get("iatfs") or ()}
-    for m in sorted(conteudo.get("manejos") or (), key=lambda m: m.get("inicio") or ""):
-        _importar_manejo(banco, m, protocolos, total)
+    for m in _em_ordem(conteudo):
+        if m.get("tipo") != M.TROCA:
+            _importar_manejo(banco, m, protocolos, total, trocas)
     for p in conteudo.get("perfis") or ():
-        _importar_perfil(banco, p, ultimo_animal, total)
+        _importar_perfil(banco, p, ultimo_animal, total, trocas)
+    for c in conteudo.get("conjuntos") or ():
+        try:
+            if not isinstance(c, dict) or not D.CHAVE.match(str(c.get("chave") or "")):
+                raise M.ErroManejo("sem chave")
+            conjuntos.receber(banco, c)
+        except M.ErroManejo as e:
+            total["ignoradas"] += 1
+            log.warning("Lista de manejos do celular ignorada (%s): %r", e, c)
+
+
+def importar_trocas(banco, conteudo, total):
+    """As trocas de brinco, na ordem em que foram feitas. Devolve as que não entraram: {brinco novo: (animal, quando)}."""
+    abertos, itens, recusadas = [], [], {}
+    for m in _em_ordem(conteudo):
+        if m.get("tipo") == M.TROCA and (gravado := _gravar_manejo(banco, m, {})):
+            abertos.append(gravado)
+            itens += [(gravado, i) for i in m["animais"]]
+    for manejo, item in sorted(itens, key=lambda par: str(par[1].get("feito_em") or "")):
+        _importar_troca(banco, manejo, item, recusadas, total)
+    for manejo in abertos:
+        _concluir(banco, manejo, total)
+    return recusadas
+
+
+def _em_ordem(conteudo):
+    return sorted(conteudo.get("manejos") or (), key=lambda m: m.get("inicio") or "")
 
 
 def _recusar(motivo):
@@ -66,7 +100,28 @@ def _dia_valido(texto):
         return False
 
 
-def _importar_manejo(banco, m, protocolos, total):
+def _importar_manejo(banco, m, protocolos, total, trocas):
+    manejo = _gravar_manejo(banco, m, protocolos)
+    if manejo is None:
+        return
+    vistos = set(M.na_etapa(banco, manejo["iatf_id"], manejo["dia"])) if manejo["tipo"] == M.IATF else set()
+    for item in m["animais"]:
+        _importar_animal(banco, manejo, item, vistos, total, trocas)
+    _concluir(banco, manejo, total)
+
+
+def _concluir(banco, manejo, total):
+    if not M.manejo(banco, manejo["id"])["animais"]:
+        M.apagar_vazio(banco, manejo)
+        return
+    total["manejos"] += 1
+    if manejo["tipo"] == M.IATF and manejo["dia"] == M.dias_de(M.protocolo(banco, manejo["iatf_id"]))[-1] \
+            and not M.faltando(banco, manejo["id"]):
+        M.encerrar_iatf(banco, manejo["iatf_id"])
+
+
+def _gravar_manejo(banco, m, protocolos):
+    """O manejo gravado, ainda sem os animais, ou None se ele já chegou ou não tem nenhum."""
     chave, tipo = m.get("chave") or "", m.get("tipo")
     if not D.CHAVE.match(chave) or tipo not in M.TIPOS:
         _recusar("sem identificação")
@@ -74,9 +129,9 @@ def _importar_manejo(banco, m, protocolos, total):
         _recusar("sem data")
     if banco.con.execute("SELECT 1 FROM manejos WHERE chave=? UNION SELECT 1 FROM manejos_apagados WHERE chave=?",
                          (chave, chave)).fetchone():
-        return
+        return None
     if not m.get("animais"):
-        return
+        return None
     valores = {c: celular._limpo(m.get(c)) for c in M.CAMPOS}
     campo, _recado = M.OBRIGATORIO.get(tipo, (None, ""))
     if campo and not valores[campo]:
@@ -89,20 +144,12 @@ def _importar_manejo(banco, m, protocolos, total):
             _recusar("com uma etapa que não existe na IATF")
     hoje = date.today().isoformat()
     manejo_id = banco.con.execute(
-        f"INSERT INTO manejos (chave, tipo, {', '.join(M.CAMPOS)}, iatf_id, dia, fazenda_id, categoria, data, inicio, fim) "
-        f"VALUES ({','.join('?' * (len(M.CAMPOS) + 9))})",
+        f"INSERT INTO manejos (chave, tipo, {', '.join(M.CAMPOS)}, iatf_id, dia, fazenda_id, categoria, data, inicio, fim, lote, na_lista) "
+        f"VALUES ({','.join('?' * (len(M.CAMPOS) + 11))})",
         (chave, tipo, *valores.values(), iatf_id, dia, fazenda_id, celular._limpo(m.get("categoria")), min(m["data"], hoje),
-         m["inicio"], m["fim"])).lastrowid
-    manejo = M.manejo(banco, manejo_id)
-    vistos = set(M.na_etapa(banco, iatf_id, dia)) if tipo == M.IATF else set()
-    for item in m["animais"]:
-        _importar_animal(banco, manejo, item, vistos, total)
-    if M.manejo(banco, manejo_id)["animais"]:
-        total["manejos"] += 1
-        if tipo == M.IATF and dia == M.dias_de(M.protocolo(banco, iatf_id))[-1] and not M.faltando(banco, manejo_id):
-            M.encerrar_iatf(banco, iatf_id)
-    else:
-        M.apagar_vazio(banco, manejo)
+         m["inicio"], m["fim"], m["lote"] if D.CHAVE.match(str(m.get("lote") or "")) else chave,
+         int(tipo != M.TROCA))).lastrowid
+    return M.manejo(banco, manejo_id)
 
 
 def _protocolo(banco, p):
@@ -122,7 +169,52 @@ def _protocolo(banco, p):
         M.agora())).lastrowid
 
 
-def _importar_animal(banco, manejo, item, vistos, total):
+def _quando(manejo, item):
+    quando = celular._ate_agora(item["feito_em"])
+    # lançado depois: vale o dia em que foi feito
+    return quando if quando[:10] == manejo["data"] else f"{manejo['data']} 12:00:00"
+
+
+def _nao_aplicado(banco, animal_id, texto, quando, total):
+    total["sem_efeito"] += 1
+    R.anotar(banco, animal_id, texto, quando)
+    log.warning("Animal %s: %s", animal_id, texto)
+
+
+def _importar_troca(banco, manejo, item, recusadas, total):
+    chip, visual, novo, bruto = (str(item.get(c) or "") for c in ("chip", "visual", "valor", "linha_do_bastao"))
+    marca = celular._limpo(item.get("marca_fogo"))
+    if (not celular._data_valida(item.get("feito_em")) or not ID.chave_valida(novo) or chip and extrair_tag(chip) != chip
+            or visual and not ID.e_visual(visual) or not (chip or visual or marca) or novo in (chip, visual)
+            or manejo["motivo"] not in M.MOTIVOS_DA_TROCA or manejo["nome"] != (M.NUMERO if ID.e_visual(novo) else M.CHIP)
+            or bruto and (problema_da_linha(bruto) or extrair_tag(bruto) != novo)):
+        total["ignoradas"] += 1
+        log.warning("Troca de brinco do celular ignorada: %r", item)
+        return
+    quando, qual = _quando(manejo, item), "visual" if ID.e_visual(novo) else "chip"
+    try:
+        animal_id = celular._achar_animal(banco, chip, visual, marca, item.get("animal"), recusadas, item["feito_em"])
+        if animal_id is None:                       # cadastrado no campo, antes de perder o brinco
+            animal_id = R.identificar_animal(banco, manejo["fazenda_id"], chip=chip or None, visual=visual or None,
+                                             marca_fogo=marca, categoria=manejo["categoria"], quando=quando)["animal_id"]
+            total["animais"] += 1
+    except R.ErroRebanho as e:
+        total["sem_efeito"] += 1
+        log.warning("Troca de brinco do celular, animal de fora (%s): %r", e, item)
+        return
+    a, antigo = R.animal(banco, animal_id), visual if qual == "visual" else chip
+    try:
+        M.conferir_animal(manejo, a)
+        if (a[qual] or "") not in (antigo, novo):
+            raise R.ErroRebanho("o brinco dele já tinha mudado neste computador")
+        M.gravar_animal(banco, manejo, animal_id, antigo, quando, valor=novo)
+    except R.ErroRebanho as e:
+        if a[qual] != novo:
+            recusadas[novo] = (animal_id, item["feito_em"])
+            _nao_aplicado(banco, animal_id, f"Troca para o brinco {ID.formatar(novo)}, feita no celular, não entrou: {e}", quando, total)
+
+
+def _importar_animal(banco, manejo, item, vistos, total, trocas):
     chip, visual, bruto = item.get("chip") or "", item.get("visual") or "", item.get("linha_do_bastao") or ""
     marca = celular._limpo(item.get("marca_fogo"))
     if (not celular._data_valida(item.get("feito_em")) or chip and extrair_tag(chip) != chip or visual and not ID.e_visual(visual)
@@ -138,12 +230,10 @@ def _importar_animal(banco, manejo, item, vistos, total):
             total["ignoradas"] += 1
             log.warning("Manejo do celular, animal sem o peso ou o resultado: %r", item)
             return
-    quando, perfil_novo = celular._ate_agora(item["feito_em"]), ""
-    if quando[:10] != manejo["data"]:               # lançado depois: vale o dia em que foi feito
-        quando = f"{manejo['data']} 12:00:00"
+    quando, perfil_novo = _quando(manejo, item), ""
     so_femea = manejo["tipo"] in M.SO_FEMEA
     try:
-        animal_id = celular._achar_animal(banco, chip, visual, marca, item.get("animal"))
+        animal_id = celular._achar_animal(banco, chip, visual, marca, item.get("animal"), trocas, item["feito_em"])
         if animal_id is None:
             feito = R.identificar_animal(
                 banco, manejo["fazenda_id"], chip=chip or None, visual=visual or None, marca_fogo=marca,
@@ -162,17 +252,32 @@ def _importar_animal(banco, manejo, item, vistos, total):
         total["sem_efeito"] += 1
         return
     vistos.add(animal_id)
+    if manejo["tipo"] == M.LUGAR and _mudou_de_lugar(banco, animal_id, manejo, item, quando):
+        _nao_aplicado(banco, animal_id, f"Lote {manejo['nome']}, posto no celular, não entrou: o animal já tinha mudado neste computador",
+                      quando, total)
+        return
     M.gravar_animal(banco, manejo, animal_id, chip or visual, quando, perfil_novo, valor)
 
 
-def _importar_perfil(banco, p, ultimo_animal, total):
+def _mudou_de_lugar(banco, animal_id, manejo, item, quando):
+    """O animal foi posto noutro lote ou noutra fazenda aqui, sem o celular saber?"""
+    a = R.animal(banco, animal_id)
+    if a["fazenda_id"] != manejo["fazenda_id"] and banco.con.execute(
+            "SELECT 1 FROM eventos_animal WHERE animal_id=? AND tipo=? AND data>?", (animal_id, R.TRANSFERENCIA, quando)).fetchone():
+        return True
+    antes = item.get("lote_antes")
+    return antes is not None and (a["lote"] or "").casefold() not in (celular._limpo(antes).casefold(), manejo["nome"].casefold())
+
+
+def _importar_perfil(banco, p, ultimo_animal, total, trocas):
     chip, visual, marca = p.get("chip") or "", p.get("visual") or "", celular._limpo(p.get("marca_fogo"))
     if not celular._data_valida(p.get("alterado_em")):
         total["ignoradas"] += 1
         return
     antes, alterado_em = D.valores_de_antes(p), celular._ate_agora(p["alterado_em"])
     # se o número ou a marca foi o que mudou, o animal está aqui com o de antes
-    animal_id = celular._achar_animal(banco, chip, antes.get("visual", visual), antes.get("marca_fogo", marca), p.get("animal"))
+    animal_id = celular._achar_animal(banco, chip, antes.get("visual", visual), antes.get("marca_fogo", marca), p.get("animal"),
+                                      trocas, p["alterado_em"])
     if animal_id is None:
         animal_id = celular._achar_animal(banco, "", visual, marca, p.get("animal"))
     if animal_id is None:                           # fica no celular até o animal existir aqui

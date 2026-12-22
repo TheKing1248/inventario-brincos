@@ -223,6 +223,16 @@ def _evento(banco, animal_id, tipo, descricao, data, origem=None, destino=None, 
         (animal_id, data, tipo, descricao, origem, destino, pasto or "", agora())).lastrowid
 
 
+def brincos_retirados(banco):
+    """{brinco: animal} dos que algum animal já teve e perdeu; se passou por mais de um, o último."""
+    return dict(banco.con.execute("SELECT tag, animal_id FROM animal_brincos WHERE retirado_em IS NOT NULL ORDER BY id"))
+
+
+def anotar(banco, animal_id, descricao, quando=None):
+    """Um aviso no histórico do animal, sem mudar nada nele."""
+    return _evento(banco, animal_id, CORRECAO, descricao, quando or agora())
+
+
 def conferir_brinco(banco, tag):
     """Diz se o brinco pode ser posto num animal. Devolve 'estoque' (está no estoque) ou 'novo'
     (não está cadastrado: será cadastrado na hora). Levanta ErroRebanho se não puder."""

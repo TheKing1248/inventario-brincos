@@ -98,6 +98,9 @@ def confrontar(banco, de_la, fazenda_id=None):
         if a["chip"]:
             por_chip[a["chip"]] = a
             por_final.setdefault(a["chip"][-FINAL_DO_CHIP:], []).append(a)
+    # o chip que o animal já perdeu: lá ele ainda está com o antigo
+    por_id = {a["id"]: a for a in daqui}
+    antigos = {t: por_id[i] for t, i in R.brincos_retirados(banco).items() if i in por_id and t not in por_chip}
     unicos = lambda campo: {v: grupo[0] for v, grupo in _agrupar(daqui, campo).items() if len(grupo) == 1}
     por_numero, por_marca = unicos("numero_fertili"), unicos("marca_fogo")
     numeros = Counter(l["numero"].upper() for l in de_la if l["numero"])
@@ -119,6 +122,11 @@ def confrontar(banco, de_la, fazenda_id=None):
         if a is None and FINAL_DO_CHIP <= len(chip) < 15:
             mesmos = [x for x in por_final.get(chip[-FINAL_DO_CHIP:], ()) if x["chip"].endswith(chip)]
             a = mesmos[0] if len(mesmos) == 1 else None
+        if a is None and chip in antigos:
+            a = antigos[chip]
+            achados.add(a["id"])
+            anotar(DIFERENTE, f"Lá está com o chip antigo. O de agora: {a['chip'] or 'nenhum'}", l, a)
+            continue
         if a is None and numeros[numero] == 1:              # o número só vale quando não se repete em nenhum lado
             a = por_numero.get(numero) or por_marca.get(numero)
             if a is not None and chip and a["chip"]:
@@ -166,6 +174,7 @@ def guardar_numeros(banco, numeros):
 IMPLANTE, REMOCAO, INSEMINACAO = "Aplicações de Implantes", "Remoções de Implantes", "Inseminações"
 SANITARIO, PESAGENS, GESTACAO = "Manejos Sanitários", "Pesagens", "Diagnósticos de Gestação"
 CASTRACAO, DESMAME = "Castrações", "Desmames"
+BRINCO = "Alterações de Brinco Eletrônico"
 
 
 COLUNAS_DA_TELA = {
@@ -173,6 +182,7 @@ COLUNAS_DA_TELA = {
     SANITARIO: ("Animal", "Data", "Procedimento Sanitário", "Observação"),
     PESAGENS: ("Animal", "Data Peso", "Peso (kg)", "Observação"),
     GESTACAO: ("Animal", "Data", "Resultado"),
+    BRINCO: ("Animal", "Data", "Número", "Observação"),
     **dict.fromkeys((IMPLANTE, REMOCAO, CASTRACAO, DESMAME), ("Animal", "Data", "Observação"))}
 
 
@@ -188,6 +198,10 @@ def tela_de(banco, m):
     if m["tipo"] == M.OUTRO:
         nome = _simples(m["nome"])
         return CASTRACAO if nome.startswith("castra") else DESMAME if nome.startswith("desma") else None
+    if m["tipo"] == M.TROCA:
+        return BRINCO if m["nome"] == M.CHIP else None
+    if m["tipo"] == M.LUGAR:
+        return None
     return {M.PESAGEM: PESAGENS, M.DIAGNOSTICO: GESTACAO}.get(m["tipo"], SANITARIO)
 
 
@@ -205,6 +219,8 @@ def _linha(tela, m, item):
         return animal, data, item["valor"], m["observacao"]
     if tela == GESTACAO:
         return animal, data, item["valor"]
+    if tela == BRINCO:
+        return animal, data, item["valor"], f"Brinco {m['motivo'].lower()}"
     return animal, data, resto
 
 
