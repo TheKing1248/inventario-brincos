@@ -28,12 +28,11 @@ from datetime import datetime
 from bleak import BleakClient, BleakScanner
 
 from inventario.bastao.protocolo import (
-    APAGAR_GUARDADAS, CONTAR_GUARDADAS, PEDIR_BATERIA, PEDIR_VERSAO, UUID_DADOS, MontadorDeLinhas, dados_da_resposta, eventos_da_linha, montar_pedido,
-    parece_bastao, pedido_da_hora)
+    APAGAR_GUARDADAS, CONTAR_GUARDADAS, NOME_CONHECIDO, PEDIR_BATERIA, PEDIR_VERSAO, UUID_DADOS, MontadorDeLinhas,
+    dados_da_resposta, eventos_da_linha, montar_pedido, parece_bastao, pedido_da_hora)
 
 log = logging.getLogger("inventario.bastao")
 
-NOME_CONHECIDO = "RFID_UART"        # o único aparelho em que os pedidos foram conferidos
 ESPERA_RESPOSTA_S = 2.0             # o bastão responde em cerca de 0,1 s
 ESPERA_APAGAR_S = 10.0              # não se sabe quanto o bastão demora para apagar
 INTERVALO_BATERIA_S = 300
@@ -98,6 +97,8 @@ class LeitorBLE:
             except (asyncio.CancelledError, Exception):
                 pass
         self._montador = MontadorDeLinhas()
+        if anterior and not endereco:           # o aviso não pode depender de onde a tarefa parou
+            self.fila.put(("status", "desconectado", "Desconectado"))
         if endereco:
             self._tarefa = asyncio.ensure_future(self._manter_conexao(endereco))
 
@@ -124,6 +125,7 @@ class LeitorBLE:
         self.fila.put(("dispositivos", lista))
 
     async def _manter_conexao(self, endereco):
+        falha = None
         while self.endereco == endereco:
             caiu = asyncio.Event()
             try:
@@ -161,10 +163,11 @@ class LeitorBLE:
                 self.fila.put(("status", "desconectado", "Bastão desconectado. Reconectando…"))
             except asyncio.CancelledError:
                 log.info("Conexão encerrada pelo usuário")
-                self.fila.put(("status", "desconectado", "Desconectado"))
                 return
             except Exception as e:
-                log.exception("Falha na conexão BLE")
+                # com o Bluetooth desligado, isto se repete a cada tentativa: o rastro completo só na primeira
+                log.warning("Falha na conexão BLE: %s", e, exc_info=str(e) != falha)
+                falha = str(e)
                 self.fila.put(("status", "erro", f"Falha na conexão: {e}. Tentando de novo…"))
             await asyncio.sleep(2)
 

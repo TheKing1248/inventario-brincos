@@ -619,3 +619,23 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Falta conferir:** no bastão real. A resposta dele a este comando nunca foi gravada, e o teste espera as leituras guardadas serem copiadas.
 
 **Instalação (22/12/2026, 18h31):** a versão `ca27475`, com esta opção e a sincronização por Bluetooth, substituiu a anterior no MacBook Air. Dados iguais, bastão conectado, hora aceita e bateria lida (88%). A opção de apagar não foi usada.
+
+## 44. Revisão geral do programa (22/12/2026)
+
+**Pedido:** passar um pente fino no programa do computador e no do celular: inconsistências, defeitos, estouro de memória, segurança, arquitetura e vícios de programação, com as correções.
+
+**Como foi feito:** o código foi lido por inteiro. Os defeitos principais viraram testes que falhavam, e só depois foram corrigidos.
+
+**O que mudou:** a lista completa, com o que ficou como está e por quê, está em [REVISAO_GERAL.md](REVISAO_GERAL.md). O mais importante:
+- restaurar backup não trava mais ao escolher o próprio banco, funciona com o banco atual danificado e recusa arquivo que não é do programa;
+- a contagem fecha: um chip identificado no meio dela passa a contar para o animal;
+- planilha com célula vazia não apaga o cadastro, e acentos do Excel em português entram certos;
+- corrigir a ficha de um brinco no computador não anula mais o que foi feito com ele no campo.
+
+**Decisões:**
+- as tabelas ganharam uma coluna (`brincos.situacao_em`) e um índice. O banco é atualizado sozinho ao abrir;
+- o formato da troca com o celular não mudou.
+
+**Como foi conferido:** 254 testes (1 pulado), em Linux.
+
+**Falta conferir:** no Mac, com o bastão real.

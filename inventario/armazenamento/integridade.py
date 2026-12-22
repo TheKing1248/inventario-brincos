@@ -25,12 +25,15 @@ import os
 import sqlite3
 from datetime import datetime
 
+from inventario.armazenamento.esquema import MAIS_NOVO, VERSAO_DO_ESQUEMA, aplicar_esquema, versao_do_banco
 from inventario.estoque import STATUS
 from inventario.identificacao import chave_valida
 
 from inventario.arquivos import gravar_json_atomico
 
 log = logging.getLogger("inventario.sql")
+
+TABELAS_ESSENCIAIS = {"brincos", "sessoes", "leituras"}      # existem desde a primeira versão
 
 
 def calcular_hash(caminho, bloco=1 << 20):
@@ -92,7 +95,10 @@ def verificar_consistencia(con):
          "SELECT COUNT(*) FROM animais WHERE fazenda_id IS NULL OR fazenda_id NOT IN (SELECT id FROM fazendas)", ()),
         ("animal(is) cuja fazenda atual não bate com o último movimento do histórico",
          "SELECT COUNT(*) FROM animais a WHERE a.fazenda_id IS NOT (SELECT e.fazenda_destino_id FROM eventos_animal e "
-         "WHERE e.animal_id=a.id AND e.fazenda_destino_id IS NOT NULL ORDER BY e.data DESC, e.id DESC LIMIT 1)", ()),
+         "WHERE e.animal_id=a.id AND e.fazenda_destino_id IS NOT NULL ORDER BY e.id DESC LIMIT 1)", ()),
+        ("item(ns) de contagem de um animal que não existe",
+         "SELECT COUNT(*) FROM contagem_itens WHERE animal_id IS NOT NULL "
+         "AND animal_id NOT IN (SELECT id FROM animais)", ()),
     )
     for descricao, sql, params in consultas:
         n = con.execute(sql, params).fetchone()[0]
@@ -114,12 +120,35 @@ def verificar(con):
 
 
 def verificar_arquivo(caminho):
-    """Verifica outro arquivo de banco (por exemplo, um backup recém-criado)."""
-    con = sqlite3.connect(caminho)
+    """Verifica outro arquivo de banco (por exemplo, um backup). O arquivo não é alterado.
+
+    As regras são conferidas numa cópia em memória já atualizada: um backup de uma versão antiga não tem
+    todas as tabelas, e isso não é defeito."""
+    if not os.path.isfile(caminho):
+        return _recusado("o arquivo não existe")
+    con, copia = sqlite3.connect(caminho), sqlite3.connect(":memory:")
     try:
-        return verificar(con)
+        estrutura = verificar_estrutura(con)
+        if estrutura:
+            return _recusado(*estrutura)
+        tabelas = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if not TABELAS_ESSENCIAIS <= tabelas:
+            return _recusado("o arquivo não é um banco do Inventário de Brincos")
+        if versao_do_banco(con) > VERSAO_DO_ESQUEMA:
+            return _recusado(MAIS_NOVO)
+        con.backup(copia)
+        aplicar_esquema(copia)
+        return verificar(copia)
+    except sqlite3.DatabaseError as e:
+        return _recusado(f"o arquivo não pôde ser lido ({e})")
     finally:
         con.close()
+        copia.close()
+
+
+def _recusado(*motivos):
+    log.warning("Arquivo de banco recusado: %s", motivos)
+    return {"ok": False, "estrutura": list(motivos), "consistencia": []}
 
 
 def caminho_selo(caminho_banco):

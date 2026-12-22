@@ -15,7 +15,7 @@ from datetime import datetime
 
 from inventario import VERSAO, estoque, recuperacao, registro
 from inventario.bastao.leitor import LeitorBastao
-from inventario.bastao.protocolo import extrair_temperatura
+from inventario.bastao.protocolo import conecta_sozinho, extrair_temperatura
 from inventario.interface import acoes, backup, emissao, janelas, textos
 from inventario.interface.acoes import Recado, acao
 from inventario.interface.inicio import preparar_sem_tela
@@ -347,7 +347,7 @@ class Programa:
 
     def _dispositivos_encontrados(self, lista):
         bastoes = [d for d in lista if d[3]]
-        if len(bastoes) == 1:
+        if len(bastoes) == 1 and conecta_sozinho(bastoes[0][1]):
             self.conectar_bastao(*bastoes[0][:2])
         elif lista:
             self.abrir_janela(janelas.EscolherBastao(self, lista))

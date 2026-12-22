@@ -11,7 +11,7 @@ Este banco é o principal: o celular manda o que foi lido, e quem decide o que m
 
 Regras das sessões de Entrada, Saída e Conferência:
     - cada leitura passa pelas regras de estoque.py, na ordem em que foi feita no campo;
-    - se o brinco mudou aqui depois da leitura, vale o que está aqui;
+    - se a situação do brinco mudou aqui depois da leitura, vale o que está aqui;
     - linha cujo código de verificação não confere é ignorada.
 
 Regras das informações extras:
@@ -62,6 +62,7 @@ SEM_EFEITO = {"entrada": (E.INATIVO, E.NO_ANIMAL),
 
 COLUNAS_DA_PLANILHA = {"chip", "lido_em", "alterado_em", "linha_do_bastao"}
 CSV_ANTIGO = b"chip;"             # começo da planilha que o aplicativo 0.3 mandava, sem verificação
+LIMITE = 20 * 1024 * 1024         # bytes; o de um rebanho grande tem menos de 5 MB
 CORROMPIDO = "O arquivo chegou corrompido ou incompleto. Nada foi importado. Envie de novo do celular."
 APP_ANTIGO = "Este arquivo é de uma versão antiga do aplicativo. Atualize o aplicativo e envie de novo."
 
@@ -122,7 +123,9 @@ def importar(banco, caminho):
 def _abrir(caminho):
     """O conteúdo do arquivo, depois de conferir que ele chegou inteiro."""
     with open(caminho, "rb") as f:
-        dados = f.read()
+        dados = f.read(LIMITE + 1)
+    if len(dados) > LIMITE:
+        raise ErroCelular("Este arquivo é grande demais para ter vindo do aplicativo do celular.")
     try:
         texto = dados.decode("utf-8-sig")
         envelope = json.loads(texto)
@@ -180,8 +183,8 @@ def _importar_sessoes(banco, sessoes, total):
 
 def _aplicar_no_estoque(banco, l, mudados):
     tag, modo, atual = l["tag"], l["modo"], banco.brinco(l["tag"])
-    if atual is not None and tag not in mudados and atual["atualizado_em"] > l["lido_em"]:
-        # Mudou aqui depois da leitura no campo: a situação fica como está.
+    if atual is not None and tag not in mudados and (atual["situacao_em"] or atual["atualizado_em"]) > l["lido_em"]:
+        # A situação mudou aqui depois da leitura no campo: a situação fica como está.
         if modo == "entrada" and atual["status"] not in ("ativo", E.APLICADO_NO_ANIMAL):
             return E.INATIVO
         if modo == "saida" and atual["status"] == "ativo":
@@ -189,6 +192,7 @@ def _aplicar_no_estoque(banco, l, mudados):
     resultado = E.mudar_estoque(banco, tag, modo, l["motivo"], l["lote"], l["local"])
     if resultado in (E.ADICIONADO, E.READICIONADO, E.REMOVIDO):
         mudados.add(tag)
+        banco.con.execute("UPDATE brincos SET situacao_em=? WHERE tag=?", (l["lido_em"], tag))
         _datar(banco, tag, l["lido_em"])
     return resultado
 
@@ -279,7 +283,7 @@ def _importar_contagem(banco, c, total):
 def _fazenda(banco, contagem, c):
     """(id, nome) da fazenda da contagem. Cadastra a que foi criada no campo."""
     nome = _limpo(c.get("fazenda"))
-    linha = banco.con.execute("SELECT id, nome FROM fazendas WHERE nome=? COLLATE NOCASE", (nome,)).fetchone()
+    linha = R.fazenda_chamada(banco, nome)
     if linha is not None:
         return linha["id"], linha["nome"]
     if c.get("fazenda_nova") and nome:
@@ -324,7 +328,8 @@ def _achar_animal(banco, chip, visual, marca_fogo, numero):
             return linha["animal_id"]
     if not marca_fogo:
         return None
-    ids = [r["id"] for r in banco.con.execute("SELECT id FROM animais WHERE UPPER(marca_fogo)=UPPER(?)", (marca_fogo,))]
+    ids = [r["id"] for r in banco.con.execute(
+        "SELECT id FROM animais WHERE normalizar(marca_fogo)=normalizar(?)", (marca_fogo,))]
     if len(ids) == 1:
         return ids[0]
     return numero if numero in ids else None      # marca repetida: só o número interno desempata

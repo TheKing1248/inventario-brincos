@@ -196,6 +196,10 @@ A suíte tem **218 testes** e leva cerca de 10 segundos.
 | `test_contagem_passando_o_bastao` | a contagem inteira pela tela: placar, cada resposta, listas, Cmd+Z, digitação, retomada após fechar, trazer os de fora, finalizar com relatório e contagens anteriores |
 | `test_finalizar_com_faltantes` | a tela sabe quantos faltam, para confirmar; os faltantes ficam gravados |
 
+### `test_revisao.py`: defeitos achados na revisão geral (36 testes)
+
+Cada teste repete um defeito listado em [REVISAO_GERAL.md](REVISAO_GERAL.md): backup e restauração, estoque, contagem e rebanho, planilhas, celular, bastão e relatórios. Todos falhavam antes da correção, menos um, que guarda uma regra que não podia mudar.
+
 ## Observações
 
 - **O que não é coberto por testes automáticos:** o Bluetooth de verdade e a aparência das telas. A aparência é conferida por fotos de todas as telas, no tamanho normal e no mínimo; o bastão, no Mac.

@@ -79,7 +79,7 @@ class Brincos(Pagina):
             log.exception("Falha ao importar %s", caminho)
             raise Recado(f"Não foi possível importar a planilha: {e}") from e
         self.app.avisar(textos.plural(ok, "brinco importado ou atualizado", "brincos importados ou atualizados")
-                        + (f". {textos.plural(ignorados, 'linha ignorada', 'linhas ignoradas')}, sem um número válido."
+                        + (f". {textos.plural(ignorados, 'linha ignorada', 'linhas ignoradas')}, sem um número válido ou de brinco que está num animal."
                            if ignorados else ""))
 
     @acao

@@ -110,7 +110,8 @@ def faltando(banco, contagem_id):
     """Animais esperados que ainda não foram lidos. Numa contagem finalizada, é a lista gravada na hora."""
     c = contagem(banco, contagem_id)
     if c["fim"]:
-        return [R.animal(banco, i["animal_id"]) for i in itens(banco, contagem_id, faltando=True)][::-1]
+        animais = [R.animal(banco, i["animal_id"]) for i in itens(banco, contagem_id, faltando=True)][::-1]
+        return [a for a in animais if a is not None]        # bancos antigos: o animal pode ter sido apagado
     vistos = {i["animal_id"] for i in itens(banco, contagem_id)}
     return [a for a in esperados(banco, contagem_id) if a["id"] not in vistos]
 
@@ -135,22 +136,48 @@ def _conferir_aberta(banco, contagem_id):
     return c
 
 
-def registrar_animal(banco, contagem_id, animal, tag=""):
+def _situar(c, animal):
+    """(resultado, detalhe) de um animal que passou pela contagem c, conforme onde ele consta agora."""
+    if animal["fazenda_id"] != c["fazenda_id"]:
+        return OUTRA_FAZENDA, f"consta em {animal['fazenda'] or '(sem fazenda)'}"
+    if c["lote"] and (animal["lote"] or "").lower() != c["lote"].lower():
+        return OUTRO_LOTE, f"consta no lote {animal['lote'] or '(sem lote)'}"
+    return CONTADO, ""
+
+
+def rever(banco, contagem_id):
+    """Acerta a contagem aberta com o que mudou no rebanho depois das leituras: o chip que era "sem animal" e
+    foi identificado, e o animal que mudou de fazenda ou de lote. Assim contados + faltando = esperados."""
+    c = _conferir_aberta(banco, contagem_id)
+    with banco.transacao():
+        for i in itens(banco, contagem_id):
+            animal = R.animal_do_brinco(banco, i["tag"]) if i["animal_id"] is None else R.animal(banco, i["animal_id"])
+            if animal is None or animal["situacao"] != "rebanho":
+                continue
+            if i["animal_id"] is None:
+                registrar_animal(banco, contagem_id, animal, i["tag"], i["lido_em"])
+                continue
+            resultado, detalhe = _situar(c, animal)
+            if resultado != i["resultado"]:
+                banco.con.execute("UPDATE contagem_itens SET resultado=?, detalhe=? WHERE id=?",
+                                  (resultado, detalhe, i["id"]))
+
+
+def registrar_animal(banco, contagem_id, animal, tag="", quando=None):
     """Um animal passou pela contagem. Devolve (resultado, id do item); o id é None na leitura repetida."""
     c = _conferir_aberta(banco, contagem_id)
+    if tag:         # o mesmo chip pode ter sido lido antes de o animal ser identificado
+        with banco.transacao():
+            banco.con.execute("DELETE FROM contagem_itens WHERE contagem_id=? AND tag=? AND animal_id IS NULL",
+                              (contagem_id, tag))
     if banco.con.execute("SELECT 1 FROM contagem_itens WHERE contagem_id=? AND animal_id=?",
                          (contagem_id, animal["id"])).fetchone():
         return JA_CONTADO, None
     if animal["situacao"] != "rebanho":
         raise ErroContagem(f"O animal nº {animal['id']} consta como {animal['situacao']}.")
     onde = c["fazenda"] + (f", lote {c['lote']}" if c["lote"] else "")
-    if animal["fazenda_id"] != c["fazenda_id"]:
-        resultado, detalhe = OUTRA_FAZENDA, f"consta em {animal['fazenda'] or '(sem fazenda)'}"
-    elif c["lote"] and (animal["lote"] or "").lower() != c["lote"].lower():
-        resultado, detalhe = OUTRO_LOTE, f"consta no lote {animal['lote'] or '(sem lote)'}"
-    else:
-        resultado, detalhe = CONTADO, ""
-    quando = agora()
+    resultado, detalhe = _situar(c, animal)
+    quando = quando or agora()
     with banco.transacao():
         evento_id = R._evento(banco, animal["id"], R.CONTAGEM,
                               f"{'Contado' if resultado == CONTADO else 'Visto'} em “{c['nome']}” · {onde}"
@@ -217,7 +244,7 @@ def trazer_de_fora(banco, contagem_id):
 
 def finalizar(banco, contagem_id):
     """Fecha a contagem: grava quem faltou e os totais. Devolve o resumo."""
-    _conferir_aberta(banco, contagem_id)
+    rever(banco, contagem_id)
     faltaram = faltando(banco, contagem_id)
     totais = resumo(banco, contagem_id)
     quando = agora()

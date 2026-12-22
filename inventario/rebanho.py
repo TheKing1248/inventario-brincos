@@ -15,7 +15,7 @@ Nada aqui depende da interface: dá para usar e testar sem abrir janela.
 import logging
 
 from inventario import identificacao as ID
-from inventario.armazenamento.banco import agora
+from inventario.armazenamento.banco import agora, contendo
 from inventario.estoque import APLICADO_NO_ANIMAL
 
 log = logging.getLogger("inventario.rebanho")
@@ -57,14 +57,21 @@ def fazenda(banco, fazenda_id):
     return banco.con.execute("SELECT * FROM fazendas WHERE id=?", (fazenda_id,)).fetchone()
 
 
+def fazenda_chamada(banco, nome):
+    """A fazenda com este nome, sem ligar para maiúsculas, ou None.
+    Comparado aqui porque o SQLite não sabe que "Ã" e "ã" são a mesma letra."""
+    procurado = nome.casefold()
+    return next((f for f in banco.con.execute("SELECT * FROM fazendas") if f["nome"].casefold() == procurado), None)
+
+
 def salvar_fazenda(banco, nome, municipio="", observacao="", fazenda_id=None):
     """Cria (fazenda_id=None) ou altera uma fazenda. Devolve o id."""
     nome = " ".join((nome or "").split())
     if not nome:
         raise ErroRebanho("Informe o nome da fazenda.")
-    outra = banco.con.execute("SELECT id FROM fazendas WHERE nome=? COLLATE NOCASE", (nome,)).fetchone()
+    outra = fazenda_chamada(banco, nome)
     if outra and outra["id"] != fazenda_id:
-        raise ErroRebanho(f"Já existe uma fazenda chamada “{nome}”.")
+        raise ErroRebanho(f"Já existe uma fazenda chamada “{outra['nome']}”.")
     with banco.transacao():
         if fazenda_id is None:
             fazenda_id = banco.con.execute(
@@ -110,13 +117,13 @@ def buscar_animais(banco, texto="", fazenda_id=None, situacao="rebanho"):
         params.append(situacao)
     texto = (texto or "").strip()
     if texto:
-        t = f"%{texto}%"
-        sem_espaco = f"%{ID.normalizar_numero(texto)}%"
-        onde.append("""(a.marca_fogo LIKE ? OR a.nome LIKE ? OR a.raca LIKE ? OR a.lote LIKE ? OR a.pasto LIKE ?
-                        OR a.categoria LIKE ? OR CAST(a.id AS TEXT)=? OR EXISTS (
+        numero = ID.normalizar_numero(texto)
+        campos = ("marca_fogo", "nome", "raca", "lote", "pasto", "categoria")
+        onde.append("(" + " OR ".join(f"a.{c} LIKE ? ESCAPE '\\'" for c in campos) + """ OR CAST(a.id AS TEXT)=?
+                        OR ?<>'' AND EXISTS (
                             SELECT 1 FROM animal_brincos ab WHERE ab.animal_id=a.id AND ab.retirado_em IS NULL
-                                                              AND ab.tag LIKE ?))""")
-        params += [t, t, t, t, t, t, texto, sem_espaco]
+                                                              AND ab.tag LIKE ? ESCAPE '\\'))""")
+        params += [contendo(texto)] * len(campos) + [texto, numero, contendo(numero)]
     sql = _SELECT_ANIMAL + (" WHERE " + " AND ".join(onde) if onde else "") + " ORDER BY a.id DESC"
     return banco.con.execute(sql, params).fetchall()
 
@@ -148,7 +155,7 @@ def fazendas_por_onde_passou(banco, animal_id):
     """[{fazenda, pasto, desde, ate}], da atual para a mais antiga; 'ate' é None na fazenda atual."""
     movimentos = banco.con.execute(
         """SELECT e.data, e.pasto, f.nome FROM eventos_animal e JOIN fazendas f ON f.id=e.fazenda_destino_id
-           WHERE e.animal_id=? ORDER BY e.data, e.id""", (animal_id,)).fetchall()
+           WHERE e.animal_id=? ORDER BY e.id""", (animal_id,)).fetchall()
     passagens = []
     for i, m in enumerate(movimentos):
         proximo = movimentos[i + 1]["data"] if i + 1 < len(movimentos) else None
@@ -232,10 +239,12 @@ def desfazer_identificacao(banco, feito):
     """Apaga um animal recém-identificado e devolve os brincos ao que eram (ao estoque, ou fora do
     cadastro se tinham sido criados junto). Só vale enquanto o animal não tiver outros eventos."""
     animal_id = feito["animal_id"]
+    if animal(banco, animal_id) is None:
+        raise ErroRebanho(f"O animal nº {animal_id} já foi apagado.")
     outros = banco.con.execute(
         "SELECT COUNT(*) FROM eventos_animal WHERE animal_id=? AND tipo NOT IN (?,?)",
         (animal_id, ENTRADA, IDENTIFICACAO)).fetchone()[0]
-    if outros:
+    if outros or banco.con.execute("SELECT 1 FROM contagem_itens WHERE animal_id=?", (animal_id,)).fetchone():
         raise ErroRebanho(f"O animal nº {animal_id} já tem histórico (transferência, contagem ou correção) "
                           "e não pode mais ser apagado por aqui.")
     with banco.transacao():
@@ -314,12 +323,12 @@ def desfazer_transferencia(banco, evento_id):
         raise ErroRebanho("Transferência não encontrada.")
     ultimo = banco.con.execute(
         "SELECT id FROM eventos_animal WHERE animal_id=? AND fazenda_destino_id IS NOT NULL "
-        "ORDER BY data DESC, id DESC LIMIT 1", (e["animal_id"],)).fetchone()
+        "ORDER BY id DESC LIMIT 1", (e["animal_id"],)).fetchone()
     if ultimo["id"] != evento_id:
         raise ErroRebanho("O animal já teve outro movimento depois dessa transferência.")
     anterior = banco.con.execute(
         "SELECT * FROM eventos_animal WHERE animal_id=? AND fazenda_destino_id IS NOT NULL AND id<>? "
-        "ORDER BY data DESC, id DESC LIMIT 1", (e["animal_id"], evento_id)).fetchone()
+        "ORDER BY id DESC LIMIT 1", (e["animal_id"], evento_id)).fetchone()
     with banco.transacao():
         banco.con.execute("DELETE FROM eventos_animal WHERE id=?", (evento_id,))
         banco.con.execute("UPDATE animais SET fazenda_id=?, pasto=?, atualizado_em=? WHERE id=?",
@@ -356,7 +365,7 @@ def achar_animais(banco, texto):
     if not limpo:
         return []
     return banco.con.execute(
-        _SELECT_ANIMAL + """ WHERE a.situacao='rebanho' AND (UPPER(a.marca_fogo)=? OR EXISTS (
+        _SELECT_ANIMAL + """ WHERE a.situacao='rebanho' AND (normalizar(a.marca_fogo)=? OR EXISTS (
                SELECT 1 FROM animal_brincos ab WHERE ab.animal_id=a.id AND ab.retirado_em IS NULL
-                                                 AND (ab.tag=? OR ab.tag LIKE ?)))
-           ORDER BY a.id""", (limpo, limpo, f"V-%-{limpo}")).fetchall()
+                                                 AND (ab.tag=? OR ab.tag LIKE ? ESCAPE '\\')))
+           ORDER BY a.id""", (limpo, limpo, "V-" + contendo("-" + limpo)[:-1])).fetchall()

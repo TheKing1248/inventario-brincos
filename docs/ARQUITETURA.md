@@ -140,6 +140,7 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 | `tag` | chave única: 15 dígitos ou `V-COR-NÚMERO` |
 | `tipo` | `eletronico` ou `visual` |
 | `cor`, `numero_visual` | para brincos visuais (o número visual também pode ser usado em chips) |
+| `situacao_em` | quando a situação mudou. Decide, na troca com o celular, se vale a leitura do campo ou o que está aqui. Vazia em registros antigos: vale `atualizado_em` |
 | `descricao`, `lote`, `local`, `observacao` | texto livre |
 | `status` | `ativo` (em estoque), `removido`, `vendido`, `morto`, `perdido` |
 | `criado_em`, `atualizado_em` | `AAAA-MM-DD HH:MM:SS` |
@@ -165,7 +166,7 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 | `repetida` | 1 se já tinha sido lido nesta sessão |
 | `resultado` | um dos resultados da tabela da seção 3 |
 
-Índice: `ix_leituras_sessao (sessao_id, tag)`.
+Índices: `ix_leituras_sessao (sessao_id, tag)` e `ix_leituras_tag (tag, lido_em)`, este para a última leitura de cada brinco.
 
 **Módulo Rebanho:** `fazendas`, `animais`, `animal_brincos`, `eventos_animal`, `contagens` e `contagem_itens`. Estão descritas em [REBANHO.md](REBANHO.md), seção 5.
 
@@ -173,7 +174,7 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 
 Um banco só com o estoque (versão 1) ganha as tabelas do Rebanho ao ser aberto. Antes disso, `Banco._guardar_copia_antes_do_rebanho` guarda uma cópia dele ao lado, uma única vez.
 
-Colunas novas são adicionadas com `ALTER TABLE` ao abrir o banco (`esquema.MIGRACOES`). Um banco criado por uma versão antiga é atualizado sozinho, e backups antigos restaurados também.
+Colunas novas são adicionadas com `ALTER TABLE` ao abrir o banco (`esquema.MIGRACOES`). Um banco criado por uma versão antiga é atualizado sozinho, e backups antigos restaurados também. `esquema.VERSAO_DO_ESQUEMA` fica gravada no banco: aumente-a ao mudar tabelas ou colunas, para que uma versão antiga do programa recuse o banco novo.
 
 ### Transações
 

@@ -21,7 +21,7 @@ A planilha `.csv` que o aplicativo gera é só para o Excel. Este programa a rec
 **Este banco é o principal.** O celular manda o que foi feito no campo, e este programa aplica as regras dele e decide o que muda.
 
 - **Entrada, Saída e Conferência:** cada leitura passa pelas regras de `estoque.py`, na ordem em que foi feita no campo.
-- **O brinco mudou aqui depois da leitura no campo?** Vale o que está aqui. A tela fica amarela e diz quantas leituras não mudaram nada.
+- **A situação do brinco mudou aqui depois da leitura no campo?** Vale o que está aqui. Corrigir só a ficha (lote, descrição) não conta como mudança de situação. A tela fica amarela e diz quantas leituras não mudaram nada.
 - **Cada sessão do celular** aparece em **Sessões anteriores**, como "Celular: …", com as datas do campo. A sessão aberta aqui não é afetada.
 - **Informações extras:** campo vazio no celular nunca apaga o que está aqui. Com valores diferentes, vale o mais recente.
 - **Relógio do celular adiantado:** uma data no futuro conta como a hora da importação.
@@ -35,6 +35,7 @@ A planilha `.csv` que o aplicativo gera é só para o Excel. Este programa a rec
 - A contagem finalizada aparece em **Contagens anteriores**, com o resultado e a lista de quem faltou do dia em que foi feita. Cada animal que passou ganha a contagem no histórico.
 - O animal é achado pelo brinco ou pela marca de fogo. O número interno só desempata uma marca repetida.
 - **Contagem começada do zero no campo:** a fazenda e os animais que o celular cadastrou são cadastrados aqui. Se um deles não puder entrar, por exemplo porque o brinco consta como vendido, só ele fica de fora.
+- Um arquivo com mais de 20 MB é recusado antes de ser lido: não é do aplicativo.
 - Se a fazenda da contagem não existe aqui e não foi criada no campo, nada é importado, e o aviso diz qual é.
 - A mesma contagem não entra duas vezes: é reconhecida por nome e início.
 

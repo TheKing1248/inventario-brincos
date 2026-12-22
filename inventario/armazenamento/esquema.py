@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS leituras (
     resultado  TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS ix_leituras_sessao ON leituras(sessao_id, tag);
+CREATE INDEX IF NOT EXISTS ix_leituras_tag ON leituras(tag, lido_em);
 CREATE TABLE IF NOT EXISTS temperaturas (
     id           INTEGER PRIMARY KEY,
     tag          TEXT NOT NULL,
@@ -141,14 +142,28 @@ MIGRACOES = [
     ("brincos", "tipo", "TEXT DEFAULT 'eletronico'"),
     ("brincos", "cor", "TEXT DEFAULT ''"),
     ("sessoes", "interrupcoes", "INTEGER DEFAULT 0"),   # vezes que a sessão foi retomada após travamento
+    # quando a situação mudou; vazio: vale atualizado_em, que também muda quando se edita a ficha
+    ("brincos", "situacao_em", "TEXT"),
 ]
+
+VERSAO_DO_ESQUEMA = 1       # aumente ao mudar tabelas ou colunas
+MAIS_NOVO = "este banco foi gravado por uma versão mais nova do programa. Atualize o programa para usá-lo"
+
+
+def versao_do_banco(con):
+    return con.execute("PRAGMA user_version").fetchone()[0]
 
 
 def aplicar_esquema(con):
-    """Cria as tabelas que faltam e acrescenta colunas novas em bancos antigos."""
+    """Cria as tabelas que faltam e acrescenta colunas novas em bancos antigos.
+
+    Recusa um banco de versão mais nova: esta não conhece as regras dele e poderia estragá-lo."""
+    if versao_do_banco(con) > VERSAO_DO_ESQUEMA:
+        raise RuntimeError(MAIS_NOVO)
     con.executescript(ESQUEMA)
     for tabela, coluna, definicao in MIGRACOES:
         colunas = [r[1] for r in con.execute(f"PRAGMA table_info({tabela})")]
         if coluna not in colunas:
             con.execute(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {definicao}")
+    con.execute(f"PRAGMA user_version={VERSAO_DO_ESQUEMA}")
     con.commit()

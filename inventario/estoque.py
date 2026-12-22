@@ -70,7 +70,10 @@ def processar_leitura(banco, sessao_id, tag, modo="conferencia", tipo_chip="", b
 
 def _aplicar_leitura(banco, sessao_id, tag, modo, tipo_chip, bruto, motivo_saida, lote, local):
     repetida = banco.ja_lido_na_sessao(sessao_id, tag)
-    resultado = JA_LIDO if repetida else mudar_estoque(banco, tag, modo, motivo_saida, lote, local)
+    resultado = mudar_estoque(banco, tag, modo, motivo_saida, lote, local)
+    # numa sessão retomada o brinco pode ter mudado desde a primeira leitura: aí ela vale de novo
+    if repetida and (modo == "conferencia" or resultado not in EFEITO_DO_MODO[modo]):
+        resultado = JA_LIDO
     log.info("Leitura %s (sessão %s, modo %s) -> %s", tag, sessao_id, modo, resultado)
     banco.inserir_leitura(sessao_id, tag, tipo_chip, bruto, repetida, resultado)
     return resultado
