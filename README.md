@@ -66,7 +66,7 @@ INVENTARIO_PYTHON=/caminho/do/python3.13 ./Iniciar\ Inventário.command
 | [Manual do usuário](docs/MANUAL_DO_USUARIO.md) | como usar cada tela e cada recurso, passo a passo |
 | [Arquitetura](docs/ARQUITETURA.md) | como o software funciona por dentro: módulos, fluxo de uma leitura, threads, banco de dados |
 | [Protocolo do bastão](docs/PROTOCOLO_DO_BASTAO.md) | como o bastão foi investigado e o formato dos dados que ele envia |
-| [Data e hora do bastão](docs/DATA_E_HORA_DO_BASTAO.md) | investigação em andamento de como acertar o relógio do bastão |
+| [Data, hora e comandos do bastão](docs/DATA_E_HORA_DO_BASTAO.md) | como acertar o relógio do bastão, os outros comandos dele e o simulador |
 | [Integridade, backup e recuperação](docs/INTEGRIDADE_E_RECUPERACAO.md) | como os dados são protegidos contra corrupção, perda e travamentos |
 | [Histórico do desenvolvimento](docs/HISTORICO_DO_DESENVOLVIMENTO.md) | tudo o que foi feito, em ordem: decisões, problemas encontrados e correções |
 | [Módulo Rebanho](docs/REBANHO.md) | animais, fazendas, histórico, tela de campo e transferência |
