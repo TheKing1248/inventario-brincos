@@ -1,4 +1,4 @@
-"""Pedidos ao bastão (hora, bateria, versão) e temperatura, com um bastão de mentira."""
+"""Pedidos ao bastão (hora, bateria, versão, apagar as leituras guardadas) e temperatura, com um bastão de mentira."""
 
 import os
 import queue
@@ -12,6 +12,7 @@ from unittest import mock
 import testes  # noqa: F401
 from inventario.bastao import conexao_ble
 from inventario.bastao import protocolo as P
+from inventario.interface.acoes import Recado
 from testes.test_interface import ComPrograma
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ferramentas"))
@@ -28,6 +29,7 @@ def linha(temperatura=""):
 class ClienteFalso:
     """Faz o papel do BleakClient, com o bastão simulado do outro lado."""
     nome, mudo, atual = "RFID_UART", False, None
+    surdo_para = ()             # comandos que ficam sem resposta
 
     def __init__(self, disp, timeout, disconnected_callback):
         self.caract = SimpleNamespace(uuid=P.UUID_DADOS, properties=["notify", "write-without-response"])
@@ -46,13 +48,13 @@ class ClienteFalso:
 
     async def write_gatt_char(self, caract, dados, response):
         self.enviados.append(bytes(dados))
-        if not self.mudo:
+        if not self.mudo and dados[3] not in self.surdo_para:
             # um brinco lido no meio do pedido não pode ser tomado pela resposta, nem se perder
             self.receber(caract, bytearray((linha(" 35.0") + "\r").encode()))
             self.receber(caract, bytearray(self.bastao.receber(bytes(dados))[1]))
 
 
-class TestConversa(unittest.TestCase):
+class ComBastaoFalso(unittest.TestCase):
     def conectar(self, nome="RFID_UART", mudo=False, ate=None):
         async def achar(endereco, timeout):
             return SimpleNamespace(name=nome)
@@ -61,10 +63,15 @@ class TestConversa(unittest.TestCase):
         mock.patch.object(conexao_ble, "BleakClient", ClienteFalso).start()
         mock.patch.object(conexao_ble.BleakScanner, "find_device_by_address", achar).start()
         mock.patch.object(conexao_ble, "ESPERA_RESPOSTA_S", 0.1).start()
-        fila, eventos = queue.Queue(), []
-        leitor = conexao_ble.LeitorBLE(fila)
-        self.addCleanup(leitor.encerrar)
-        leitor.conectar("endereco")
+        mock.patch.object(conexao_ble, "ESPERA_APAGAR_S", 0.1).start()
+        self.fila = queue.Queue()
+        self.leitor = conexao_ble.LeitorBLE(self.fila)
+        self.addCleanup(self.leitor.encerrar)
+        self.leitor.conectar("endereco")
+        return self.esperar(ate)
+
+    def esperar(self, ate):
+        fila, eventos = self.fila, []
         limite = time.monotonic() + (3 if ate else 0.4)
         while time.monotonic() < limite and not (ate and any(ate(e) for e in eventos)):
             try:
@@ -73,6 +80,8 @@ class TestConversa(unittest.TestCase):
                 pass
         return eventos
 
+
+class TestConversa(ComBastaoFalso):
     def test_ao_conectar_acerta_a_hora_e_le_a_bateria(self):
         eventos = self.conectar(ate=lambda e: e[0] == "aparelho" and "bateria" in e[1])
         self.assertEqual([e[1] for e in eventos if e[0] == "aparelho"],
@@ -91,6 +100,55 @@ class TestConversa(unittest.TestCase):
     def test_outro_aparelho_nao_recebe_nada(self):
         self.conectar(nome="Outro leitor")
         self.assertEqual(ClienteFalso.atual.enviados, [])
+
+
+class TestApagarGuardadas(ComBastaoFalso):
+    def setUp(self):
+        self.conectar(ate=lambda e: e[0] == "aparelho" and "bateria" in e[1])
+        self.cliente = ClienteFalso.atual
+        self.cliente.enviados.clear()
+
+    def resultado(self):
+        return self.esperar(lambda e: e[0] == "guardadas")[-1]
+
+    def comandos(self):
+        return [p[3] for p in self.cliente.enviados]
+
+    def test_contar_nao_apaga(self):
+        self.leitor.contar_guardadas()
+        self.assertEqual(self.resultado(), ("guardadas", "contadas", 3))
+        self.assertEqual(self.comandos(), [0x40])
+
+    def test_apaga_uma_vez_e_confere(self):
+        self.leitor.apagar_guardadas(3)
+        self.assertEqual(self.resultado(), ("guardadas", "apagadas", 0))
+        self.assertEqual(self.comandos(), [0x40, 0x42, 0x40])
+
+    def test_numero_diferente_do_confirmado_nao_apaga(self):
+        self.leitor.apagar_guardadas(2)
+        self.assertEqual(self.resultado(), ("guardadas", "mudou", 3))
+        self.assertEqual(self.comandos(), [0x40])
+
+    def test_sem_contagem_nao_apaga(self):
+        self.cliente.surdo_para = (0x40,)
+        self.leitor.apagar_guardadas(3)
+        self.assertEqual(self.resultado(), ("guardadas", "sem_resposta", None))
+        self.assertNotIn(0x42, self.comandos())
+
+    def test_sem_confirmacao_nao_repete(self):
+        self.cliente.surdo_para = (0x42,)
+        self.leitor.apagar_guardadas(3)
+        self.assertEqual(self.resultado(), ("guardadas", "sem_confirmacao", None))
+        self.leitor.apagar_guardadas(3)         # a conexão não serve mais para pedidos
+        self.assertEqual(self.resultado(), ("guardadas", "sem_resposta", None))
+        self.assertEqual(self.comandos(), [0x40, 0x42])
+
+    def test_desconectado_nao_envia(self):
+        self.leitor.desconectar()
+        self.esperar(lambda e: e[:2] == ("status", "desconectado"))
+        self.leitor.apagar_guardadas(3)
+        self.assertEqual(self.resultado(), ("guardadas", "sem_resposta", None))
+        self.assertEqual(self.comandos(), [])
 
 
 class TestPedidos(unittest.TestCase):
@@ -144,6 +202,69 @@ class TestNaTela(ComPrograma):
         self.app.fila.put(("status", "desconectado", "Bastão desconectado"))
         self.app.processar_fila()
         self.assertIsNone(self.tela()["conexao"]["bateria"])
+
+
+class TestJanelaDeApagar(ComPrograma):
+    def setUp(self):
+        super().setUp()
+        self.app.bastao = mock.Mock()
+        self.chegou(("status", "conectado", "Conectado: RFID_UART"), ("aparelho", {"versao": "4.55"}))
+
+    def chegou(self, *eventos):
+        for evento in eventos:
+            self.app.fila.put(evento)
+        self.app.processar_fila()
+
+    def apagou(self):
+        return [c.args[0] for c in self.app.bastao.apagar_guardadas.call_args_list]
+
+    def test_so_apaga_depois_de_confirmar(self):
+        self.pedir("app.apagar_guardadas")
+        self.assertEqual(self.janela()["dados"]["passo"], "contando")
+        self.na_janela("confirmar", quantas=737)        # ainda não há pergunta na tela
+        self.chegou(("guardadas", "contadas", 737))
+        self.assertEqual(self.janela()["dados"]["passo"], "pergunta")
+        self.na_janela("confirmar", quantas=736)        # clique num botão que já não vale
+        self.assertEqual(self.apagou(), [])
+        self.na_janela("confirmar", quantas=737)
+        self.na_janela("confirmar", quantas=737)        # clique duplo
+        self.assertEqual(self.apagou(), [737])
+        self.chegou(("guardadas", "apagadas", 0))
+        self.assertEqual(self.janela()["dados"]["texto"], "As leituras do bastão foram apagadas.")
+
+    def test_cancelar_nao_apaga(self):
+        self.pedir("app.apagar_guardadas")
+        self.chegou(("guardadas", "contadas", 737))
+        self.na_janela("fechar")
+        self.assertIsNone(self.janela())
+        self.assertEqual(self.apagou(), [])
+
+    def test_numero_mudou_pergunta_de_novo(self):
+        self.pedir("app.apagar_guardadas")
+        self.chegou(("guardadas", "contadas", 737))
+        self.na_janela("confirmar", quantas=737)
+        self.chegou(("guardadas", "mudou", 738))
+        dados = self.janela()["dados"]
+        self.assertEqual((dados["passo"], dados["quantas"], dados["mudou"]), ("pergunta", 738, True))
+
+    def test_memoria_vazia_nao_oferece_apagar(self):
+        self.pedir("app.apagar_guardadas")
+        self.chegou(("guardadas", "contadas", 0))
+        self.assertEqual(self.janela()["dados"]["texto"], "Não há leituras guardadas no bastão.")
+
+    def test_resultado_aparece_mesmo_com_a_janela_fechada(self):
+        self.pedir("app.apagar_guardadas")
+        self.chegou(("guardadas", "contadas", 737))
+        self.na_janela("confirmar", quantas=737)
+        self.na_janela("fechar")
+        self.chegou(("guardadas", "sem_confirmacao", None))
+        self.assertIn("não confirmou", self.tela()["aviso"]["texto"])
+
+    def test_sem_bluetooth_nao_abre(self):
+        self.chegou(("status", "desconectado", "Bastão desconectado"))
+        with self.assertRaises(Recado):
+            self.pedir("app.apagar_guardadas")
+        self.assertIsNone(self.janela())
 
 
 if __name__ == "__main__":

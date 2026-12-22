@@ -42,6 +42,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - Conexão automática com o bastão, por **Bluetooth ou cabo USB**, e reconexão sozinha se ele desligar. Pelo cabo, é só ligar.
 - **Conferência do código verificador** de cada leitura: um número que se corrompeu no caminho é recusado, com aviso para passar o bastão de novo.
 - Abre direto na última tela usada; só pergunta algo se o programa caiu no meio de uma sessão ou se o banco tem problema.
+- **Hora do bastão acertada sozinha** e bateria na tela, por Bluetooth, e opção de **apagar as leituras guardadas no bastão**, com confirmação.
 - Lista de brincos com busca, edição e consulta pelo bastão.
 - Importação e exportação de planilhas (CSV que abre direto no Excel).
 - **Integração com o celular:** tela própria (ícone do celular, no alto) para levar o rebanho e trazer leituras e contagens do aplicativo Android. Todo arquivo é conferido com SHA-256, e o corrompido é recusado. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).

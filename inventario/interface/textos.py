@@ -72,5 +72,16 @@ def temperatura(graus):
     return f"{graus:.1f} °C".replace(".", ",")
 
 
+def resultado_de_apagar(situacao, restam):
+    """(frase, cor) do que aconteceu com as leituras guardadas no bastão."""
+    if situacao == "sem_resposta":
+        return "O bastão não respondeu, e nada foi apagado. Desconecte, conecte de novo e tente outra vez.", ERRO
+    if situacao == "sem_confirmacao":
+        return "O bastão não confirmou. Veja na tela dele quantas leituras restam.", ERRO
+    if restam:
+        return f"O bastão ainda tem {plural(restam, 'leitura guardada', 'leituras guardadas')}.", ERRO
+    return "As leituras do bastão foram apagadas.", OK
+
+
 def plural(n, um, varios):
     return f"{n} {um if n == 1 else varios}"

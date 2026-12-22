@@ -82,4 +82,4 @@ Desligue o bastão de verdade e feche o programa Inventário antes, para o celul
 
 1. Com autorização do dono, conferir no bastão real o acerto da hora e a bateria pelo programa do computador.
 2. Fazer o mesmo no aplicativo do celular.
-3. Não testar o `42` enquanto houver leituras que não foram copiadas.
+3. O programa já oferece o `42`, com confirmação, mas a resposta do bastão real a ele não é conhecida. Não testar enquanto houver leituras que não foram copiadas.

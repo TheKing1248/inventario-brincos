@@ -61,11 +61,11 @@ function fecharMenu() {
   menuAberto?.remove();
   menuAberto = null;
 }
-/** itens: [texto, ação, {marcado, perigo}] ou "-"; ou um elemento pronto. Item falso é ignorado. */
+/** itens: [texto, ação, {marcado, perigo, desligado}] ou "-"; ou um elemento pronto. Item falso é ignorado. */
 function abrirMenu(ancora, itens) {
   fecharMenu();
   const conteudo = itens instanceof Node ? [itens] : itens.filter(Boolean).filter((it, i, t) => it !== "-" || (i > 0 && i < t.length - 1 && t[i - 1] !== "-"))
-    .map((it) => it === "-" ? h("hr") : h("button" + (it[2]?.perigo ? ".perigo" : ""), { onclick: () => { fecharMenu(); it[1](); } }, it[0], it[2]?.marcado && icone("certo", 18, 3)));
+    .map((it) => it === "-" ? h("hr") : h("button" + (it[2]?.perigo ? ".perigo" : ""), { disabled: !!it[2]?.desligado, onclick: () => { fecharMenu(); it[1](); } }, it[0], it[2]?.marcado && icone("certo", 18, 3)));
   const menu = menuAberto = h("div.menu", { role: "menu" }, conteudo);
   document.body.append(menu);
   const a = ancora.getBoundingClientRect(), m = menu.getBoundingClientRect();

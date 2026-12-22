@@ -55,7 +55,8 @@ class Programa:
         self.sessoes_do_uso = []          # sessões abertas ou feitas neste uso (para o relatório geral)
         self.fila = queue.Queue()         # eventos que as threads do bastão (Bluetooth e cabo) deixam aqui
         self.bastao = LeitorBastao(self.fila) if iniciar_bastao else None
-        self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado", "cabo": False, "bateria": None}
+        self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado", "cabo": False, "bateria": None,
+                        "responde": False}
         self.recebido = collections.deque(maxlen=500)       # linhas do monitor do bastão
         self.sessao_id = None
         self.ultima_tag = None
@@ -328,6 +329,22 @@ class Programa:
         self.config.pop("endereco", None)
         self.config.salvar()
 
+    @acao
+    def apagar_guardadas(self):
+        """Abre a pergunta; quem apaga é o botão dela."""
+        if not self.bastao or not self.conexao["responde"]:
+            raise Recado("Conecte o bastão por Bluetooth para apagar as leituras dele.")
+        if not any(isinstance(j, janelas.ApagarGuardadas) for j in self.janelas):
+            self.abrir_janela(janelas.ApagarGuardadas(self))
+
+    def _sobre_as_guardadas(self, situacao, quantas):
+        janela = next((j for j in self.janelas if isinstance(j, janelas.ApagarGuardadas)), None)
+        if janela:
+            janela.resposta(situacao, quantas)
+            self.mudou()
+        elif situacao in ("apagadas", "sem_confirmacao"):       # fechou a janela antes do resultado
+            self.avisar(*textos.resultado_de_apagar(situacao, quantas))
+
     def _dispositivos_encontrados(self, lista):
         bastoes = [d for d in lista if d[3]]
         if len(bastoes) == 1:
@@ -338,10 +355,10 @@ class Programa:
             self._status("erro", "Nenhum bastão encontrado. Ligue o bastão e tente de novo.")
 
     def _status(self, estado, texto):
-        # a bateria vale enquanto a conexão durar: não volta a ser informada quando o cabo entra ou sai
-        bateria = self.conexao.get("bateria") if estado == "conectado" else None
+        # valem enquanto a conexão durar: não voltam a ser informados quando o cabo entra ou sai
+        antes = self.conexao if estado == "conectado" else {}
         self.conexao = {"estado": estado, "texto": texto, "cabo": estado == "conectado" and "cabo" in texto,
-                        "bateria": bateria}
+                        "bateria": antes.get("bateria"), "responde": antes.get("responde", False)}
         self._anotar(f"[{estado}] {texto}")
 
     def _sobre_o_bastao(self, dados):
@@ -349,6 +366,7 @@ class Programa:
             self.conexao = {**self.conexao, "bateria": dados["bateria"]}
             self._anotar(f"[bateria] {dados['bateria']}%")
         if "versao" in dados:
+            self.conexao = {**self.conexao, "responde": True}
             self._anotar(f"[versão do bastão] {dados['versao']}")
         if "hora" in dados:
             self._anotar("[hora] relógio do bastão acertado" if dados["hora"] else "[hora] o bastão não aceitou a hora")
@@ -392,6 +410,8 @@ class Programa:
             self.leitura_recusada(ev[2])
         elif ev[0] == "aparelho":
             self._sobre_o_bastao(ev[1])
+        elif ev[0] == "guardadas":
+            self._sobre_as_guardadas(ev[1], ev[2])
 
     # ======================= leituras =======================
     def leitura_do_bastao(self, tag, tipo, bruto):

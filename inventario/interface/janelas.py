@@ -63,6 +63,35 @@ class EscolherBastao(Janela):
         self.app.conectar_bastao(*self.lista[posicao][:2])
 
 
+class ApagarGuardadas(Janela):
+    """Apaga as leituras da memória do bastão. Conta, pergunta e só então apaga."""
+    tipo = "apagar_guardadas"
+
+    def __init__(self, app):
+        super().__init__(app)
+        self.passo, self.quantas, self.mudou, self.texto = "contando", None, False, ""
+        self.app.bastao.contar_guardadas()
+
+    def dados(self):
+        return {"passo": self.passo, "quantas": self.quantas, "mudou": self.mudou, "texto": self.texto}
+
+    @acao
+    def confirmar(self, quantas):
+        """`quantas` é o número que estava escrito no botão: só vale se ainda for o da pergunta."""
+        if self.passo != "pergunta" or quantas != self.quantas:
+            return
+        self.passo = "apagando"
+        self.app.bastao.apagar_guardadas(quantas)
+
+    def resposta(self, situacao, quantas):
+        if situacao in ("contadas", "mudou"):
+            self.mudou = situacao == "mudou"
+            self.passo, self.quantas = ("pergunta" if quantas else "fim"), quantas
+            self.texto = "" if quantas else "Não há leituras guardadas no bastão."
+        else:
+            self.passo, self.texto = "fim", textos.resultado_de_apagar(situacao, quantas)[0]
+
+
 class Leituras(Janela):
     """Todas as leituras da sessão que está na tela."""
     tipo = "leituras"

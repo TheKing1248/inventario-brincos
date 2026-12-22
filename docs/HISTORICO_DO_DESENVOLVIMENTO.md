@@ -558,9 +558,26 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Decisões:**
 - só o `RFID_UART` recebe pedidos, porque foi o único conferido. Pelo cabo, o programa continua sem enviar nada;
 - sem resposta a um pedido, o programa não pede mais nada naquela conexão e continua recebendo as leituras;
-- os comandos que apagam a memória e que mudam a configuração do bastão não existem no programa;
+- os comandos que apagam a memória e que mudam a configuração do bastão não existem no programa (o de apagar entrou depois, na seção 41);
 - nenhuma tabela que já existia mudou.
 
 **Como foi conferido:** 182 testes (1 pulado), em Linux, com um bastão simulado que responde como na gravação.
 
 **Falta conferir:** no Mac, com o bastão real; e se a temperatura é medida de verdade, comparando com um termômetro.
+
+## 41. Apagar as leituras guardadas no bastão (22/12/2026)
+
+**Pedido:** ter também a opção de apagar as leituras do bastão, que tinha ficado de fora por segurança, com um aviso de confirmação ao clicar em apagar.
+
+**O que mudou:** o **•••** ganhou **Apagar as leituras do bastão…**, disponível com o bastão conectado por Bluetooth. O programa conta as leituras guardadas, mostra o número no aviso, apaga só depois da confirmação e conta de novo para dizer se a memória ficou vazia.
+
+**Decisões:**
+- o comando só sai pelo botão do aviso. O foco começa em **Cancelar**;
+- a contagem é repetida logo antes de apagar. Se o número mudou, nada é apagado e o programa pergunta de novo;
+- sem contagem, não apaga. Sem confirmação do bastão, não repete o comando e pede para olhar a tela dele;
+- só apaga a memória do bastão: nada muda no banco do programa;
+- o aplicativo Android segue os mesmos passos e textos.
+
+**Como foi conferido:** 194 testes (1 pulado), em Linux, com o bastão simulado, e o aviso em Chromium.
+
+**Falta conferir:** no bastão real. A resposta dele a este comando nunca foi gravada, e o teste espera as leituras guardadas serem copiadas.

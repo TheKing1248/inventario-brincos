@@ -9,8 +9,8 @@ característica FFE1, que notifica uma linha de texto por leitura:
 Chip que mede temperatura manda também o valor, antes do "*": "UFDXB    900 000000000000 35.0*CCCC".
 
 O bastão também responde a pedidos binários (hora, bateria, versão), na mesma característica: ver
-docs/DATA_E_HORA_DO_BASTAO.md. Os pedidos que apagam a memória (0x42) ou mudam a configuração (0x23)
-não existem aqui de propósito.
+docs/DATA_E_HORA_DO_BASTAO.md. O que apaga as leituras guardadas (0x42) só pode sair depois da
+confirmação do usuário. O que muda a configuração (0x23) não existe aqui de propósito.
 
 O código de verificação é um CRC-16 da linha até o "*", inclusive. Ele denuncia a leitura que se
 corrompeu no caminho entre o bastão e o computador (ver docs/PROTOCOLO_DO_BASTAO.md).
@@ -41,6 +41,7 @@ _FIM_DE_LINHA = re.compile(r"[\r\n]+")
 
 
 PEDIR_HORA, PEDIR_VERSAO, PEDIR_BATERIA = 0x20, 0x22, 0x25
+CONTAR_GUARDADAS, APAGAR_GUARDADAS = 0x40, 0x42
 
 
 def _conferencia(corpo):
