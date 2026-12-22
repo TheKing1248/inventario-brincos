@@ -545,7 +545,25 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Falta conferir:** no Mac, com um celular de verdade.
 
-## 40. Hora do bastão, bateria e temperatura (22/12/2026)
+## 40. O celular faz as mesmas tarefas, e este banco decide (22/12/2026)
+
+**Pedido:** o aplicativo como um espelho deste programa (Entrada, Saída, Conferência e ver os brincos), com a contagem podendo começar no celular, e o computador sempre como o principal, com todas as verificações.
+
+**O que mudou:** os arquivos trocados passaram à versão 3. A ida leva também os brincos e a lista do que já chegou. A volta traz sessões de Entrada, Saída e Conferência, e contagens que podem criar fazenda e animais. As regras do estoque saíram de `registrar_leitura` para `estoque.mudar_estoque`, sem mudar, para a leitura daqui e a do celular passarem pelo mesmo lugar. Nenhuma tabela mudou.
+
+**Decisões:**
+- o celular manda o que foi lido, e não o estado final: quem calcula a situação do brinco é este programa;
+- se o brinco mudou aqui depois da leitura no campo, vale o que está aqui, e a tela conta essas leituras em amarelo;
+- a mudança feita no campo fica com a data do campo, e uma data no futuro vira a da importação;
+- sessão enviada não pode ser continuada no celular. Por isso o modo e o início bastam para reconhecê-la;
+- como o arquivo agora dá baixa em brincos, o banco é copiado antes de cada importação;
+- um animal novo que não pode ser cadastrado fica de fora sozinho, sem derrubar o arquivo.
+
+**Como foi conferido:** 179 testes (1 pulado), em Linux, e o ciclo completo com o aplicativo em simulação: celular vazio, importação duas vezes, volta do estoque e um segundo envio.
+
+**Falta conferir:** no Mac, com um celular de verdade.
+
+## 41. Hora do bastão, bateria e temperatura (22/12/2026)
 
 **Pedido:** acertar a hora do bastão sozinho e mostrar a bateria e a temperatura, neste programa e no aplicativo Android.
 
@@ -558,7 +576,7 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Decisões:**
 - só o `RFID_UART` recebe pedidos, porque foi o único conferido. Pelo cabo, o programa continua sem enviar nada;
 - sem resposta a um pedido, o programa não pede mais nada naquela conexão e continua recebendo as leituras;
-- os comandos que apagam a memória e que mudam a configuração do bastão não existem no programa (o de apagar entrou depois, na seção 41);
+- os comandos que apagam a memória e que mudam a configuração do bastão não existem no programa (o de apagar entrou depois, na seção 42);
 - nenhuma tabela que já existia mudou.
 
 **Como foi conferido:** 182 testes (1 pulado), em Linux, com um bastão simulado que responde como na gravação.
@@ -567,7 +585,7 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Falta conferir:** a hora no visor do bastão; uma leitura nesta versão; e se a temperatura é medida de verdade, comparando com um termômetro.
 
-## 41. Apagar as leituras guardadas no bastão (22/12/2026)
+## 42. Apagar as leituras guardadas no bastão (22/12/2026)
 
 **Pedido:** ter também a opção de apagar as leituras do bastão, que tinha ficado de fora por segurança, com um aviso de confirmação ao clicar em apagar.
 

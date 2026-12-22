@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import testes  # noqa: F401  (pasta de dados temporária)
 from inventario import contagem as C
@@ -14,96 +15,186 @@ from inventario.bastao.protocolo import calcular_codigo
 from testes.test_interface import ComPrograma
 
 
-def linha(tag, visual="", descricao="", lote="Curral", local="", obs="", lido="2026-12-22 08:00:00", alterado=None,
-          bruto=None):
-    if bruto is None:
+def linha(tag, hora="08:00:00", bruto=None, **extra):
+    """Uma leitura, como o aplicativo manda."""
+    if bruto is None and not tag.startswith("V-"):
         texto = f"UFDXB    {tag[:3]} {tag[3:]}*"
         bruto = texto + calcular_codigo(texto)
-    return {"chip": tag, "numero_visual": visual, "descricao": descricao, "lote": lote, "local": local, "observacao": obs,
-            "lido_em": lido, "alterado_em": alterado or lido, "tipo_chip": "FDXB", "linha_do_bastao": bruto}
+    return {"tag": tag, "lido_em": f"2026-12-20 {hora}" if len(hora) == 8 else hora, "tipo_chip": "FDXB",
+            "linha_do_bastao": bruto or "", **extra}
 
 
-def gravar(caminho, leituras=(), contagens=(), **mudancas):
+def sessao(modo, *leituras, inicio="2026-12-20 08:00:00", **extra):
+    return {"modo": modo, "inicio": inicio, "fim": "2026-12-20 12:00:00", "leituras": list(leituras), **extra}
+
+
+def cadastro(tag, alterado="2026-12-20 09:00:00", **campos):
+    return {"tag": tag, "alterado_em": alterado, **campos}
+
+
+def gravar(caminho, contagens=(), sessoes=(), cadastros=(), **mudancas):
     """Um arquivo como o do aplicativo. `mudancas` troca campos do envelope depois da conta."""
-    envelope = celular.embalar(celular.FORMATO_VOLTA, {"leituras": list(leituras), "contagens": list(contagens)})
+    envelope = celular.embalar(celular.FORMATO_VOLTA, {
+        "sessoes": list(sessoes), "cadastros": list(cadastros), "contagens": list(contagens)})
     with open(caminho, "w", encoding="utf-8") as f:
         json.dump({**envelope, **mudancas}, f, ensure_ascii=False)
     return caminho
 
 
-class TestCelular(unittest.TestCase):
-    A, B = "901025000111111", "901025000222222"
+class TestSessoesDoCelular(unittest.TestCase):
+    """O celular manda o que leu; quem decide o que muda no estoque é este banco."""
+    A, B, NUMERADO = "901025000111111", "901025000222222", "V-AMARELO-0123"
+    ANTES, DEPOIS = "2026-12-19 08:00:00", "2026-12-21 08:00:00"
 
     def setUp(self):
         self.pasta = tempfile.mkdtemp()
         self.db = Banco(os.path.join(self.pasta, "c.db"))
 
-    def importar(self, *linhas):
-        r = celular.importar(self.db, gravar(os.path.join(self.pasta, "bastao.json"), linhas))
-        return r["brincos"], r["ignoradas"]
-
-    def leituras(self):
-        return self.db.con.execute("SELECT * FROM leituras ORDER BY id").fetchall()
-
-    def test_cadastro_e_leituras(self):
-        self.assertEqual(self.importar(linha(self.A, "12", "Mimosa", local="Pasto 2", obs="prenhe"),
-                                       linha(self.B, lido="2026-12-22 08:05:00")), (2, 0))
-        b = self.db.brinco(self.A)
-        self.assertEqual((b["numero_visual"], b["descricao"], b["lote"], b["local"], b["observacao"], b["status"]),
-                         ("12", "Mimosa", "Curral", "Pasto 2", "prenhe", "ativo"))
-        sessao, = self.db.listar_sessoes()
-        self.assertEqual((sessao["nome"], sessao["inicio"], sessao["fim"], sessao["animais"]),
-                         ("Celular: Curral", "2026-12-22 08:00:00", "2026-12-22 08:05:00", 2))
-        l = self.leituras()[0]
-        self.assertEqual((l["lido_em"], l["tipo_chip"], l["resultado"]), ("2026-12-22 08:00:00", "FDXB", "adicionado"))
-        self.assertTrue(l["bruto"].startswith("UFDXB    901 025000111111*"))
+    def importar(self, *sessoes, cadastros=()):
+        r = celular.importar(self.db, gravar(os.path.join(self.pasta, "bastao.json"), sessoes=sessoes, cadastros=cadastros))
         self.assertTrue(self.db.verificar_integridade()["ok"])
+        return r
 
-    def test_importar_de_novo_nao_duplica(self):
-        self.importar(linha(self.A))
-        self.importar(linha(self.A), linha(self.B, lido="2026-12-22 09:00:00"))
-        self.assertEqual([l["tag"] for l in self.leituras()], [self.A, self.B])
-        self.assertEqual(len(self.db.listar_sessoes()), 2)
+    def no_estoque(self, tag, status, quando, **campos):
+        self.db.salvar_brinco(tag, status=status, **campos)
+        self.db.con.execute("UPDATE brincos SET atualizado_em=? WHERE tag=?", (quando, tag))
+        self.db.con.commit()
 
-    def test_vazio_no_celular_nao_apaga(self):
-        self.db.salvar_brinco(self.A, descricao="Mimosa", local="Sede")
-        self.importar(linha(self.A, lido="2099-01-01 08:00:00"))
-        self.assertEqual((self.db.brinco(self.A)["descricao"], self.db.brinco(self.A)["local"]), ("Mimosa", "Sede"))
+    def status(self, tag):
+        b = self.db.brinco(tag)
+        return b and b["status"]
 
-    def test_vale_o_mais_recente(self):
-        self.db.salvar_brinco(self.A, descricao="do computador")
-        self.importar(linha(self.A, "7", "antiga do celular", lido="2020-01-01 08:00:00"))
-        b = self.db.brinco(self.A)
-        self.assertEqual((b["descricao"], b["numero_visual"]), ("do computador", "7"))   # só completou o vazio
-        self.importar(linha(self.A, "7", "nova do celular", lido="2020-01-01 08:00:00", alterado="2099-01-01 08:00:00"))
-        self.assertEqual(self.db.brinco(self.A)["descricao"], "nova do celular")
-        self.assertEqual(len(self.leituras()), 1)
+    def resultados(self):
+        return [l["resultado"] for l in self.db.con.execute("SELECT resultado FROM leituras ORDER BY id")]
 
-    def test_em_dois_lotes_vale_a_ultima_leitura(self):
-        self.importar(linha(self.A, lote="Embarque", lido="2026-12-22 10:00:00"), linha(self.A, lote="Curral"))
-        self.assertEqual(self.db.brinco(self.A)["lote"], "Embarque")
-        self.assertEqual([(l["lido_em"][11:13], l["resultado"]) for l in self.leituras()],
-                         [("08", "adicionado"), ("10", "ja_no_estoque")])
+    def test_entrada(self):
+        self.no_estoque(self.B, "removido", self.ANTES)
+        r = self.importar(sessao("entrada", linha(self.A, lote="L1", local="Curral"), linha(self.B, "08:05:00"),
+                                 linha(self.NUMERADO, "08:06:00"), nome="Compra"))
+        self.assertEqual(r, {"brincos": 3, "sessoes": 1, "contagens": 0, "animais": 0, "sem_efeito": 0, "ignoradas": 0})
+        self.assertEqual(self.resultados(), ["adicionado", "readicionado", "adicionado"])
+        a = self.db.brinco(self.A)
+        self.assertEqual((a["status"], a["lote"], a["local"], a["atualizado_em"]), ("ativo", "L1", "Curral", "2026-12-20 08:00:00"))
+        self.assertEqual(self.db.brinco(self.NUMERADO)["cor"], "Amarelo")
+        s, = self.db.listar_sessoes()
+        self.assertEqual((s["nome"], s["modo"], s["inicio"], s["fim"]),
+                         ("Celular: Compra", "entrada", "2026-12-20 08:00:00", "2026-12-20 12:00:00"))
 
-    def test_situacao_nao_muda(self):
-        self.db.salvar_brinco(self.A, status="vendido")
-        self.importar(linha(self.A, lido="2099-01-01 08:00:00"))
-        self.assertEqual(self.db.brinco(self.A)["status"], "vendido")
-        self.assertEqual(self.leituras()[0]["resultado"], "inativo")
+    def test_saida(self):
+        self.no_estoque(self.A, "ativo", self.ANTES)
+        r = self.importar(sessao("saida", linha(self.A, motivo="vendido"), linha(self.B, "08:01:00", motivo="vendido")))
+        self.assertEqual((self.status(self.A), self.status(self.B)), ("vendido", None))
+        self.assertEqual((self.resultados(), r["sem_efeito"]), (["removido", "nao_cadastrado"], 1))
+        self.assertEqual(self.db.listar_sessoes()[0]["nome"], "Celular: Saída")
+
+    def test_conferencia_nao_muda_nada(self):
+        self.no_estoque(self.A, "vendido", self.ANTES)
+        r = self.importar(sessao("conferencia", linha(self.A), linha(self.B)))
+        self.assertEqual((self.resultados(), self.status(self.A), self.status(self.B), r["sem_efeito"]),
+                         (["inativo", "nao_cadastrado"], "vendido", None, 0))
+
+    def test_o_que_mudou_aqui_depois_da_leitura_vale(self):
+        self.no_estoque(self.A, "vendido", self.DEPOIS)
+        self.no_estoque(self.B, "ativo", self.DEPOIS)
+        r = self.importar(sessao("entrada", linha(self.A)), sessao("saida", linha(self.B)))
+        self.assertEqual((self.status(self.A), self.status(self.B), r["sem_efeito"]), ("vendido", "ativo", 2))
+
+    def test_leituras_de_sessoes_diferentes_na_ordem_do_campo(self):
+        """Entrou às 8h, saiu às 9h e voltou às 10h, com as sessões fora de ordem no arquivo."""
+        self.importar(sessao("saida", linha(self.A, "09:00:00", motivo="perdido"), inicio="2026-12-20 09:00:00"),
+                      sessao("entrada", linha(self.A, "08:00:00")),
+                      sessao("entrada", linha(self.A, "10:00:00"), inicio="2026-12-20 10:00:00"))
+        self.assertEqual(self.resultados(), ["adicionado", "removido", "readicionado"])
+
+    def test_dois_arquivos_seguidos(self):
+        """A data gravada é a do campo: a saída que chegou no segundo arquivo não parece antiga."""
+        self.importar(sessao("entrada", linha(self.A)))
+        self.importar(sessao("entrada", linha(self.A)),
+                      sessao("saida", linha(self.A, "08:30:00"), inicio="2026-12-20 08:30:00"))
+        self.assertEqual((self.status(self.A), self.resultados()), ("removido", ["adicionado", "removido"]))
+
+    def test_importar_de_novo_nao_muda_nada(self):
+        s = sessao("entrada", linha(self.A))
+        self.importar(s)
+        self.no_estoque(self.A, "vendido", self.DEPOIS)
+        self.assertEqual(self.importar(s)["sessoes"], 0)
+        self.assertEqual((self.status(self.A), len(self.resultados())), ("vendido", 1))
+
+    def test_brinco_num_animal_nao_sai_do_estoque(self):
+        R.identificar_animal(self.db, R.salvar_fazenda(self.db, "Boa Vista"), chip=self.A)
+        r = self.importar(sessao("saida", linha(self.A, "2099-01-01 08:00:00", motivo="vendido")))
+        self.assertEqual((self.status(self.A), self.resultados(), r["sem_efeito"]), ("aplicado", ["no_animal"], 1))
+
+    def test_relogio_do_celular_adiantado(self):
+        self.importar(sessao("entrada", linha(self.A, "2099-01-01 08:00:00")))
+        self.assertLess(self.db.brinco(self.A)["atualizado_em"], "2099")
 
     def test_sessao_aberta_continua_aberta(self):
-        aberta = self.db.nova_sessao("Entrada", modo="entrada")
-        self.importar(linha(self.A))
-        self.assertEqual(self.db.sessao_aberta()["id"], aberta)
+        for modo in ("entrada", "saida", "conferencia"):
+            with self.subTest(modo):
+                aberta = self.db.nova_sessao("Daqui", modo=modo)
+                self.importar(sessao(modo, linha(self.A)))
+                self.assertEqual(self.db.sessao_aberta()["id"], aberta)
+                self.assertEqual(self.db.leituras_sessao(aberta), [])
+                self.db.fechar_sessao(aberta)
 
     def test_linhas_ruins_sao_ignoradas(self):
-        self.assertEqual(self.importar(
+        r = self.importar(sessao(
+            "entrada",
             linha(self.A, bruto="UFDXB    901 025000111111*0000"),        # código não confere
             linha(self.A, bruto="901 025000222222"),                      # número diferente do da linha
-            linha(self.A, lido="22/12/2026"),
-            linha("123", bruto=""),
-            linha(self.B, bruto="")), (1, 4))                              # digitado: não há o que conferir
+            linha(self.A, "22/12/2026"),
+            linha(self.A, motivo="comido"),
+            linha("123", bruto=""), linha("V-BEGE-1"),
+            linha(self.B, bruto=""), linha(self.B)))                      # digitado, sem código; e repetido
+        self.assertEqual((r["brincos"], r["ignoradas"]), (1, 7))
         self.assertIsNone(self.db.brinco(self.A))
+
+    def test_sessao_sem_data_recusa_tudo(self):
+        with self.assertRaisesRegex(celular.ErroCelular, "sem data"):
+            self.importar(sessao("entrada", linha(self.A)), sessao("entrada", inicio=""))
+        self.assertIsNone(self.db.brinco(self.A))
+
+    def test_falha_no_meio_nao_muda_nada_e_ha_copia(self):
+        self.no_estoque(self.B, "ativo", self.ANTES)
+        with mock.patch.object(celular, "_importar_cadastros", side_effect=OSError("disco cheio")), self.assertRaises(OSError):
+            self.importar(sessao("entrada", linha(self.A)), sessao("saida", linha(self.B)))
+        self.assertEqual((self.status(self.A), self.status(self.B), self.db.listar_sessoes()), (None, "ativo", []))
+        copia, = os.listdir(os.path.join(self.pasta, celular.PASTA_DAS_COPIAS))
+        copiado = Banco(os.path.join(self.pasta, celular.PASTA_DAS_COPIAS, copia))
+        self.assertEqual(copiado.brinco(self.B)["status"], "ativo")
+        copiado.fechar()
+
+    def test_cadastro_editado_no_celular(self):
+        self.no_estoque(self.A, "ativo", self.ANTES, descricao="Mimosa", local="Sede")
+        self.importar(cadastros=[cadastro(self.A, numero_visual="12", local="Pasto 2"), cadastro(self.B, descricao="nova")])
+        a = self.db.brinco(self.A)
+        self.assertEqual((a["descricao"], a["numero_visual"], a["local"], a["atualizado_em"]),
+                         ("Mimosa", "12", "Pasto 2", "2026-12-20 09:00:00"))      # o vazio não apaga
+        self.assertIsNone(self.db.brinco(self.B))                                # só completa quem existe
+
+    def test_no_cadastro_vale_o_mais_recente(self):
+        self.no_estoque(self.A, "ativo", self.DEPOIS, descricao="do computador")
+        self.importar(cadastros=[cadastro(self.A, descricao="do celular", numero_visual="7")])
+        a = self.db.brinco(self.A)
+        self.assertEqual((a["descricao"], a["numero_visual"], a["atualizado_em"]), ("do computador", "7", self.DEPOIS))
+
+    def test_numero_do_brinco_numerado_nao_muda(self):
+        self.no_estoque(self.NUMERADO, "ativo", self.ANTES)
+        self.importar(cadastros=[cadastro(self.NUMERADO, numero_visual="999", observacao="riscado")])
+        b = self.db.brinco(self.NUMERADO)
+        self.assertEqual((b["numero_visual"], b["observacao"]), ("0123", "riscado"))
+
+    def test_o_celular_fica_sabendo_o_que_chegou(self):
+        self.db.nova_sessao("Daqui", modo="entrada")
+        self.importar(sessao("entrada", linha(self.A)))
+        ida = os.path.join(self.pasta, "ida.json")
+        self.assertEqual(celular.exportar_rebanho(self.db, ida), (0, 1))
+        with open(ida, encoding="utf-8") as f:
+            d = json.loads(json.load(f)["conteudo"])
+        self.assertEqual(d["sessoes_recebidas"], [{"modo": "entrada", "inicio": "2026-12-20 08:00:00"}])
+        self.assertEqual((d["brincos"][0]["tag"], d["brincos"][0]["status"], d["brincos"][0]["atualizado_em"]),
+                         (self.A, "ativo", "2026-12-20 08:00:00"))
 
     def test_planilha_do_celular_e_recusada(self):
         """Ela é só para o Excel: não tem verificação."""
@@ -125,7 +216,7 @@ class TestVerificacao(unittest.TestCase):
     def setUp(self):
         self.pasta = tempfile.mkdtemp()
         self.db = Banco(os.path.join(self.pasta, "c.db"))
-        self.caminho = gravar(os.path.join(self.pasta, "a.json"), [linha(self.A, descricao="São João")])
+        self.caminho = gravar(os.path.join(self.pasta, "a.json"), sessoes=[sessao("entrada", linha(self.A, lote="São João"))])
 
     def test_conta_igual_a_do_aplicativo(self):
         self.assertEqual(celular.verificacao("teste", 2, '{"nome":"São João"}'), "0eda766d4c5dc8d2ce0b37d520dc82d2820b419c65c1559107637ba0842a7fff")
@@ -152,7 +243,7 @@ class TestVerificacao(unittest.TestCase):
         with open(self.caminho, "w", encoding="utf-8-sig") as f:
             json.dump(envelope, f, indent=4, ensure_ascii=True)
         self.assertEqual(celular.importar(self.db, self.caminho)["brincos"], 1)
-        self.assertEqual(self.db.brinco(self.A)["descricao"], "São João")
+        self.assertEqual(self.db.brinco(self.A)["lote"], "São João")
 
 
 def chip_e_linha(tag):
@@ -177,8 +268,8 @@ class TestRebanhoNoCelular(ComPrograma):
                                              (self.C_, None, self.santa_rita, ""), (None, None, self.boa_vista, "J7")):
             R.identificar_animal(self.db, fazenda, chip=chip, visual=visual, marca_fogo=marca, lote="L1", categoria="Vaca")
 
-    def arquivo(self, *contagens, leituras=(), **outros):
-        return gravar(os.path.join(self.pasta, "volta.json"), leituras, contagens, **outros)
+    def arquivo(self, *contagens, **outros):
+        return gravar(os.path.join(self.pasta, "volta.json"), contagens, **outros)
 
     def contagem(self, *itens, **outros):
         return {"nome": "Balanço 2026", "fazenda": "boa vista", "lote": "L1", "responsavel": "Zé", "observacao": "chuva",
@@ -207,7 +298,7 @@ class TestRebanhoNoCelular(ComPrograma):
             item(C.CONTADO, self.A), item(C.OUTRA_FAZENDA, self.C_, "08:01:00", detalhe="consta em Santa Rita"),
             item(C.SEM_ANIMAL, self.SOLTO, "08:02:00"), item(C.CONTADO, marca_fogo="j7", hora="08:03:00"),
             item(C.FALTANDO, self.B, "09:00:00")))
-        self.assertEqual(r, {"brincos": 0, "contagens": 1, "ignoradas": 0})
+        self.assertEqual((r["contagens"], r["animais"], r["ignoradas"]), (1, 0, 0))
         c, = C.listar(self.db)
         self.assertEqual((c["fazenda"], c["responsavel"], c["observacao"], c["fim"]), ("Boa Vista", "Zé", "chuva", "2026-12-20 09:00:00"))
         self.assertEqual(C.resumo(self.db, c["id"]), {"esperados": 3, "contados": 2, "faltando": 1, "de_fora": 1, "sem_animal": 1})
@@ -232,8 +323,8 @@ class TestRebanhoNoCelular(ComPrograma):
 
     def test_fazenda_desconhecida_recusa_tudo(self):
         with self.assertRaisesRegex(ValueError, "Outra.*não está cadastrada"):
-            self.trazer(self.contagem(item(C.CONTADO, self.A)), self.contagem(fazenda="Outra"),
-                        leituras=[{**chip_e_linha(self.SOLTO), "lido_em": "2026-12-20 08:00:00", "alterado_em": "2026-12-20 08:00:00"}])
+            self.trazer(self.contagem(item(C.CONTADO, self.A)), self.contagem(fazenda="Outra", inicio="2026-12-20 10:00:00"),
+                        sessoes=[sessao("entrada", linha(self.SOLTO))])
         self.assertEqual(C.listar(self.db), [])
         self.assertIsNone(self.db.brinco(self.SOLTO))
 
@@ -250,15 +341,43 @@ class TestRebanhoNoCelular(ComPrograma):
         i, = C.itens(self.db, 1)
         self.assertEqual((i["animal_id"], i["resultado"]), (None, C.SEM_ANIMAL))
 
+    def test_contagem_feita_sem_ter_o_rebanho(self):
+        """O primeiro balanço, no campo: a fazenda e os animais nascem aqui na importação."""
+        c = self.contagem(item(C.CONTADO, self.SOLTO, novo=True), item(C.CONTADO, self.A, novo=True),
+                          item(C.CONTADO, visual="V-AZUL-7", novo=True), item(C.CONTADO, marca_fogo="K9", novo=True),
+                          fazenda="Nova", fazenda_nova=True, lote="Bezerros")
+        r = self.trazer(c)
+        self.assertEqual((r["contagens"], r["animais"], r["ignoradas"]), (1, 3, 0))    # o chip A já era de um animal
+        a = R.animal_do_brinco(self.db, self.SOLTO)
+        self.assertEqual((a["fazenda"], a["lote"], a["criado_em"]), ("Nova", "Bezerros", "2026-12-20 08:00:00"))
+        self.assertEqual([e["tipo"] for e in R.linha_do_tempo(self.db, a["id"])][::-1], [R.ENTRADA, R.IDENTIFICACAO, R.CONTAGEM])
+        self.assertEqual(self.db.brinco(self.SOLTO)["status"], "aplicado")
+        self.assertIn("3 animais cadastrados agora", self.app.paginas["celular"].dados()["resposta"]["detalhe"])
+        R.salvar_fazenda(self.db, "Outro nome", fazenda_id=a["fazenda_id"])
+        self.assertEqual(self.trazer(c)["animais"], 0)                                # mesmo renomeada, não repete
+        self.assertEqual(len(R.listar_fazendas(self.db)), 3)
+        self.assertTrue(self.db.verificar_integridade()["ok"])
+
+    def test_brinco_vendido_nao_vira_animal_novo(self):
+        self.db.salvar_brinco(self.SOLTO, status="vendido")
+        r = self.trazer(self.contagem(item(C.CONTADO, self.SOLTO, novo=True)))
+        i, = C.itens(self.db, 1)
+        self.assertEqual((r["animais"], r["sem_efeito"], i["resultado"]), (0, 1, C.SEM_ANIMAL))
+        self.assertIn("vendido", i["detalhe"])
+        self.assertEqual(self.app.paginas["celular"].dados()["resposta"]["cor"], "repetido")
+
     def test_arquivos_errados(self):
         ida = os.path.join(self.pasta, "ida.json")
         celular.exportar_rebanho(self.db, ida)
         cortado = os.path.join(self.pasta, "cortado.json")
         with open(cortado, "w", encoding="utf-8") as f:
             f.write('{"formato": "cel')
-        for caminho, frase in ((ida, "vai para o celular"), (cortado, "incompleto"), (self.arquivo(versao=3), "mais novo")):
+        for caminho, frase in ((ida, "vai para o celular"), (cortado, "incompleto")):
             with self.subTest(frase), self.assertRaisesRegex(ValueError, frase):
                 self.pedir("app.trazer_do_celular", caminho=caminho)
+        for versao, frase in ((celular.VERSAO - 1, "versão antiga"), (celular.VERSAO + 1, "mais novo")):
+            with self.subTest(frase), self.assertRaisesRegex(ValueError, frase):
+                self.trazer(versao=versao)
 
     def test_tela_do_arquivo_corrompido(self):
         """A recusa toma a tela, nada é gravado, e o próximo arquivo bom limpa a recusa."""
