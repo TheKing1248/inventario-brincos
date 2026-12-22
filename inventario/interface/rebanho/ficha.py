@@ -24,19 +24,19 @@ def abrir(app, animal_id):
     win = tk.Toplevel(app.root)
     win.title(f"Animal nº {animal_id}")
     win.transient(app.root)
-    win.geometry("1040x640")
+    win.geometry("1060x650")
     win.minsize(860, 520)
-    topo = ttk.Frame(win, padding=(14, 12, 14, 4))
+    topo = ttk.Frame(win, padding=(24, 20, 24, 4))
     topo.pack(fill="x")
-    lbl_titulo = ttk.Label(topo, font=("Helvetica", 18, "bold"))
+    lbl_titulo = ttk.Label(topo, font=tema.fonte(22, "bold"))
     lbl_titulo.pack(anchor="w")
-    lbl_onde = ttk.Label(topo, font=("Helvetica", 13))
+    lbl_onde = ttk.Label(topo, style="Discreto.TLabel")
     lbl_onde.pack(anchor="w")
 
-    corpo = ttk.Frame(win, padding=(14, 6, 14, 12))
+    corpo = ttk.Frame(win, padding=(24, 10, 24, 20))
     corpo.pack(fill="both", expand=True)
-    dados = ttk.LabelFrame(corpo, text=" Dados do animal ", padding=10)
-    dados.pack(side="left", fill="y", padx=(0, 12))
+    dados = ttk.Frame(corpo)
+    dados.pack(side="left", fill="y", padx=(0, 24))
     campos = {}
     for i, (chave, rotulo) in enumerate(CAMPOS):
         ttk.Label(dados, text=rotulo).grid(row=i, column=0, sticky="w", pady=3, padx=(0, 8))
@@ -54,7 +54,7 @@ def abrir(app, animal_id):
         campos[chave] = w
     lbl_aviso = tk.Label(dados, text="", anchor="w", justify="left", wraplength=280)
     lbl_aviso.grid(row=len(CAMPOS), column=0, columnspan=2, sticky="we", pady=(6, 0))
-    ttk.Label(dados, text="A fazenda só muda pela aba Transferir.\nCada correção fica anotada no histórico.",
+    ttk.Label(dados, text="A fazenda só muda em Transferir.\nCada correção fica anotada no histórico.",
               style="Discreto.TLabel", justify="left").grid(row=len(CAMPOS) + 2, column=0, columnspan=2, sticky="w",
                                                             pady=(6, 0))
 
@@ -128,8 +128,8 @@ def abrir(app, animal_id):
 
     botoes = ttk.Frame(dados)
     botoes.grid(row=len(CAMPOS) + 1, column=0, columnspan=2, sticky="e", pady=(8, 0))
-    ttk.Button(botoes, text="Fechar (Esc)", command=fechar).pack(side="right")
-    ttk.Button(botoes, text="Salvar correções", command=salvar).pack(side="right", padx=6)
+    ttk.Button(botoes, text="Salvar correções", command=salvar, style="Principal.TButton").pack(side="right")
+    ttk.Button(botoes, text="Fechar", command=fechar).pack(side="right", padx=8)
     win.bind("<Escape>", fechar)
     win.protocol("WM_DELETE_WINDOW", fechar)
     win.campos, win.salvar, win.fechar = campos, salvar, fechar                         # para os testes

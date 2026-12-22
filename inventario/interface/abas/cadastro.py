@@ -1,56 +1,63 @@
-"""Aba "Cadastro": todos os brincos, com busca, edição, exclusão, importação e exportação."""
+"""Página "Brincos": todos os brincos, com busca, edição, exclusão, importação e exportação."""
 
 import logging
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from inventario.identificacao import TIPOS, formatar
+from inventario.identificacao import formatar
 from inventario.interface import tema
+from inventario.interface.componentes import Acoes, Cabecalho, Segmentos
 from inventario.interface.util import data_br, pedir_arquivo_csv
 from inventario.armazenamento.planilhas import exportar_csv, importar_cadastro
 
 log = logging.getLogger("inventario.app")
 
 
+SITUACOES = {"ativo": "Em estoque", "aplicado": "Num animal", "removido": "Removido", "vendido": "Vendido",
+             "morto": "Morto", "perdido": "Perdido"}
+
+
 class AbaCadastro(ttk.Frame):
-    titulo = "Cadastro"
+    titulo = "Brincos"
 
     def __init__(self, pai, app):
-        super().__init__(pai, padding=8)
+        super().__init__(pai, padding=(tema.ESPACO, 20))
         self.app = app
-        self._resumo = ("", "")
+        self._resumo = ""
 
-        # 1ª linha: filtros à esquerda, totais à direita
+        cab = Cabecalho(self, "Brincos", "Busque pelo número, ou passe o bastão para ver o brinco. Aqui a leitura não "
+                                         "muda o estoque.")
+        mais = ttk.Menubutton(cab.acoes, text="Planilha", takefocus=0)
+        menu = tk.Menu(mais, tearoff=False)
+        menu.add_command(label="Exportar todos (CSV, abre no Excel)…", command=self.exportar)
+        menu.add_command(label="Importar de uma planilha CSV…", command=self.importar)
+        mais["menu"] = menu
+        cab.acoes.juntar(mais)
+        cab.acoes.botao("Adicionar brincos", lambda: app.abrir("entrada"), "Principal.TButton")
+
         filtros = ttk.Frame(self)
-        filtros.pack(fill="x", pady=(0, 6))
-        ttk.Label(filtros, text="Buscar:").pack(side="left")
+        filtros.pack(fill="x", pady=(0, 12))
         self.var_busca = tk.StringVar()
         self.var_busca.trace_add("write", lambda *_: self.atualizar())
-        ttk.Entry(filtros, textvariable=self.var_busca, width=24).pack(side="left", padx=(4, 12))
-        ttk.Label(filtros, text="Tipo:").pack(side="left")
-        self.cb_tipo = ttk.Combobox(filtros, width=20, state="readonly", values=["Todos"] + list(TIPOS.values()))
-        self.cb_tipo.set("Todos")
-        self.cb_tipo.bind("<<ComboboxSelected>>", lambda e: self.atualizar())
-        self.cb_tipo.pack(side="left", padx=4)
-        self.lbl_total = ttk.Label(filtros, style="Discreto.TLabel")
-        self.lbl_total.pack(side="right")
+        ttk.Label(filtros, text="Buscar").pack(side="left", padx=(0, 8))
+        self.ent_busca = ttk.Entry(filtros, textvariable=self.var_busca, width=24, font=tema.fonte(15))
+        self.ent_busca.pack(side="left", padx=(0, 16))
+        self.ent_busca.bind("<Escape>", lambda e: self.var_busca.set(""))
+        self.situacao = Segmentos(filtros, (("todos", "Todos"), ("ativo", "Em estoque"), ("aplicado", "Em animais"),
+                                            ("fora", "Fora")), ao_mudar=self.atualizar)
+        self.situacao.pack(side="left")
 
-        # 2ª linha: o que fazer com os brincos (esquerda) e planilhas (direita)
-        acoes = ttk.Frame(self)
-        acoes.pack(fill="x", pady=(0, 6))
-        ttk.Button(acoes, text="➕ Inserir brincos", command=app.cadastro_rapido).pack(side="left")
-        self.bt_editar = ttk.Button(acoes, text="Editar", command=self.editar)
-        self.bt_editar.pack(side="left", padx=(6, 0))
-        self.bt_excluir = ttk.Button(acoes, text="Excluir", command=self.excluir)
-        self.bt_excluir.pack(side="left", padx=(6, 0))
-        ttk.Button(acoes, text="Selecionar todos", command=self.selecionar_todos).pack(side="left", padx=(18, 0))
-        ttk.Button(acoes, text="Limpar seleção", command=lambda: self.tv.selection_set(())).pack(side="left", padx=(6, 0))
-        ttk.Button(acoes, text="Exportar CSV", command=self.exportar).pack(side="right")
-        ttk.Button(acoes, text="Importar CSV", command=self.importar).pack(side="right", padx=6)
+        linha = ttk.Frame(self)
+        linha.pack(fill="x", pady=(0, 6))
+        self.lbl_total = ttk.Label(linha, style="Discreto.TLabel")
+        self.lbl_total.pack(side="left", pady=6)
+        self.acoes = Acoes(linha)               # só aparecem com brincos selecionados
+        self.acoes.pack(side="right")
+        self.bt_editar = self.acoes.botao("Editar", self.editar, visivel=False)
+        self.bt_excluir = self.acoes.botao("Excluir", self.excluir, visivel=False)
 
-        self.tv = tema.criar_tabela(self, ("Brinco", "Tipo", "Cor", "Nº visual", "Descrição", "Lote", "Local",
-                                           "Situação", "Última leitura"),
-                                    (150, 60, 75, 75, 170, 70, 90, 75, 125), selecao="extended")
+        self.tv = tema.criar_tabela(self, ("Brinco", "Situação", "Lote", "Local", "Descrição", "Última leitura"),
+                                    (200, 110, 110, 120, 200, 140), selecao="extended")
         self.tv.bind("<Double-1>", lambda e: self.editar())
         self.tv.bind("<Return>", lambda e: self.editar())
         self.tv.bind("<<TreeviewSelect>>", lambda e: self._selecao_mudou())
@@ -59,17 +66,36 @@ class AbaCadastro(ttk.Frame):
         self._selecao_mudou()
 
     # ------------------------- conteúdo -------------------------
+    def focar(self):
+        self.ent_busca.focus_set()
+
     def atualizar(self):
-        tipo = next((k for k, v in TIPOS.items() if v == self.cb_tipo.get()), "")
-        brincos = self.app.db.listar_brincos(self.var_busca.get(), tipo)
+        filtro = self.situacao.get()
+        brincos = [b for b in self.app.db.listar_brincos(self.var_busca.get())
+                   if filtro in ("todos", b["status"]) or (filtro == "fora" and b["status"] not in ("ativo", "aplicado"))]
         tema.preencher(self.tv, [
-            (b["tag"],
-             (formatar(b["tag"]), "Visual" if b["tipo"] == "visual" else "Chip", b["cor"], b["numero_visual"],
-              b["descricao"], b["lote"], b["local"], b["status"], data_br(b["ultima_leitura"])),
-             () if b["status"] == "ativo" else ("aviso",))
+            (b["tag"], (formatar(b["tag"]), SITUACOES.get(b["status"], b["status"]), b["lote"], b["local"],
+                        self._descricao(b), data_br(b["ultima_leitura"])),
+             () if b["status"] == "ativo" else ("apagado",))
             for b in brincos])
-        self._resumo = (f"{len(brincos)} brinco(s) na lista", f"{self.app.db.em_estoque()} em estoque")
+        self._resumo = f"{len(brincos)} brinco(s)  ·  {self.app.db.em_estoque()} em estoque"
         self._selecao_mudou()
+
+    @staticmethod
+    def _descricao(b):
+        """Num brinco com chip, o número gravado (se houver) aparece junto da descrição."""
+        numero = f"nº {b['numero_visual']}" if b["tipo"] != "visual" and b["numero_visual"] else ""
+        return "  ·  ".join(p for p in (numero, b["descricao"]) if p)
+
+    def consultar(self, tag):
+        """Mostra só esse brinco na lista. Devolve se ele está cadastrado."""
+        self.situacao.set("todos")
+        self.var_busca.set(tag)
+        if self.tv.exists(tag):
+            self.tv.selection_set(tag)
+            return True
+        self.lbl_total.config(text=f"O chip {formatar(tag)} não está cadastrado.")
+        return False
 
     # ------------------------- seleção -------------------------
     def selecionados(self):
@@ -81,12 +107,10 @@ class AbaCadastro(ttk.Frame):
 
     def _selecao_mudou(self):
         n = len(self.tv.selection())
-        partes = [self._resumo[0], f"{n} selecionado(s)" if n else "Shift ou Cmd+clique marcam vários",
-                  self._resumo[1]]
-        self.lbl_total.config(text="  ·  ".join(partes))
-        self.bt_editar.state(["!disabled"] if n == 1 else ["disabled"])
-        self.bt_excluir.state(["!disabled"] if n else ["disabled"])
+        self.lbl_total.config(text=self._resumo + (f"  ·  {n} selecionado(s)" if n else ""))
         self.bt_excluir.config(text=f"Excluir {n} selecionados" if n > 1 else "Excluir")
+        self.acoes.mostrar(self.bt_editar, n == 1)
+        self.acoes.mostrar(self.bt_excluir, n > 0)
 
     # ------------------------- ações -------------------------
     def editar(self):

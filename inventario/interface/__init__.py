@@ -1,9 +1,12 @@
 """Interface gráfica (Tkinter).
 
-    janela_principal.py  janela e coordenação (bastão, modos, painel da última leitura)
-    abas/                as abas da parte de baixo (leituras, cadastro, conferência, sessões, monitor)
-    dialogos/            janelas auxiliares (editar brinco, escolher bastão, lidos fora do estoque,
-                         banco de dados e backup, modo debug)
+    janela_principal.py  janela e coordenação (bastão, páginas, sessões)
+    lateral.py           barra lateral: uma linha por tarefa
+    componentes.py       peças usadas em várias telas (cabeçalho, botões, cores, faixa da leitura)
+    abas/                páginas do Estoque (entrada/saída/conferência, brincos, resultado, sessões, monitor)
+    rebanho/             páginas do Rebanho (identificar, transferir, contagem, animais, fazendas) e a ficha
+    dialogos/            janelas auxiliares (editar brinco, vários em sequência, escolher bastão, lidos
+                         fora do estoque, backup e banco de dados, relatórios, modo debug)
     tema.py              cores, sons, textos dos modos e resultados, tabela padrão
     util.py              funções pequenas usadas em vários lugares
 """

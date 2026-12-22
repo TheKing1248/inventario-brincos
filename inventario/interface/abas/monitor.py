@@ -1,19 +1,21 @@
-"""Aba "Monitor do bastão": as linhas de texto que o bastão envia e o estado da conexão."""
+"""Página "Monitor do bastão": as linhas de texto que o bastão envia e o estado da conexão."""
 
 import time
 import tkinter as tk
 from tkinter import ttk
+
+from inventario.interface import tema
+from inventario.interface.componentes import Cabecalho
 
 
 class AbaMonitor(ttk.Frame):
     titulo = "Monitor do bastão"
 
     def __init__(self, pai, app):
-        super().__init__(pai, padding=8)
-        ttk.Label(self, text="Tudo o que o bastão envia aparece aqui. "
-                             "Para ver ainda mais detalhes, ligue o Modo debug (menu Opções).",
-                  style="Discreto.TLabel").pack(anchor="w", pady=(0, 6))
-        self.txt = tk.Text(self, height=10, font=("Menlo", 12), state="disabled")
+        super().__init__(pai, padding=(tema.ESPACO, 20))
+        Cabecalho(self, "Monitor do bastão", "O texto que o bastão envia, como ele chega. Serve para achar defeito.")
+        self.txt = tk.Text(self, height=10, font=("Menlo", 12), state="disabled", bg=tema.PAPEL, relief="flat",
+                           padx=12, pady=10)
         self.txt.pack(fill="both", expand=True)
 
     def escrever(self, texto):

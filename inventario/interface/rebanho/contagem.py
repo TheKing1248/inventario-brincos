@@ -1,9 +1,9 @@
-"""Aba "Contagem": o balanço do rebanho.
+"""Página "Contagem": o balanço do rebanho.
 
 Escolhe-se a fazenda, o lote e as informações da contagem uma vez; depois é só passar o bastão nos
 animais. A tela mostra ao vivo quantos foram contados, quantos faltam e quem apareceu sem ser
 esperado. As regras ficam em inventario/contagem.py. Uma contagem em andamento sobrevive ao
-fechamento do programa: ao voltar a esta aba, ela continua de onde parou.
+fechamento do programa: ao voltar a esta página, ela continua de onde parou.
 """
 
 import logging
@@ -14,8 +14,9 @@ from inventario import contagem as C
 from inventario import identificacao as ID
 from inventario import rebanho as R
 from inventario.interface import tema
+from inventario.interface.componentes import (Acoes, Cabecalho, Resultado, Segmentos, em_maiusculas, ligar_desfazer,
+                                              ligar_enter)
 from inventario.interface.dialogos import relatorios
-from inventario.interface.dialogos.cadastro_rapido import em_maiusculas
 from inventario.interface.rebanho import ficha
 from inventario.interface.rebanho.fazendas import nomes_e_ids
 from inventario.interface.util import data_br
@@ -23,6 +24,7 @@ from inventario.interface.util import data_br
 log = logging.getLogger("inventario.app")
 
 FAZENDA_INTEIRA = "(fazenda inteira)"
+LISTAS = (("contados", "Contados"), ("faltando", "Faltando"), ("fora", "Fora do esperado"))
 # resultado: (cor da faixa, som, estilo da linha, texto)
 RESULTADOS = {
     C.CONTADO: (tema.COR_OK, "ok", "ok", "CONTADO"),
@@ -37,87 +39,100 @@ class AbaContagem(ttk.Frame):
     titulo = "Contagem"
 
     def __init__(self, pai, app):
-        super().__init__(pai, padding=10)
+        super().__init__(pai, padding=(tema.ESPACO, 20))
         self.app = app
         self.contagem_id = None
         self.feitos = []                    # ids dos itens gravados agora, o mais novo primeiro (para o Cmd+Z)
+        self.finalizada = None              # contagem que acabou de ser finalizada (para "Ver relatório")
         self._ids_fazendas = {}
+        self.cab = Cabecalho(self, "Contagem")
+        self.bt_relatorio = self.cab.acoes.botao("Ver relatório", lambda: relatorios.gerar_contagem(
+            self.app, self.finalizada, abrir_depois=True), visivel=False)
+        self.bt_anteriores = self.cab.acoes.botao("Contagens anteriores", self.abrir_anteriores)
+        self.bt_principal = self.cab.acoes.botao("Finalizar contagem", self.iniciar_ou_finalizar, "Principal.TButton")
 
-        # ---- o que está sendo contado ----
-        q = ttk.LabelFrame(self, text=" O que vai ser contado ", padding=(10, 6))
-        q.pack(fill="x")
-        l1 = ttk.Frame(q)
-        l1.pack(fill="x")
-        ttk.Label(l1, text="Fazenda:", font=("Helvetica", 13, "bold")).pack(side="left")
-        self.cb_fazenda = ttk.Combobox(l1, width=16, state="readonly")
-        self.cb_fazenda.pack(side="left", padx=(4, 12))
+        # ---- antes de começar: o que vai ser contado ----
+        q = self.quadro_inicio = ttk.Frame(self)
+        campos = {}
+        for linha, (nome, rotulo) in enumerate((("fazenda", "Fazenda"), ("lote", "Lote"), ("nome", "Nome da contagem"),
+                                                ("responsavel", "Responsável"), ("obs", "Observações"))):
+            lbl = ttk.Label(q, text=rotulo)
+            lbl.grid(row=linha, column=0, sticky="w", pady=6, padx=(0, 20))
+            w = (ttk.Combobox(q, width=30, font=tema.fonte(15)) if nome in ("fazenda", "lote") else ttk.Entry(q, width=44))
+            w.grid(row=linha, column=1, sticky="w", pady=6)
+            campos[nome] = (lbl, w)
+        self.cb_fazenda, self.cb_lote, self.ent_nome, self.ent_responsavel, self.ent_obs = (w for _l, w in campos.values())
+        self.var_obs = tk.StringVar()           # as observações podem mudar durante a contagem: mesmo texto, dois campos
+        self.ent_obs.config(textvariable=self.var_obs)
+        self.cb_fazenda.config(state="readonly")
         self.cb_fazenda.bind("<<ComboboxSelected>>", lambda e: self._fazenda_mudou())
-        ttk.Label(l1, text="Lote:").pack(side="left")
-        self.cb_lote = ttk.Combobox(l1, width=14)
-        self.cb_lote.pack(side="left", padx=(4, 12))
-        ttk.Label(l1, text="Nome:").pack(side="left")
-        self.ent_nome = ttk.Entry(l1, width=14)
-        self.ent_nome.pack(side="left", padx=(4, 12))
-        ttk.Label(l1, text="Responsável:").pack(side="left")
-        self.ent_responsavel = ttk.Entry(l1, width=10)
-        self.ent_responsavel.pack(side="left", padx=(4, 0), fill="x", expand=True)
-        l2 = ttk.Frame(q)
-        l2.pack(fill="x", pady=(6, 0))
-        ttk.Label(l2, text="Observações:").pack(side="left")
-        self.bt_anteriores = ttk.Button(l2, text="Contagens anteriores…", command=self.abrir_anteriores)
-        self.bt_anteriores.pack(side="right")
-        self.bt_principal = ttk.Button(l2, text="▶ Iniciar contagem", command=self.iniciar_ou_finalizar)
-        self.bt_principal.pack(side="right", padx=6)
-        self.ent_obs = ttk.Entry(l2)
-        self.ent_obs.pack(side="left", fill="x", expand=True, padx=(4, 6))
-        self.ent_obs.bind("<FocusOut>", lambda e: self._guardar_observacao())
+        self._opcionais = [w for nome in ("nome", "responsavel", "obs") for w in campos[nome]]
+        self.bt_opcionais = ttk.Button(q, text="Pôr nome, responsável e observações", style="Link.TButton",
+                                       command=self._mostrar_opcionais, takefocus=0)
+        self.bt_opcionais.grid(row=5, column=1, sticky="w")
+        self.bt_iniciar = ttk.Button(q, text="Iniciar contagem", style="Principal.TButton", command=self.iniciar)
+        self.bt_iniciar.grid(row=6, column=1, sticky="w", pady=(16, 0))
+        for w in self._opcionais:
+            w.grid_remove()
 
-        # ---- o placar e a leitura ----
-        self.lbl_placar = ttk.Label(self, anchor="w", font=("Helvetica", 22, "bold"))
-        self.lbl_placar.pack(fill="x", pady=(10, 4))
-        linha = ttk.Frame(self)
+        self.lbl_resultado = Resultado(self)
+        # ---- durante a contagem: o placar, o campo e as listas ----
+        q = self.quadro_andamento = ttk.Frame(self)
+        self.lbl_placar = ttk.Label(q, anchor="w", font=tema.fonte(30, "bold"))
+        self.lbl_placar.pack(fill="x", pady=(0, 12))
+        linha = ttk.Frame(q)
         linha.pack(fill="x")
-        ttk.Label(linha, text="Passe o bastão nos animais. Sem bastão: digite o chip, o número do brinco ou a marca "
-                              "de fogo e Enter:").pack(side="left")
+        ttk.Label(linha, text="Sem bastão, digite o chip, o brinco ou a marca de fogo:").pack(side="left", padx=(0, 10))
         self.var_texto = tk.StringVar()
         em_maiusculas(self.var_texto)
-        self.ent = ttk.Entry(linha, textvariable=self.var_texto, font=("Helvetica", 16, "bold"), width=16)
-        self.ent.pack(side="left", padx=(8, 0))
-        self.lbl_resultado = tk.Label(self, anchor="w", padx=12, pady=8, fg="white", bg=tema.COR_NEUTRA,
-                                      font=("Helvetica", 15, "bold"))
-        self.lbl_resultado.pack(fill="x", pady=(6, 4))
+        self.ent = ttk.Entry(linha, textvariable=self.var_texto, font=tema.fonte(18, "bold"), width=18)
+        self.ent.pack(side="left")
 
-        # ---- as listas ----
-        rodape = ttk.Frame(self)
-        rodape.pack(fill="x", side="bottom", pady=(6, 0))
-        self.bt_apagar = ttk.Button(rodape, text="Apagar última leitura (Cmd+Z)", command=lambda: self.apagar(ultimo=True))
-        self.bt_apagar.pack(side="left")
-        self.bt_apagar_sel = ttk.Button(rodape, text="Apagar selecionada", command=self.apagar)
-        self.bt_apagar_sel.pack(side="left", padx=6)
-        ttk.Button(rodape, text="Abrir ficha", command=self.abrir_ficha).pack(side="left")
-        self.bt_trazer = ttk.Button(rodape, text="Trazer os de fora para cá…", command=self.trazer_de_fora)
-        self.bt_trazer.pack(side="right")
-        self.listas = ttk.Notebook(self)
-        self.listas.pack(fill="both", expand=True)
-        q_lidos, q_faltando, q_fora = (ttk.Frame(self.listas) for _ in range(3))
-        for quadro, nome in ((q_lidos, "Contados"), (q_faltando, "Faltando"), (q_fora, "Fora do esperado")):
-            self.listas.add(quadro, text=nome)
-        self.tv_lidos = tema.criar_tabela(q_lidos, ("Animal", "Sexo", "Raça", "Categoria", "Lote", "Lido em"),
-                                          (330, 60, 100, 95, 110, 125))
-        self.tv_faltando = tema.criar_tabela(q_faltando, ("Animal", "Sexo", "Raça", "Categoria", "Lote", "Pasto"),
-                                             (330, 60, 100, 95, 110, 125))
-        self.tv_fora = tema.criar_tabela(q_fora, ("Animal ou chip", "Situação", "Detalhe", "Lido em"),
-                                         (300, 130, 250, 125))
-        for tv in (self.tv_lidos, self.tv_faltando, self.tv_fora):
+        cab = ttk.Frame(q)
+        cab.pack(fill="x", pady=(18, 8))
+        self.listas = Segmentos(cab, LISTAS, ao_mudar=self._mostrar_lista)
+        self.listas.pack(side="left")
+        self.acoes = Acoes(cab)
+        self.acoes.pack(side="right")
+        self.bt_trazer = self.acoes.botao("Trazer os de fora para cá…", self.trazer_de_fora, visivel=False)
+        self.bt_ficha = self.acoes.botao("Abrir ficha", self.abrir_ficha, visivel=False)
+        self.bt_apagar = self.acoes.botao("Apagar última", self.apagar, visivel=False)
+        rodape = ttk.Frame(q)
+        rodape.pack(fill="x", side="bottom", pady=(10, 0))
+        ttk.Label(rodape, text="Observações", style="Discreto.TLabel").pack(side="left", padx=(0, 8))
+        obs = ttk.Entry(rodape, textvariable=self.var_obs)
+        obs.pack(side="left", fill="x", expand=True)
+        obs.bind("<FocusOut>", lambda e: self._guardar_observacao())
+        self.quadros = {chave: ttk.Frame(q) for chave, _r in LISTAS}
+        self.tv_lidos = tema.criar_tabela(self.quadros["contados"], ("Animal", "Categoria", "Lote", "Lido em"),
+                                          (420, 120, 120, 150))
+        self.tv_faltando = tema.criar_tabela(self.quadros["faltando"], ("Animal", "Categoria", "Lote", "Pasto"),
+                                             (420, 120, 120, 150))
+        self.tv_fora = tema.criar_tabela(self.quadros["fora"], ("Animal ou chip", "Situação", "Detalhe", "Lido em"),
+                                         (320, 140, 230, 140))
+        self.tabelas = {"contados": self.tv_lidos, "faltando": self.tv_faltando, "fora": self.tv_fora}
+        for tv in self.tabelas.values():
             tv.bind("<Double-1>", lambda e: self.abrir_ficha())
+            tv.bind("<<TreeviewSelect>>", lambda e: self._botoes_da_lista())
 
-        for tecla in ("<Return>", "<KP_Enter>"):
-            self.ent.bind(tecla, self.digitado)
+        ligar_enter(self.ent, self.digitado)
         for campo in (self.ent, self.tv_lidos, self.tv_fora):
-            for tecla in ("<Command-z>", "<Control-z>"):
-                campo.bind(tecla, lambda e: (self.apagar(ultimo=True), "break")[1])
+            ligar_desfazer(campo, lambda: self.apagar(ultimo=True))
         self.ent_nome.insert(0, C.nome_sugerido())
-        self._mostrar(tema.COR_NEUTRA, "Escolha a fazenda e o lote e clique em Iniciar contagem.")
+        self._mostrar_lista()
+        self._mostrar(tema.COR_NEUTRA, "")
+        self._montar_estado()
+
+    def _mostrar_opcionais(self):
+        self.bt_opcionais.grid_remove()
+        for w in self._opcionais:
+            w.grid()
+
+    def _mostrar_lista(self):
+        for chave, quadro in self.quadros.items():
+            quadro.pack_forget()
+        self.quadros[self.listas.get()].pack(fill="both", expand=True)
+        self._botoes_da_lista()
 
     # ------------------------- estado da tela -------------------------
     def atualizar(self):
@@ -135,13 +150,14 @@ class AbaContagem(ttk.Frame):
         if self.contagem_id is None and self.cb_fazenda.get() not in self._ids_fazendas:
             self.cb_fazenda.set(nomes[0] if len(nomes) == 1 else "")
         self._fazenda_mudou(manter=True)
-        self._travar_campos()
+        self._montar_estado()
         self._redesenhar()
 
     def focar(self):
         (self.ent if self.contagem_id else self.cb_fazenda).focus_set()
 
     def _preencher_campos(self, c):
+        self.finalizada = None
         self.cb_fazenda.set(c["fazenda"] or "")
         self.cb_lote.set(c["lote"] or FAZENDA_INTEIRA)
         for campo, valor in ((self.ent_nome, c["nome"]), (self.ent_responsavel, c["responsavel"]),
@@ -157,55 +173,68 @@ class AbaContagem(ttk.Frame):
         if not manter or not self.cb_lote.get():
             self.cb_lote.set(FAZENDA_INTEIRA)
 
-    def _travar_campos(self):
-        """Com a contagem em andamento, fazenda, lote, nome e responsável não mudam; só as observações."""
+    def _montar_estado(self):
+        """Antes: só a escolha do que contar. Durante: só o placar, o campo e as listas."""
         andando = self.contagem_id is not None
-        self.cb_fazenda.config(state="disabled" if andando else "readonly")
-        for campo in (self.cb_lote, self.ent_nome, self.ent_responsavel):
-            campo.config(state="disabled" if andando else "normal")
-        self.ent.config(state="normal" if andando else "disabled")
-        self.bt_principal.config(text="■ Finalizar contagem" if andando else "▶ Iniciar contagem")
-        self.bt_anteriores.state(["disabled"] if andando else ["!disabled"])
+        c = C.contagem(self.app.db, self.contagem_id) if andando else None
+        self.cab.mudar("Contagem", f"{c['fazenda']}{', lote ' + c['lote'] if c['lote'] else ' (fazenda inteira)'}  ·  "
+                                   f"{c['nome']}" if andando else "Escolha a fazenda e passe o bastão nos animais.")
+        for quadro in (self.quadro_inicio, self.quadro_andamento, self.lbl_resultado):
+            quadro.pack_forget()
+        if andando:
+            self.lbl_resultado.pack(fill="x", pady=(0, 16))
+            self.quadro_andamento.pack(fill="both", expand=True)
+        else:
+            if self.lbl_resultado.cget("text"):
+                self.lbl_resultado.pack(fill="x", pady=(0, 16))
+            self.quadro_inicio.pack(fill="x", pady=(8, 0))
+        self.cab.acoes.mostrar(self.bt_principal, andando)
+        self.cab.acoes.mostrar(self.bt_anteriores, not andando)
+        self.cab.acoes.mostrar(self.bt_relatorio, not andando and self.finalizada is not None)
+
+    def _botoes_da_lista(self):
+        """Só os botões que servem para a lista aberta e a linha marcada."""
+        chave = self.listas.get()
+        sel = self.tabelas[chave].selection()
+        apagavel = bool(sel) and chave != "faltando"
+        self.bt_apagar.config(text="Apagar selecionada" if apagavel else "Apagar última")
+        self.acoes.mostrar(self.bt_apagar, apagavel or bool(self.feitos))
+        self.acoes.mostrar(self.bt_ficha, bool(sel))
+        self.acoes.mostrar(self.bt_trazer, chave == "fora" and self.contagem_id is not None
+                           and C.resumo(self.app.db, self.contagem_id)["de_fora"] > 0)
 
     def _mostrar(self, cor, texto, som=None):
-        self.lbl_resultado.config(bg=cor, text=texto)
+        self.lbl_resultado.mostrar(cor, texto)
+        if texto and not self.lbl_resultado.winfo_manager():
+            self.lbl_resultado.pack(fill="x", pady=(0, 16), after=self.cab)
         if som:
             self.app.som(som)
 
     def _redesenhar(self):
         db, cid = self.app.db, self.contagem_id
         if cid is None:
-            self.lbl_placar.config(text="Nenhuma contagem em andamento", foreground=tema.COR_DISCRETA)
-            for tv in (self.tv_lidos, self.tv_faltando, self.tv_fora):
+            for tv in self.tabelas.values():
                 tema.preencher(tv, [])
-            for i, nome in enumerate(("Contados", "Faltando", "Fora do esperado")):
-                self.listas.tab(i, text=nome)
-            for b in (self.bt_apagar, self.bt_apagar_sel, self.bt_trazer):
-                b.state(["disabled"])
             return
         r = C.resumo(db, cid)
         self.lbl_placar.config(
-            foreground=tema.COR_OK if r["esperados"] and not r["faltando"] else "",
-            text=f"{r['contados']} contados de {r['esperados']}   ·   faltam {r['faltando']}"
+            foreground=tema.COR_OK if r["esperados"] and not r["faltando"] else tema.TEXTO,
+            text=f"{r['contados']} de {r['esperados']}   ·   faltam {r['faltando']}"
                  + (f"   ·   {r['de_fora']} de fora" if r["de_fora"] else "")
                  + (f"   ·   {r['sem_animal']} sem animal" if r["sem_animal"] else ""))
         lidos = C.itens(db, cid)
-        sexo = lambda x: R.SEXOS.get(x["sexo"], "")
         tema.preencher(self.tv_lidos, [
-            (f"i{i['id']}", (C.texto_do_item(i), sexo(i), i["raca"], i["categoria"], i["lote"], data_br(i["lido_em"])),
+            (f"i{i['id']}", (C.texto_do_item(i), i["categoria"], i["lote"], data_br(i["lido_em"])),
              ("ok",)) for i in lidos if i["resultado"] == C.CONTADO])
         tema.preencher(self.tv_fora, [
             (f"i{i['id']}", (C.texto_do_item(i), C.DESCRICOES[i["resultado"]], i["detalhe"], data_br(i["lido_em"])),
              (RESULTADOS[i["resultado"]][2],)) for i in lidos if i["resultado"] != C.CONTADO])
         tema.preencher(self.tv_faltando, [
-            (f"a{a['id']}", (R.resumo(a), sexo(a), a["raca"], a["categoria"], a["lote"], a["pasto"]), ("falta",))
+            (f"a{a['id']}", (R.resumo(a), a["categoria"], a["lote"], a["pasto"]), ())
             for a in C.faltando(db, cid)])
-        self.listas.tab(0, text=f"Contados ({r['contados']})")
-        self.listas.tab(1, text=f"Faltando ({r['faltando']})")
-        self.listas.tab(2, text=f"Fora do esperado ({r['de_fora'] + r['sem_animal']})")
-        self.bt_apagar.state(["!disabled"] if self.feitos else ["disabled"])
-        self.bt_apagar_sel.state(["!disabled"] if lidos else ["disabled"])
-        self.bt_trazer.state(["!disabled"] if r["de_fora"] else ["disabled"])
+        for chave, n in (("contados", r["contados"]), ("faltando", r["faltando"]), ("fora", r["de_fora"] + r["sem_animal"])):
+            self.listas.rotulo(chave, f"{dict(LISTAS)[chave]} ({n})")
+        self._botoes_da_lista()
 
     def _guardar_observacao(self):
         if self.contagem_id is not None:
@@ -225,12 +254,15 @@ class AbaContagem(ttk.Frame):
             self._mostrar(tema.COR_ERRO, str(e), "erro")
             return None
         self.feitos = []
+        self.finalizada = None
+        self.listas.set("contados")
+        self._mostrar_lista()
         c = C.contagem(self.app.db, self.contagem_id)
         esperados = C.resumo(self.app.db, self.contagem_id)["esperados"]
         self._mostrar(tema.COR_NOVO, f"Contagem iniciada: {c['fazenda']}"
                                      + (f", lote {c['lote']}" if c["lote"] else " (fazenda inteira)")
                                      + f". {esperados} animal(is) esperado(s). Passe o bastão.", "novo")
-        self._travar_campos()
+        self._montar_estado()
         self._redesenhar()
         self.ent.focus_set()
         return self.contagem_id
@@ -248,12 +280,13 @@ class AbaContagem(ttk.Frame):
         c = C.contagem(self.app.db, cid)
         self.contagem_id = None
         self.feitos = []
-        self._travar_campos()
+        self._montar_estado()
         self._redesenhar()
         self._mostrar(tema.COR_SAIDA, f"Contagem “{c['nome']}” finalizada: {totais['contados']} contados de "
                                       f"{totais['esperados']}, {totais['faltando']} faltando.", "ok")
-        if self.app._perguntar_relatorio("Emitir o relatório desta contagem?",
-                                         f"“{c['nome']}”: {totais['contados']} contados, {totais['faltando']} faltando."):
+        self.finalizada = cid
+        self._montar_estado()
+        if not relatorios.opcao(self.app, "confirmar_relatorio"):       # sem perguntar: emite sozinho
             try:
                 relatorios.gerar_contagem(self.app, cid)
             except Exception:
@@ -263,7 +296,7 @@ class AbaContagem(ttk.Frame):
     # ------------------------- leituras -------------------------
     def chip_lido(self, tag):
         if self.contagem_id is None:
-            self._mostrar(tema.COR_ERRO, "Nenhuma contagem em andamento. Escolha a fazenda e clique em Iniciar contagem.",
+            self._mostrar(tema.COR_ERRO, "Nenhuma contagem em andamento. Escolha a fazenda e clique em Iniciar.",
                           "erro")
             return None
         try:
@@ -312,15 +345,15 @@ class AbaContagem(ttk.Frame):
         return resultado
 
     def _item_selecionado(self):
-        for tv in (self.tv_lidos, self.tv_fora):
-            if self.listas.index("current") == self.listas.index(tv.master.master) and tv.selection():
-                return int(tv.selection()[0][1:])
-        return None
+        sel = self.tabelas[self.listas.get()].selection()
+        return int(sel[0][1:]) if sel and sel[0].startswith("i") else None
 
     def apagar(self, ultimo=False):
         if self.contagem_id is None:
             return
-        item_id = (self.feitos[0] if self.feitos else None) if ultimo else self._item_selecionado()
+        item_id = None if ultimo else self._item_selecionado()
+        if item_id is None and self.feitos:
+            item_id = self.feitos[0]
         if item_id is None:
             return
         C.desfazer_item(self.app.db, item_id)
@@ -345,7 +378,7 @@ class AbaContagem(ttk.Frame):
         return trazidos
 
     def abrir_ficha(self):
-        atual = (self.tv_lidos, self.tv_faltando, self.tv_fora)[self.listas.index("current")]
+        atual = self.tabelas[self.listas.get()]
         sel = atual.selection()
         if not sel:
             return
@@ -368,8 +401,8 @@ def contagens_anteriores(app):
     win = tk.Toplevel(app.root)
     win.title("Contagens anteriores")
     win.transient(app.root)
-    win.geometry("940x420")
-    frm = ttk.Frame(win, padding=12)
+    win.geometry("980x460")
+    frm = ttk.Frame(win, padding=20)
     frm.pack(fill="both", expand=True)
     botoes = ttk.Frame(frm)
     botoes.pack(fill="x", side="bottom", pady=(8, 0))
@@ -388,8 +421,8 @@ def contagens_anteriores(app):
         sel = tv.selection()
         return relatorios.gerar_contagem(app, int(sel[0])) if sel else None
 
-    ttk.Button(botoes, text="Fechar (Esc)", command=fechar).pack(side="right")
-    ttk.Button(botoes, text="Emitir o relatório da selecionada", command=relatorio).pack(side="right", padx=6)
+    ttk.Button(botoes, text="Fechar", command=fechar).pack(side="right")
+    ttk.Button(botoes, text="Ver relatório da selecionada", style="Principal.TButton", command=relatorio).pack(side="right", padx=6)
     tv.bind("<Double-1>", lambda e: relatorio())
     win.bind("<Escape>", fechar)
     win.protocol("WM_DELETE_WINDOW", fechar)

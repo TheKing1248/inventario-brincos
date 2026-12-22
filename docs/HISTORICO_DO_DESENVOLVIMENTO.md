@@ -398,3 +398,36 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 - relatório próprio da contagem e uma janela de contagens anteriores.
 
 **Medido:** com um rebanho de 3.000 animais e um lote de 2.000, gravar uma leitura leva menos de 1 ms e recalcular a tela, 44 ms.
+
+## 33. Interface refeita (para a versão 3.0.0)
+
+**Pedido:** refazer toda a interface. A aparência antiga não era o principal: o problema era não ser prática, com muita informação desnecessária. Só as telas; o que o programa faz por trás e os dados ficam como estão.
+
+**O que não mudou:** as regras (`estoque.py`, `rebanho.py`, `contagem.py`), o banco (`armazenamento/`), a comunicação com o bastão e os relatórios. O banco e a configuração da 2.1.0 abrem sem conversão.
+
+**A ideia:** cada tarefa é uma linha numa barra lateral, e tudo o que ela precisa está numa tela só. Saíram a barra de módulos, as abas, a escolha de modo e as linhas de botões. O que não é do dia a dia foi para "Mais opções…". Um botão só aparece quando serve.
+
+**O que mudou no uso:**
+- Entrada, Saída e Conferência digitam brinco sem chip na própria tela. A janela "Digitar brincos" deixou de existir, e a leitura do bastão não abre mais janela;
+- 15 dígitos digitados são reconhecidos como chip, sem alternar com F2;
+- olhar outro modo não encerra a sessão; ela é finalizada na primeira leitura do outro modo;
+- em Brincos e em Sessões anteriores, o bastão só consulta. Antes, a leitura feita ali mudava o estoque;
+- finalizar não pergunta do relatório: há o botão **Ver relatório**. A conferência termina na página Resultado, com um botão para resolver os lidos fora do estoque;
+- "Continuar a anterior" vale para o modo que está na tela, e dois cliques numa sessão antiga só a mostram;
+- em Identificar, os dados que se repetem ficam recolhidos numa linha;
+- a contagem não perde animal lido com uma ficha aberta;
+- o programa abre direto na última tela, e só pergunta algo se caiu no meio de uma sessão ou se o banco tem problema.
+
+**O que deixou de existir:** o cadastro rápido, que cadastrava brincos sem sessão (agora os brincos entram pela tela Entrada), e a opção de fazer backup *antes* de começar (o backup manual e o automático ao fechar continuam).
+
+**Itens da auditoria da 2.1.0 atendidos no caminho:** E-01 (a parte da interface), E-02, E-03 (sessões e relatório), E-04 a E-11 e R-01 (contagem). Da B-03, só a parte do redesenho: a cada leitura se redesenha apenas a página que está na tela.
+
+**Como foi conferido:** 117 testes (2 só rodam no macOS); um banco e uma configuração criados pela 2.1.0 e abertos pela interface nova; processo morto com `kill -9` e sessão retomada; todas as telas fotografadas em 1180×760 e no tamanho mínimo.
+
+**Falta conferir:** tudo isso foi feito em Linux. Falta abrir no Mac, com o bastão real, antes de gerar a versão. As imagens da documentação usam dados de exemplo.
+
+**Para gerar a versão, no Mac:**
+
+```bash
+.venv/bin/python ferramentas/nova_versao.py grande "Interface refeita: barra lateral por tarefa, digitação na própria tela e menos perguntas"
+```

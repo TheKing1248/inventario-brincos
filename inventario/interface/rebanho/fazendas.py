@@ -1,27 +1,25 @@
-"""Aba "Fazendas" e a janelinha para cadastrar ou alterar uma fazenda."""
+"""Página "Fazendas" e a janelinha para cadastrar ou alterar uma fazenda."""
 
 import tkinter as tk
 from tkinter import ttk
 
 from inventario import rebanho as R
 from inventario.interface import tema
+from inventario.interface.componentes import Cabecalho
 
 
 class AbaFazendas(ttk.Frame):
     titulo = "Fazendas"
 
     def __init__(self, pai, app):
-        super().__init__(pai, padding=8)
+        super().__init__(pai, padding=(tema.ESPACO, 20))
         self.app = app
-        barra = ttk.Frame(self)
-        barra.pack(fill="x", pady=(0, 6))
-        ttk.Button(barra, text="➕ Nova fazenda", command=self.nova).pack(side="left")
-        self.bt_editar = ttk.Button(barra, text="Editar", command=self.editar)
-        self.bt_editar.pack(side="left", padx=6)
-        ttk.Label(barra, text="Um animal muda de fazenda pela aba Transferir, e a mudança fica no histórico dele.",
-                  style="Discreto.TLabel").pack(side="left", padx=10)
-        self.tv = tema.criar_tabela(self, ("Fazenda", "Município", "Animais no rebanho", "Observação"),
-                                    (260, 200, 140, 360))
+        cab = Cabecalho(self, "Fazendas", "Para mudar um animal de fazenda, use Transferir.")
+        cab.acoes.botao("Voltar para Animais", lambda: app.abrir("animais"))
+        self.bt_editar = cab.acoes.botao("Editar", self.editar, visivel=False)
+        cab.acoes.botao("Nova fazenda", self.nova, "Principal.TButton")
+        self.tv = tema.criar_tabela(self, ("Fazenda", "Município", "Animais", "Observação"), (240, 200, 100, 360))
+        self.tv.bind("<<TreeviewSelect>>", lambda e: cab.acoes.mostrar(self.bt_editar, bool(self.tv.selection())))
         self.tv.bind("<Double-1>", lambda e: self.editar())
 
     def atualizar(self):
@@ -47,7 +45,7 @@ def editar_fazenda(app, fazenda_id=None, ao_salvar=None):
     win.title("Fazenda" if f else "Nova fazenda")
     win.transient(app.root)
     win.resizable(False, False)
-    frm = ttk.Frame(win, padding=16)
+    frm = ttk.Frame(win, padding=24)
     frm.pack()
     campos = {}
     for i, (chave, rotulo) in enumerate((("nome", "Nome da fazenda"), ("municipio", "Município"),
@@ -78,15 +76,14 @@ def editar_fazenda(app, fazenda_id=None, ao_salvar=None):
 
     botoes = ttk.Frame(frm)
     botoes.grid(row=4, column=0, columnspan=2, sticky="e", pady=(10, 0))
-    ttk.Button(botoes, text="Cancelar", command=fechar).pack(side="right")
-    ttk.Button(botoes, text="Salvar (Enter)", command=salvar).pack(side="right", padx=6)
+    ttk.Button(botoes, text="Salvar", style="Principal.TButton", command=salvar).pack(side="right")
+    ttk.Button(botoes, text="Cancelar", command=fechar).pack(side="right", padx=8)
     for tecla in ("<Return>", "<KP_Enter>"):
         win.bind(tecla, salvar)
     win.bind("<Escape>", fechar)
     win.protocol("WM_DELETE_WINDOW", fechar)
     win.salvar, win.campos, win.fechar = salvar, campos, fechar      # para os testes
-    campos["nome"].focus_set()
-    app.ativar_janela(win)
+    app.ativar_janela(win, campos["nome"])
     return win
 
 

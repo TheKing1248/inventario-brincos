@@ -93,7 +93,7 @@ class TestRecuperacao(unittest.TestCase):
             self.assertEqual(app.sessao_id, sid)
             self.assertEqual(app.var_modo.get(), "saida")
             self.assertEqual(app.cb_motivo.get(), "vendido")
-            self.assertIn("retomada", app.painel.lbl_info.cget("text"))
+            self.assertIn("retomada", app.painel.lbl_tag.cget("text"))
             self.assertEqual(app.db.sessao(sid)["interrupcoes"], 1)
             app._ultimo_evento = ("", 0)
             app.registrar_tag("901025000000003", "FDXB", "x")          # continua de onde parou
@@ -119,6 +119,7 @@ class TestRecuperacao(unittest.TestCase):
         pasta_rel = tempfile.mkdtemp()
         prep.config["pasta_relatorios"] = pasta_rel
         prep.config["abrir_relatorio"] = False
+        prep.config["confirmar_relatorio"] = False
         root, app = self.abrir(prep)
         try:
             root.after(0, lambda: None)
@@ -142,15 +143,14 @@ class TestRecuperacao(unittest.TestCase):
             tela = TelaInicial(root, recebido.append)
             for _ in range(80):
                 root.update()
-                if hasattr(tela, "var_acao"):
+                if hasattr(tela, "bt_retomar"):
                     break
                 root.after(50)
             textos = " ".join(str(w.cget("text")) for w in _todos(tela) if "text" in w.keys())
             self.assertIn("fechado inesperadamente", textos)
             self.assertIn("2 brinco(s) lido(s)", textos)
             self.assertIn("Retomar a sessão", textos)
-            self.assertEqual(tela.var_modo.get(), "saida")
-            tela._comecar()
+            tela.bt_retomar.invoke()
             self.assertEqual(recebido[0].interrupcao["sessao"]["id"], sid)
             self.assertEqual(recebido[0].acao_interrupcao, "retomar")
             recebido[0].db.fechar()
@@ -160,8 +160,7 @@ class TestRecuperacao(unittest.TestCase):
     def test_janela_grava_marcador(self):
         root, app = self.abrir(preparar_sem_tela())
         try:
-            app.var_modo.set("saida")
-            app.trocar_modo()
+            app.abrir("saida")
             app.cb_motivo.set("morto")
             app.salvar_config()
             app._ultimo_evento = ("", 0)

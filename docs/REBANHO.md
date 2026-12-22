@@ -1,9 +1,9 @@
 # Módulo Rebanho
 
-O programa tem dois módulos, escolhidos na barra do alto da janela:
+O programa tem duas partes, que aparecem como dois grupos na barra lateral:
 
-- **🏷 Estoque de brincos:** entrada, saída e conferência dos brincos (o que existia até a versão 1.6).
-- **🐄 Rebanho:** os animais. Cada brinco aplicado representa um animal.
+- **Estoque de brincos:** entrada, saída e conferência dos brincos (o que existia até a versão 1.6).
+- **Rebanho:** os animais, com as telas Identificar, Transferir, Contagem e Animais. Cada brinco aplicado representa um animal.
 
 Este documento descreve o módulo Rebanho: a ideia, as telas, as regras e o banco de dados. As regras ficam em `inventario/rebanho.py` e as telas em `inventario/interface/rebanho/`.
 
@@ -38,16 +38,18 @@ A ficha mostra também **as fazendas por onde o animal passou**, com a data de c
 
 ## 3. As telas
 
-### Identificar animais (a tela de campo)
+### Identificar (a tela de campo)
+
+![Tela Identificar](imagens/identificar.png)
 
 Feita para o curral: letras grandes, só bastão e teclado.
 
 1. **Leia o chip** com o bastão. O campo do chip é preenchido sozinho e o cursor vai para o número.
 2. **Digite o número** do brinco numerado. As **setas** trocam a cor.
-3. **Enter** passa para a **marca de fogo**; digite e dê **Enter** de novo para gravar. Com a opção "usar marca de fogo" desmarcada, o primeiro Enter já grava.
+3. **Enter** passa para a **marca de fogo**; digite e dê **Enter** de novo para gravar. Com a opção "Os animais têm marca de fogo" desmarcada, o primeiro Enter já grava.
 4. A tela esvazia os três campos e fica pronta para o próximo animal.
 
-- **Valem para os próximos:** fazenda, pasto, lote, nascimento, sexo, raça, categoria e origem ficam com o valor do animal anterior, e são lembrados ao reabrir o programa.
+- **Dados que se repetem:** fazenda, pasto, lote, nascimento, sexo, raça, categoria e origem são preenchidos uma vez e valem para todos os próximos animais, mesmo depois de reabrir o programa. Preenchidos, eles se recolhem numa linha só; clique em **Alterar** para mudar.
 - **Brinco fora do estoque:** se o brinco não está cadastrado, ele é cadastrado na hora e a tela avisa.
 - **Brinco que não pode ser usado:** um brinco que consta como vendido, perdido, etc. é recusado, com o motivo.
 - **Brinco que já está num animal:** a tela avisa em qual animal e não cria outro.
@@ -65,19 +67,21 @@ Feita para o curral: letras grandes, só bastão e teclado.
 Escolha a **fazenda de destino** (e o pasto, se quiser) uma vez. Depois, cada animal lido com o bastão é transferido. Sem bastão, digite o chip, o número do brinco ou a marca de fogo e dê Enter.
 
 - Animal que já está no destino: a tela avisa e nada muda.
-- Número que serve para mais de um animal (a mesma numeração em cores diferentes): a tela pede o chip, ou a transferência pela aba Animais.
+- Número que serve para mais de um animal (a mesma numeração em cores diferentes): a tela pede o chip, ou a transferência pela tela Animais.
 - `Cmd+Z` desfaz a última transferência. Só a última de cada animal pode ser desfeita.
 
 ### Contagem (balanço do rebanho)
 
+![Tela Contagem](imagens/contagem.png)
+
 Serve para contar o gado, por exemplo no balanço de fim de ano. É a conferência do estoque, só que de animais.
 
-1. Escolha a **fazenda** e o **lote** (ou "fazenda inteira"). Se quiser, dê um nome à contagem, informe o responsável e escreva observações.
-2. Clique em **▶ Iniciar contagem**. A tela mostra quantos animais são esperados ali.
+1. Escolha a **fazenda** e o **lote** (ou "fazenda inteira"). Se quiser, clique em **Pôr nome, responsável e observações**.
+2. Clique em **Iniciar contagem**. A tela mostra quantos animais são esperados ali.
 3. **Passe o bastão nos animais.** Não é preciso tocar no computador. Sem bastão, digite o chip, o número do brinco ou a marca de fogo e dê Enter.
-4. Clique em **■ Finalizar contagem**. Se ainda faltar animal, o programa pede confirmação.
+4. Clique em **Finalizar contagem**. Se ainda faltar animal, o programa pede confirmação.
 
-O placar grande mostra ao vivo: contados, esperados, quantos faltam, quantos vieram de fora e quantos chips não têm animal. Cada leitura responde com uma cor e um som:
+O placar grande mostra ao vivo os contados, os esperados, quantos faltam e quantos vieram de fora. Cada leitura responde com uma cor e um som:
 
 | Resposta | Significado |
 |---|---|
@@ -92,9 +96,9 @@ As três listas, abaixo, mudam a cada leitura: **Contados**, **Faltando** e **Fo
 - **Trazer os de fora para cá…:** os animais lidos que constavam em outra fazenda ou outro lote passam a constar aqui. Os de outra fazenda são transferidos, com registro no histórico, e passam a valer como contados.
 - **Apagar:** `Cmd+Z` apaga a última leitura; *Apagar selecionada* apaga a da linha marcada.
 - **Observações:** podem ser alteradas durante a contagem. Fazenda, lote, nome e responsável ficam travados até finalizar.
-- **Se o programa fechar no meio:** cada leitura já está gravada. Ao voltar à aba, a contagem continua de onde parou. Só pode haver uma contagem em andamento.
-- **Ao finalizar:** quem faltou e os totais ficam gravados. O resultado de uma contagem antiga não muda quando o rebanho mudar depois. O programa pergunta se deve emitir o **relatório da contagem**, com os faltantes, os de fora e os contados.
-- **Contagens anteriores…:** lista as contagens feitas e emite de novo o relatório de qualquer uma.
+- **Se o programa fechar no meio:** cada leitura já está gravada. Ao voltar à tela, a contagem continua de onde parou. Só pode haver uma contagem em andamento.
+- **Ao finalizar:** quem faltou e os totais ficam gravados. O resultado de uma contagem antiga não muda quando o rebanho mudar depois. O botão **Ver relatório** emite o **relatório da contagem**, com os faltantes, os de fora e os contados.
+- **Contagens anteriores:** lista as contagens feitas e emite de novo o relatório de qualquer uma.
 
 Só entram na conta dos esperados os animais que já foram identificados no módulo Rebanho. Um animal que nunca foi cadastrado aparece como "chip sem animal".
 
@@ -102,11 +106,11 @@ Só entram na conta dos esperados os animais que já foram identificados no mód
 
 A lista do rebanho, com busca (chip, número, marca de fogo, raça, lote, pasto) e filtro por fazenda. Dá para abrir a ficha (duplo clique), transferir vários animais selecionados de uma vez e exportar a lista para planilha.
 
-Com esta aba ou a aba Fazendas na tela, ler um chip abre a ficha do animal.
+Com esta tela ou a de Fazendas aberta, ler um chip abre a ficha do animal.
 
 ### Fazendas
 
-Cadastro das fazendas (nome, município, observação) e quantos animais cada uma tem.
+Fica no botão **Fazendas** da tela Animais. Cadastro das fazendas (nome, município, observação) e quantos animais cada uma tem.
 
 ### Ficha do animal
 

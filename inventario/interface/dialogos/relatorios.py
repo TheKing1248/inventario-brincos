@@ -52,16 +52,33 @@ def abrir(app):
     win.title("Relatórios")
     win.transient(app.root)
     win.resizable(False, False)
-    frm = ttk.Frame(win, padding=16)
+    frm = ttk.Frame(win, padding=24)
     frm.pack()
-    ttk.Label(frm, text="Relatórios em HTML: abrem no navegador e podem ser impressos ou salvos em PDF.",
-              font=("Helvetica", 13, "bold")).pack(anchor="w")
 
+    def rel_sessao():
+        sid = app.sessao_id or app.aba_conferencia.sessao_id or (app.sessoes_do_uso or [None])[-1]
+        if not sid:
+            messagebox.showinfo("Sem sessão", "Nenhuma sessão aberta ou feita neste uso do programa. As antigas estão "
+                                              "em Mais opções → Sessões anteriores.", parent=win)
+            return
+        gerar_sessao(app, sid, abrir_depois=True)
+
+    def rel_geral():
+        gerar_geral(app, app.db.verificar_integridade(), abrir_depois=True)
+
+    ttk.Label(frm, text="Relatórios", style="Titulo.TLabel").pack(anchor="w")
+    ttk.Label(frm, text="Abrem no navegador. De lá dá para imprimir ou salvar em PDF.",
+              style="Discreto.TLabel").pack(anchor="w", pady=(2, 16))
+    ttk.Button(frm, text="Situação geral: totais e todos os brincos", command=rel_geral,
+               style="Principal.TButton").pack(fill="x")
+    ttk.Button(frm, text="Última sessão", command=rel_sessao).pack(fill="x", pady=(8, 0))
+
+    ttk.Label(frm, text="Automáticos", style="Secao.TLabel").pack(anchor="w", pady=(24, 4))
     variaveis = {}
-    for chave, texto in (("relatorio_sessao_auto", "Oferecer relatório ao finalizar cada sessão (o que foi feito)"),
-                         ("relatorio_geral_auto", "Oferecer relatório ao fechar o programa (situação geral e todos os brincos)"),
-                         ("confirmar_relatorio", "Perguntar antes de emitir (desmarcado: emite sem perguntar)"),
-                         ("abrir_relatorio", "Abrir o relatório no navegador assim que for gerado")):
+    for chave, texto in (("relatorio_sessao_auto", "Relatório ao finalizar cada sessão"),
+                         ("relatorio_geral_auto", "Relatório da situação geral ao fechar o programa"),
+                         ("confirmar_relatorio", "Só emitir quando eu pedir (desmarcado: emite sozinho)"),
+                         ("abrir_relatorio", "Abrir no navegador assim que for gerado")):
         variaveis[chave] = tk.BooleanVar(value=opcao(app, chave))
 
         def mudou(c=chave):
@@ -69,46 +86,24 @@ def abrir(app):
             app.config.salvar()
         ttk.Checkbutton(frm, text=texto, variable=variaveis[chave], command=mudou).pack(anchor="w", pady=2)
 
-    ttk.Label(frm, text="Pasta dos relatórios:").pack(anchor="w", pady=(12, 0))
-    ent = ttk.Entry(frm, width=80, font=("Menlo", 11))
-    ent.pack(anchor="w", pady=4)
-
-    def mostrar():
-        ent.config(state="normal")
-        ent.delete(0, "end")
-        ent.insert(0, pasta(app))
-        ent.config(state="readonly")
-
     def escolher():
         p = filedialog.askdirectory(title="Pasta dos relatórios", parent=win, initialdir=pasta(app))
         if p:
             app.config["pasta_relatorios"] = p
             app.config.salvar()
-            mostrar()
+            lbl_pasta.config(text=pasta(app))
 
     def abrir_pasta():
         os.makedirs(pasta(app), exist_ok=True)
         abrir_no_finder(pasta(app), selecionar=False)
 
-    def rel_sessao():
-        sid = app.sessao_id or app.aba_conferencia.sessao_id or (app.sessoes_do_uso or [None])[-1]
-        if not sid:
-            messagebox.showinfo("Sem sessão", "Nenhuma sessão aberta ou feita neste uso do programa.", parent=win)
-            return
-        gerar_sessao(app, sid, abrir_depois=True)
-
-    def rel_geral():
-        gerar_geral(app, app.db.verificar_integridade(), abrir_depois=True)
-
+    ttk.Label(frm, text="Onde ficam", style="Secao.TLabel").pack(anchor="w", pady=(24, 4))
+    lbl_pasta = ttk.Label(frm, text=pasta(app), style="Discreto.TLabel", wraplength=440)
+    lbl_pasta.pack(anchor="w")
     linha = ttk.Frame(frm)
-    linha.pack(fill="x")
-    ttk.Button(linha, text="Escolher pasta…", command=escolher).pack(side="left")
-    ttk.Button(linha, text="Abrir pasta", command=abrir_pasta).pack(side="left", padx=6)
-    gerar = ttk.LabelFrame(frm, text=" Gerar agora ", padding=10)
-    gerar.pack(fill="x", pady=(14, 0))
-    ttk.Button(gerar, text="📄 Relatório da sessão atual / última", command=rel_sessao).pack(side="left")
-    ttk.Button(gerar, text="📊 Relatório da situação geral", command=rel_geral).pack(side="left", padx=6)
-    ttk.Button(frm, text="Fechar", command=win.destroy).pack(anchor="e", pady=(12, 0))
+    linha.pack(fill="x", pady=(10, 0))
+    ttk.Button(linha, text="Abrir pasta", command=abrir_pasta).pack(side="left")
+    ttk.Button(linha, text="Mudar pasta…", command=escolher).pack(side="left", padx=8)
+    ttk.Button(linha, text="Fechar", command=win.destroy).pack(side="right")
     win.bind("<Escape>", lambda e: win.destroy())
-    mostrar()
     app.ativar_janela(win)

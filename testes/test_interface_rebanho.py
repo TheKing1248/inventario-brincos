@@ -36,7 +36,7 @@ class TestInterfaceRebanho(unittest.TestCase):
         self.santa_rita = R.salvar_fazenda(self.db, "Santa Rita")
         for tag in (CHIP, CHIP2, "V-AMARELO-R08"):
             self.db.salvar_brinco(tag, status="ativo")
-        self.app.mostrar_modulo("rebanho")
+        self.app.abrir("identificar")
         self.mod = self.app.area_rebanho
         self.tela = self.mod.aba_identificar
         self.tela.cb_fazenda.set("Boa Vista")
@@ -51,27 +51,44 @@ class TestInterfaceRebanho(unittest.TestCase):
         self.app.leitura_do_bastao(tag, "FDXB", tag)
         self.root.update()
 
-    def test_barra_de_modulos_troca_a_tela_e_o_destino_do_bastao(self):
+    def test_barra_lateral_troca_a_tela_e_o_destino_do_bastao(self):
         app = self.app
-        self.assertEqual((app.modulo, app.area_rebanho.winfo_manager(), app.area_estoque.winfo_manager()),
+        self.assertEqual((app.modulo, self.tela.winfo_manager(), app.tela_estoque.winfo_manager()),
                          ("rebanho", "pack", ""))
-        self.assertEqual(app.config["modulo"], "rebanho")
+        self.assertEqual(app.config["pagina"], "identificar")
         self.bastao(CHIP)
         self.assertEqual(self.db.contagens()[1], 0, "no Rebanho, a leitura não vira leitura de estoque")
         self.assertEqual(self.tela.var_chip.get(), "901 025000000001")
-        self.assertIsNone(app._janela_digitar, "a janela de digitar brincos não abre")
-
-        app.mostrar_modulo("estoque")
-        self.assertEqual((app.area_rebanho.winfo_manager(), app.area_estoque.winfo_manager()), ("", "pack"))
-        self.assertTrue(set(app.botoes_modulo) == {"estoque", "rebanho"})
-        self.assertTrue(self.root.bind("<Command-Key-2>"))
-        app.var_modo.set("entrada")
-        app.trocar_modo()
+        app.abrir("entrada")
+        self.assertEqual((self.tela.winfo_manager(), app.tela_estoque.winfo_manager()), ("", "pack"))
+        self.assertTrue(self.root.bind("<Command-Key-8>"))
         app._ultimo_evento = ("", 0)
         app.leitura_do_bastao(CHIP2, "FDXB", CHIP2)
         self.assertEqual(self.db.contagens()[1], 1, "no Estoque, a leitura é registrada na sessão")
-        app.mostrar_modulo("rebanho")
-        self.assertFalse(app._janela_digitar.aberta, "trocar de módulo fecha a janela de digitar brincos")
+
+    def test_dados_que_se_repetem_ficam_recolhidos(self):
+        tela = self.tela
+        self.assertTrue(tela.quadro_fixos.winfo_manager(), "sem fazenda guardada, os campos já vêm abertos")
+        tela.cb_raca.set("Nelore")
+        self.bastao(CHIP)
+        tela.gravar()
+        self.assertFalse(tela.quadro_fixos.winfo_manager(), "depois de gravar, viram uma linha de resumo")
+        self.assertIn("Boa Vista", tela.lbl_fixos.cget("text"))
+        self.assertIn("Nelore", tela.lbl_fixos.cget("text"))
+        tela.var_pedir_marca.set(False)
+        tela._mostrar_marca()
+        self.assertFalse(tela.ent_marca.winfo_manager())
+
+    def test_contagem_nao_perde_animal_com_a_ficha_aberta(self):
+        aid = R.identificar_animal(self.db, self.boa_vista, chip=CHIP)["animal_id"]
+        self.app.abrir("contagem")
+        aba = self.mod.aba_contagem
+        aba.cb_fazenda.set("Boa Vista")
+        cid = aba.iniciar()
+        win = ficha.abrir(self.app, aid)
+        self.bastao(CHIP)
+        self.assertEqual(C.resumo(self.db, cid)["contados"], 1)
+        win.fechar()
 
     def test_identificar_animal_com_bastao_e_teclado(self):
         tela = self.tela
@@ -95,12 +112,12 @@ class TestInterfaceRebanho(unittest.TestCase):
         self.assertIn("GRAVADO", tela.lbl_resultado.cget("text"))
         self.assertEqual((tela.var_chip.get(), tela.var_numero.get(), tela.var_marca.get()), ("", "", ""))
         self.assertEqual(len(tela.tv.get_children()), 1)
-        self.assertIn("1 agora  ·  1 no rebanho", tela.lbl_contador.cget("text"))
+        self.assertIn("Gravados agora: 1  ·  1 no rebanho", tela.lbl_contador.cget("text"))
         self.assertEqual(self.app.config["rebanho_raca"], "Nelore", "os campos fixos ficam guardados")
 
         # sem marca de fogo, o Enter no número já grava; a seta troca a cor; brinco novo é cadastrado
         tela.var_pedir_marca.set(False)
-        tela._seta(1)
+        tela.cores.passo(1)
         self.assertEqual(tela.cor, "Azul")
         tela.var_numero.set("15")
         tela._enter("numero")
@@ -155,7 +172,7 @@ class TestInterfaceRebanho(unittest.TestCase):
     def test_transferir_lendo_em_sequencia_e_desfazer(self):
         R.identificar_animal(self.db, self.boa_vista, chip=CHIP, visual="V-AMARELO-R08")
         R.identificar_animal(self.db, self.boa_vista, chip=CHIP2, marca_fogo="47")
-        self.mod.abas.select(self.mod.aba_transferir)
+        self.app.abrir("transferir")
         self.root.update()
         aba = self.mod.aba_transferir
         self.bastao(CHIP)                           # sem destino escolhido
@@ -184,7 +201,7 @@ class TestInterfaceRebanho(unittest.TestCase):
     def test_lista_de_animais_busca_e_transferencia_dos_selecionados(self):
         R.identificar_animal(self.db, self.boa_vista, chip=CHIP, raca="Nelore")
         R.identificar_animal(self.db, self.santa_rita, marca_fogo="47", raca="Angus")
-        self.mod.abas.select(self.mod.aba_animais)
+        self.app.abrir("animais")
         self.root.update()
         aba = self.mod.aba_animais
         self.assertEqual(len(aba.tv.get_children()), 2)
@@ -208,7 +225,7 @@ class TestInterfaceRebanho(unittest.TestCase):
         for n, fazenda, lote in ((1, self.boa_vista, "L1"), (2, self.boa_vista, "L1"), (3, self.boa_vista, "L2"),
                                  (4, self.santa_rita, "L1")):
             R.identificar_animal(self.db, fazenda, chip=f"90102500000001{n}", lote=lote, marca_fogo=f"M{n}")
-        self.mod.abas.select(self.mod.aba_contagem)
+        self.app.abrir("contagem")
         self.root.update()
         aba = self.mod.aba_contagem
         self.bastao("901025000000011")              # sem contagem aberta
@@ -222,8 +239,8 @@ class TestInterfaceRebanho(unittest.TestCase):
         aba.ent_responsavel.insert(0, "Zé")
         aba.ent_obs.insert(0, "curral novo")
         cid = aba.iniciar_ou_finalizar()
-        self.assertEqual(aba.lbl_placar.cget("text"), "0 contados de 2   ·   faltam 2")
-        self.assertEqual(str(aba.cb_fazenda.cget("state")), "disabled", "com a contagem andando, a fazenda não muda")
+        self.assertEqual(aba.lbl_placar.cget("text"), "0 de 2   ·   faltam 2")
+        self.assertFalse(aba.quadro_inicio.winfo_manager(), "com a contagem andando, a fazenda não muda")
 
         self.bastao("901025000000011")
         self.assertIn("CONTADO: nº 1", aba.lbl_resultado.cget("text"))
@@ -235,8 +252,8 @@ class TestInterfaceRebanho(unittest.TestCase):
         self.assertIn("DE OUTRA FAZENDA", aba.lbl_resultado.cget("text"))
         self.bastao("901025000000099")
         self.assertIn("CHIP SEM ANIMAL", aba.lbl_resultado.cget("text"))
-        self.assertEqual(aba.lbl_placar.cget("text"), "1 contados de 2   ·   faltam 1   ·   2 de fora   ·   1 sem animal")
-        self.assertEqual([aba.listas.tab(i, "text") for i in range(3)],
+        self.assertEqual(aba.lbl_placar.cget("text"), "1 de 2   ·   faltam 1   ·   2 de fora   ·   1 sem animal")
+        self.assertEqual([aba.listas.rotulo(c) for c in ("contados", "faltando", "fora")],
                          ["Contados (1)", "Faltando (1)", "Fora do esperado (3)"])
         self.assertEqual(len(aba.tv_faltando.get_children()), 1)
 
@@ -256,12 +273,14 @@ class TestInterfaceRebanho(unittest.TestCase):
         with mock.patch("inventario.interface.rebanho.contagem.messagebox.askyesno", return_value=True):
             self.assertEqual(aba.trazer_de_fora(), 2)
         self.assertEqual(R.animal(self.db, 4)["fazenda"], "Boa Vista")
-        self.assertEqual(aba.lbl_placar.cget("text"), "4 contados de 4   ·   faltam 0")
+        self.assertEqual(aba.lbl_placar.cget("text"), "4 de 4   ·   faltam 0")
         aba.ent_obs.delete(0, "end")
         aba.ent_obs.insert(0, "tudo certo")
         with mock.patch("inventario.interface.rebanho.contagem.relatorios.gerar_contagem") as gerar:
             totais = aba.iniciar_ou_finalizar()
-        gerar.assert_called_once_with(self.app, cid)
+            gerar.assert_not_called()               # finalizar não faz pergunta...
+            aba.bt_relatorio.invoke()               # ...e o relatório fica a um clique
+        gerar.assert_called_once_with(self.app, cid, abrir_depois=True)
         self.assertEqual((totais["contados"], totais["faltando"]), (4, 0))
         c = C.contagem(self.db, cid)
         self.assertTrue(c["fim"])
@@ -290,7 +309,7 @@ class TestInterfaceRebanho(unittest.TestCase):
     def test_ficha_mostra_o_historico_e_anota_correcoes(self):
         aid = R.identificar_animal(self.db, self.boa_vista, chip=CHIP, marca_fogo="47", raca="Nelore")["animal_id"]
         R.transferir(self.db, aid, self.santa_rita, "Mangueiro")
-        self.mod.abas.select(self.mod.aba_animais)
+        self.app.abrir("animais")
         self.root.update()
         self.bastao(CHIP)                           # na aba Animais, ler o chip abre a ficha
         self.assertTrue(self.app.dialogo_aberto)
