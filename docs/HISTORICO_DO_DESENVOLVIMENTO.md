@@ -729,4 +729,6 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Como foi conferido:** a suíte inteira (324 testes, 1 pulado), em Linux, com o Bluetooth simulado; as telas em Chromium, em 1280×800 e 1000×660; e a ida e volta com o código do aplicativo 0.11, em simulação: edição só no celular, nos dois lados, repetida e com a confirmação perdida, escolhendo o celular e o computador.
 
-**Falta conferir:** no Mac, com o celular de verdade.
+**Instalado no Mac em 22/12/2026, às 20:27** (commit `cc2d2c9`), no lugar da versão anterior, com backup do programa e dos dados antes. No Mac, 323 testes passaram e 1 foi pulado. O banco passou ao esquema 2, com a integridade conferida e as mesmas contagens de antes. O bastão real conectou, aceitou a hora e informou a bateria. O número mostrado pelo programa continua 2.1.0.
+
+**Falta conferir:** no Mac, as telas novas e a sincronização com o celular de verdade.
