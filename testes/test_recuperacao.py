@@ -6,21 +6,19 @@ import subprocess
 import sys
 import tempfile
 import textwrap
-import tkinter as tk
 import unittest
 from unittest import mock
 
 import testes  # noqa: F401
 from inventario import caminhos, recuperacao
-from inventario.interface import janela_principal as J
-from inventario.interface.inicio import preparar_sem_tela
+from inventario.interface.inicio import Inicio, preparar_sem_tela
+from inventario.interface.programa import Programa
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Programa filho: faz o que a janela faz a cada leitura (grava a leitura no banco e o marcador de
-# recuperação) e se mata com SIGKILL no meio da sessão, sem fechar nada. Não abre janela: no macOS,
-# um processo em segundo plano pode ficar esperando para sempre ao criar uma janela Tk.
-# Que a janela realmente grava o marcador a cada leitura é conferido em test_janela_grava_marcador.
+# Programa filho: faz o que o programa faz a cada leitura (grava a leitura no banco e o marcador de
+# recuperação) e se mata com SIGKILL no meio da sessão, sem fechar nada. Que o
+# programa realmente grava o marcador a cada leitura é conferido em test_programa_grava_marcador.
 FILHO = textwrap.dedent("""
     import os, signal, sys
     from inventario import caminhos, estoque, recuperacao
@@ -41,12 +39,6 @@ FILHO = textwrap.dedent("""
 """)
 
 
-def _todos(widget):
-    for filho in widget.winfo_children():
-        yield filho
-        yield from _todos(filho)
-
-
 class TestRecuperacao(unittest.TestCase):
     def setUp(self):
         self.pasta = tempfile.mkdtemp()
@@ -54,9 +46,7 @@ class TestRecuperacao(unittest.TestCase):
         self.config = os.path.join(self.pasta, "config.json")
         mock.patch.object(caminhos, "ARQ_BANCO", self.banco).start()
         mock.patch.object(caminhos, "ARQ_CONFIG", self.config).start()
-        mock.patch("inventario.interface.janela_principal.tocar_som").start()
-        # a pergunta "emitir relatório?" responde sim sozinha nos testes
-        mock.patch.object(J.App, "_perguntar_relatorio", return_value=True).start()
+        mock.patch("inventario.interface.programa.tocar_som").start()
         self.addCleanup(mock.patch.stopall)
 
     def travar_no_meio_da_saida(self):
@@ -69,11 +59,9 @@ class TestRecuperacao(unittest.TestCase):
     def abrir(self, prep):
         # só aqui: abrir relatório no Finder/navegador fica desligado (não pode valer para o filho)
         mock.patch("inventario.interface.util.subprocess.Popen").start()
-        root = tk.Tk()
-        root.withdraw()
-        app = J.App(root, prep, iniciar_bastao=False)
-        root.update()
-        return root, app
+        app = Programa(prep, iniciar_bastao=False)
+        self.addCleanup(app.db.fechar)
+        return app
 
     def test_retomar_depois_de_sigkill(self):
         sid = self.travar_no_meio_da_saida()
@@ -88,25 +76,16 @@ class TestRecuperacao(unittest.TestCase):
         self.assertTrue(prep.verificacao["ok"], "o banco tem de continuar íntegro depois do SIGKILL")
 
         prep.acao_interrupcao = "retomar"
-        root, app = self.abrir(prep)
-        try:
-            self.assertEqual(app.sessao_id, sid)
-            self.assertEqual(app.var_modo.get(), "saida")
-            self.assertEqual(app.cb_motivo.get(), "vendido")
-            self.assertIn("retomada", app.painel.lbl_tag.cget("text"))
-            self.assertEqual(app.db.sessao(sid)["interrupcoes"], 1)
-            app._ultimo_evento = ("", 0)
-            app.registrar_tag("901025000000003", "FDXB", "x")          # continua de onde parou
-            self.assertEqual(app.db.brinco("901025000000003")["status"], "vendido")
-            self.assertEqual(len(app.db.leituras_sessao(sid)), 3)
-            self.assertEqual(app.db.em_estoque(), 0)
-            app.config["relatorio_geral_auto"] = False
-            app.sair()                                                 # agora fecha direito
-        finally:
-            try:
-                root.destroy()
-            except tk.TclError:
-                pass
+        app = self.abrir(prep)
+        self.assertEqual(app.sessao_id, sid)
+        self.assertEqual((app.pagina, app.modo, app.motivo), ("saida", "saida", "vendido"))
+        self.assertEqual(app.painel["titulo"], "Sessão retomada")
+        self.assertEqual(app.db.sessao(sid)["interrupcoes"], 1)
+        app.registrar_tag("901025000000003", "FDXB", "x")              # continua de onde parou
+        self.assertEqual(app.db.brinco("901025000000003")["status"], "vendido")
+        self.assertEqual(len(app.db.leituras_sessao(sid)), 3)
+        self.assertEqual(app.db.em_estoque(), 0)
+        app.sair()                                                     # agora fecha direito
         self.assertTrue(recuperacao.ler()["fechado_normalmente"])
         prep2 = preparar_sem_tela()
         self.assertIsNone(prep2.interrupcao, "depois de um fechamento normal não há o que recuperar")
@@ -117,62 +96,37 @@ class TestRecuperacao(unittest.TestCase):
         prep = preparar_sem_tela()
         prep.acao_interrupcao = "finalizar"
         pasta_rel = tempfile.mkdtemp()
-        prep.config["pasta_relatorios"] = pasta_rel
-        prep.config["abrir_relatorio"] = False
-        prep.config["confirmar_relatorio"] = False
-        root, app = self.abrir(prep)
-        try:
-            root.after(0, lambda: None)
-            for _ in range(20):                       # a finalização é agendada logo após abrir
-                root.update()
-                root.after(30)
-            self.assertIsNotNone(app.db.sessao(sid)["fim"], "a sessão interrompida foi finalizada")
-            self.assertIsNone(app.sessao_id)
-            self.assertTrue(any("sessao_" in n for n in os.listdir(pasta_rel)), "relatório da sessão gerado")
-        finally:
-            app.cancelar_tarefas()
-            root.destroy()
+        prep.config.update(pasta_relatorios=pasta_rel, abrir_relatorio=False, confirmar_relatorio=False)
+        app = self.abrir(prep)
+        self.assertIsNotNone(app.db.sessao(sid)["fim"], "a sessão interrompida foi finalizada")
+        self.assertIsNone(app.sessao_id)
+        self.assertTrue(any("sessao_" in n for n in os.listdir(pasta_rel)), "relatório da sessão gerado")
 
-    def test_tela_inicial_oferece_retomar(self):
-        from inventario.interface.inicio import TelaInicial
+    def test_abertura_oferece_retomar(self):
         sid = self.travar_no_meio_da_saida()
-        root = tk.Tk()
-        root.withdraw()
         recebido = []
-        try:
-            tela = TelaInicial(root, recebido.append)
-            for _ in range(80):
-                root.update()
-                if hasattr(tela, "bt_retomar"):
-                    break
-                root.after(50)
-            textos = " ".join(str(w.cget("text")) for w in _todos(tela) if "text" in w.keys())
-            self.assertIn("fechado inesperadamente", textos)
-            self.assertIn("2 brinco(s) lido(s)", textos)
-            self.assertIn("Retomar a sessão", textos)
-            tela.bt_retomar.invoke()
-            self.assertEqual(recebido[0].interrupcao["sessao"]["id"], sid)
-            self.assertEqual(recebido[0].acao_interrupcao, "retomar")
-            recebido[0].db.fechar()
-        finally:
-            root.destroy()
+        inicio = Inicio(recebido.append)
+        while inicio.carregando:
+            inicio.avancar()
+        self.assertEqual(recebido, [], "espera a resposta")
+        r = inicio.estado()["interrupcao"]
+        self.assertEqual((r["modo"], r["lidos"]), ("Saída", 2))
+        self.assertIn("2 brincos lidos", r["texto"])
+        self.assertIn("901 025000000002", r["ultimo"])
+        inicio.comecar("retomar")
+        self.assertEqual(recebido[0].interrupcao["sessao"]["id"], sid)
+        self.assertEqual(recebido[0].acao_interrupcao, "retomar")
+        recebido[0].db.fechar()
 
-    def test_janela_grava_marcador(self):
-        root, app = self.abrir(preparar_sem_tela())
-        try:
-            app.abrir("saida")
-            app.cb_motivo.set("morto")
-            app.salvar_config()
-            app._ultimo_evento = ("", 0)
-            app.registrar_tag("901025000000007", "FDXB", "x")
-            m = recuperacao.ler()
-            self.assertFalse(m["fechado_normalmente"])
-            self.assertEqual((m["sessao_id"], m["modo"], m["motivo_saida"], m["ultima_tag"]),
-                             (app.sessao_id, "saida", "morto", "901025000000007"))
-        finally:
-            app.cancelar_tarefas()
-            app.db.fechar()
-            root.destroy()
+    def test_programa_grava_marcador(self):
+        app = self.abrir(preparar_sem_tela())
+        app.executar("app.abrir", {"pagina": "saida"})
+        app.executar("pagina.opcoes", {"motivo": "morto"})
+        app.registrar_tag("901025000000007", "FDXB", "x")
+        m = recuperacao.ler()
+        self.assertFalse(m["fechado_normalmente"])
+        self.assertEqual((m["sessao_id"], m["modo"], m["motivo_saida"], m["ultima_tag"]),
+                         (app.sessao_id, "saida", "morto", "901025000000007"))
 
     def test_falha_grave_fica_registrada(self):
         script = ("import faulthandler; from inventario import recuperacao; "

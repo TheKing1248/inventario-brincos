@@ -6,13 +6,13 @@ Dê dois cliques em **`Iniciar Inventário.command`**. Uma janela do Terminal se
 
 > **Por que pelo Terminal?** No macOS, só programas com permissão de Bluetooth podem falar com o bastão. Essa permissão é dada ao app Terminal, não ao Python. Por isso o atalho abre o programa por ele. Não feche a janela do Terminal enquanto usa o programa.
 
-Uma tela pequena mostra o carregamento por um instante: ela confere o selo do banco, abre o banco e verifica a integridade. Se estiver tudo certo, o programa abre direto na última página usada, sem perguntar nada.
+Por um instante a tela mostra o carregamento: ela confere o selo do banco, abre o banco e verifica a integridade. Se estiver tudo certo, o programa abre direto na última página usada, sem perguntar nada.
 
 ### Se o programa tinha fechado sozinho
 
 Se a última execução foi interrompida no meio de uma sessão (travamento, queda de energia, computador desligado), a tela de abertura para e mostra qual sessão estava aberta, quantos brincos já estavam salvos e qual foi o último gravado. Você escolhe:
 
-- **Retomar a sessão de onde parou** (ou **Enter**): volta no mesmo modo, com as mesmas opções. É só continuar lendo.
+- **Continuar de onde parou** (ou **Enter**): volta no mesmo modo, com as mesmas opções. É só continuar lendo.
 - **Finalizar essa sessão:** encerra a sessão e, se for conferência, mostra o que está faltando.
 
 Nenhuma leitura que apareceu na tela se perde. Se o último brinco lido antes da queda não for o que a tela mostra, leia-o de novo.
@@ -21,11 +21,11 @@ Nenhuma leitura que apareceu na tela se perde. Se o último brinco lido antes da
 
 A tela de abertura também para se o banco estiver com defeito, e oferece **Restaurar um backup…**.
 
-## 2. A janela
+## 2. A tela
 
 ![Tela de Entrada](imagens/entrada.png)
 
-À esquerda fica a **barra lateral**, com uma linha para cada tarefa. Um clique abre a tela da tarefa. O teclado também serve: **Cmd+1** a **Cmd+8**, na ordem da barra.
+No alto fica o **menu**, com uma palavra para cada tarefa. O teclado também serve: **Cmd+1** a **Cmd+8**, na ordem do menu.
 
 | Estoque de brincos | Rebanho |
 |---|---|
@@ -38,40 +38,43 @@ As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md). O restan
 
 **A leitura do bastão vai para a tela que está aberta.** Em Entrada, o brinco entra; em Saída, ele sai; em Brincos, o programa só mostra o brinco e não muda nada.
 
-**Cada tela mostra só o que serve agora.** Os botões aparecem quando têm uso: **Apagar último**, depois de uma leitura; **Editar cadastro**, depois de clicar num brinco da lista. Coluna sem nenhum valor não aparece na tabela.
-
-**O botão •••**, no alto à direita, guarda o que se usa de vez em quando naquela tela: relatório, planilha, vários em sequência, continuar a anterior.
+**A tela inteira é a resposta.** A cada leitura ela muda de cor e mostra o número do brinco bem grande. À direita fica o contador. Embaixo, as últimas leituras; clique numa delas para editar o cadastro ou apagá-la. **Ver todas** abre a lista completa.
 
 ### O bastão
 
-No pé da barra lateral aparece se o bastão está conectado. O programa conecta sozinho ao último bastão usado e tenta de novo se ele desligar. Se não houver conexão, aparece ali o botão **Procurar bastão**.
+No alto, à direita, aparece se o bastão está conectado. O programa conecta sozinho ao último bastão usado e tenta de novo se ele desligar. Sem conexão, aparece ali o botão **Conectar bastão**. Com o bastão conectado, clique nele para trocar de bastão ou desconectar.
 
-**Pelo cabo USB:** ligue o bastão ao Mac com um cabo que passe dados (alguns só carregam). Não há nada para escolher: a barra lateral mostra **Bastão conectado pelo cabo**. Se tirar o cabo, o programa segue pelo Bluetooth.
+**Pelo cabo USB:** ligue o bastão ao Mac com um cabo que passe dados (alguns só carregam). Não há nada para escolher: no alto aparece **Bastão no cabo**. Se tirar o cabo, o programa segue pelo Bluetooth.
 
 **"Leitura com erro":** cada leitura traz um código que confere o número, como os dois últimos dígitos do CPF. Se o número se corromper no caminho, a conta não bate, o programa avisa em vermelho e **não grava nada**. Passe o bastão de novo no mesmo brinco.
 
-### Mais opções…
+### O botão •••
 
-No fim da barra lateral fica o que não é do dia a dia:
+No canto direito. Os primeiros itens são os da tela aberta (vários em sequência, planilha, continuar a anterior…). Os outros são sempre os mesmos:
 
 | Item | Para que serve |
 |---|---|
-| **Backup e banco de dados…** | fazer e restaurar backup (seção 7) |
+| **Backup…** | fazer e restaurar backup (seção 7) |
 | **Relatórios…** | gerar e configurar relatórios (seção 6) |
 | **Sessões anteriores** | tudo o que já foi feito (seção 5) |
 | **Som a cada leitura** | liga e desliga o som |
-| **Conectar ao bastão ao abrir** | liga e desliga a conexão automática |
-| **Procurar outro bastão** e **Desconectar o bastão** | trocar de bastão |
-| **Avançado** | começar uma sessão com nome escolhido, monitor do bastão (texto bruto que ele envia) e modo debug (seção 8) |
+| **Conectar ao abrir** | liga e desliga a conexão automática |
+| **Procurar bastão** | busca de novo |
+| **Monitor do bastão** | o texto bruto que o bastão envia |
+| **Modo debug** | tudo o que o programa faz (seção 8) |
 
-### As tabelas
+### As listas
 
+- **Abrir:** clique na linha.
+- **Marcar:** clique na caixa à esquerda. **Shift**+clique marca as seguidas; **Cmd+A**, todas as da lista; **Esc** desmarca. As ações dos marcados aparecem embaixo.
 - **Ordenar:** clique no título de uma coluna. Clique de novo para inverter.
-- **Seleção:** a linha selecionada continua selecionada quando chegam leituras novas.
+- Coluna sem nenhum valor não aparece.
 
 ## 3. Entrada, Saída e Conferência
 
-As três telas são iguais: passe o bastão nos brincos em sequência, sem confirmar nada, e clique em **Finalizar** no fim. A faixa grande mostra o último brinco, o resultado e, à direita, o contador. Na lista, só leva texto o que saiu do normal, como um brinco repetido. A cor e o som mudam conforme o resultado, para dar para trabalhar sem olhar a tela de perto:
+As três telas são iguais: passe o bastão nos brincos em sequência, sem confirmar nada, e clique em **Finalizar** no fim. A cor da tela e o som dizem o resultado, mesmo de longe:
+
+![As cores de cada resultado](imagens/cores.png)
 
 | Cor | Som | Significa |
 |---|---|---|
@@ -83,7 +86,7 @@ As três telas são iguais: passe o bastão nos brincos em sequência, sem confi
 
 ### Entrada
 
-Para brincos que chegaram. Para dar **lote** e **local** aos brincos novos, clique em **Pôr lote e local**. É opcional. O que você escolher fica escrito ali e vale para as próximas leituras.
+Para brincos que chegaram. Para dar **lote** e **local** aos brincos novos, clique em **Lote e local**. É opcional. O que você escolher fica escrito ali e vale para as próximas leituras.
 
 - **Brinco novo:** é cadastrado e entra no estoque.
 - **Brinco que estava fora** (vendido, removido…): volta ao estoque.
@@ -91,7 +94,7 @@ Para brincos que chegaram. Para dar **lote** e **local** aos brincos novos, cliq
 
 ### Saída
 
-Escolha antes o **motivo**: removido, vendido, morto ou perdido.
+Escolha antes o **motivo**, embaixo: removido, vendido, morto ou perdido.
 
 - **Brinco no estoque:** sai com o motivo escolhido.
 - **Brinco que já estava fora:** aviso amarelo.
@@ -105,11 +108,11 @@ Para contar o estoque. Leia todos os brincos e clique em **Finalizar**. O progra
 
 - **Faltando:** no estoque, mas não lidos;
 - **Encontrados:** no estoque e lidos;
-- **Lidos fora do estoque:** lidos, mas desconhecidos ou cadastrados como vendido, perdido etc.
+- **Fora do estoque:** lidos, mas desconhecidos ou cadastrados como vendido, perdido etc.
 
 No botão **•••**: **Continuar lendo** volta para a mesma conferência, se faltou passar algum brinco; **Ver relatório** e **Exportar para planilha…** guardam o resultado; **Filtrar por lote…** restringe a um lote, local ou tipo de brinco.
 
-Se algum brinco lido não estiver no estoque, a lista **Lidos fora do estoque** traz o botão **Resolver N fora do estoque…**. Os brincos já vêm todos selecionados, e você escolhe **Pôr no estoque**, **Marcar como perdidos**, **Editar um…** ou **Deixar como está**.
+Se algum brinco lido não estiver no estoque, aparece o botão **Resolver N fora do estoque**. Os brincos já vêm todos marcados, e você escolhe **Pôr no estoque**, **Marcar como perdidos** ou **Deixar como está**. **Concluir** fecha o resultado.
 
 ### Sessões
 
@@ -124,12 +127,12 @@ Cada sequência de leituras é uma **sessão**, que começa sozinha na primeira 
 Os brincos numerados a laser não são lidos pelo bastão. Em Entrada, Saída e Conferência, o cursor já fica no campo **Digitar número**: não é preciso clicar em nada.
 
 1. Digite o **número** e aperte **Enter**. O brinco é registrado e o campo fica pronto para o próximo.
-2. Para trocar a **cor**, use as **setas**, ou clique na cor para ver todas. A cor vale para os próximos brincos.
+2. Para trocar a **cor**, use as setas **↑** e **↓**, ou clique na cor para ver todas. A cor vale para os próximos brincos.
 
 | Tecla | O que faz |
 |---|---|
 | **Enter** (o comum ou o do teclado numérico) | registra o brinco |
-| **Setas** | trocam a cor |
+| **↑** e **↓** | trocam a cor |
 | **F4** | vários em sequência |
 | **Cmd+Z** | apaga a última leitura |
 
@@ -141,7 +144,7 @@ O brinco digitado vale o mesmo que um brinco lido pelo bastão, e os dois aparec
 
 ### Vários em sequência
 
-Para uma sequência de brincos da mesma cor, como do 0001 ao 0100, aperte **F4** ou use **••• → Inserir vários em sequência…**. Digite o primeiro número, o último e a cor. A faixa mostra quantos brincos serão inseridos. Aperte **Enter**.
+Para uma sequência de brincos da mesma cor, como do 0001 ao 0100, aperte **F4** ou use **••• → Inserir vários em sequência…**. Digite o primeiro número, o último e a cor. A janela mostra quantos brincos serão inseridos. Aperte **Enter**.
 
 - Os zeros à esquerda são mantidos: de 0098 a 0102 saem 0098, 0099, 0100, 0101 e 0102.
 - As letras da frente são mantidas: de **R08** a **R50** saem 43 brincos. No último número, a letra pode ser omitida.
@@ -149,8 +152,8 @@ Para uma sequência de brincos da mesma cor, como do 0001 ao 0100, aperte **F4**
 
 ### Apagar uma leitura errada
 
-- **Cmd+Z** ou **Apagar último** apaga a última leitura;
-- para apagar outra, clique na linha dela e em **Apagar selecionado** (ou aperte Delete).
+- **Cmd+Z** ou **Apagar última** apaga a última leitura;
+- para apagar outra, clique nela, embaixo ou em **Ver todas**, e em **Apagar esta leitura**.
 
 O brinco volta a ser o que era antes da leitura. Se tinha sido cadastrado por ela, sai do cadastro. Só dá para apagar o que foi lido nesta sessão desde que o programa foi aberto; para o resto, use a tela Brincos.
 
@@ -163,10 +166,9 @@ O brinco volta a ser o que era antes da leitura. Se tinha sido cadastrado por el
 Todos os brincos cadastrados. A busca acha por número, descrição, lote, local ou cor, e os botões ao lado mostram **Todos**, **Em estoque**, **Em animais** ou **Fora**.
 
 - **Consultar com o bastão:** com esta tela aberta, passe o bastão num brinco para vê-lo na lista. O estoque não muda.
-- **Editar:** dois cliques no brinco.
-- **Adicionar brincos:** use a tela Entrada.
-- **Selecionar vários:** **Shift**+clique para os seguidos, **Cmd**+clique para os salteados, **Cmd+A** para todos os da lista.
-- **Excluir:** apaga os selecionados, depois de mostrar a lista e pedir confirmação. As leituras antigas deles continuam guardadas. Um brinco que está num animal não pode ser excluído.
+- **Editar:** clique no brinco.
+- **Adicionar brincos:** use a tela Entrada, ou **••• → Cadastrar um brinco…** para preencher a ficha à mão.
+- **Excluir:** marque os brincos na caixa à esquerda e clique em **Excluir…**. O programa pede confirmação. As leituras antigas deles continuam guardadas. Um brinco que está num animal não pode ser excluído.
 
 ### Planilhas
 
@@ -179,7 +181,7 @@ No botão **•••** da tela Brincos:
 
 ### Sessões anteriores
 
-Em **Mais opções… → Sessões anteriores**. Dois cliques (ou **Ver**) mostram o relatório da sessão; na conferência, mostram o que faltou. Para voltar a ler numa sessão antiga, clique nela e use **••• → Continuar esta sessão**.
+Em **••• → Sessões anteriores**. Clique numa sessão e escolha: **Ver** (na conferência, mostra o que faltou), **Ver relatório** ou **Continuar esta sessão**, para voltar a ler nela.
 
 ## 6. Relatórios
 
@@ -192,37 +194,37 @@ Os relatórios são arquivos HTML. Abrem no navegador e podem ser impressos ou s
   - na conferência, os faltantes e os não cadastrados;
   - resultado da verificação de integridade;
   - se a sessão foi retomada após um travamento.
-- **Relatório da situação geral** (ao fechar o programa):
+- **Relatório da situação geral** (quando você pedir, ou ao fechar o programa):
   - totais;
   - sessões feitas nesse uso;
   - quantidades por situação, tipo, lote, local e cor;
   - **lista de todos os brincos cadastrados**;
   - integridade, selo SHA-256 e último backup.
 
-Finalizar uma sessão não faz pergunta: o relatório fica no botão. Ao fechar o programa, ele pergunta se deve emitir a situação geral.
+Nem finalizar uma sessão nem fechar o programa fazem pergunta.
 
-Em **Mais opções… → Relatórios…** você gera relatórios na hora, liga ou desliga cada um dos automáticos e escolhe a pasta (padrão: `dados/relatorios`). Com **Só emitir quando eu pedir** desmarcado, os relatórios saem sozinhos, sem pergunta.
+Em **••• → Relatórios…** você gera relatórios na hora e escolhe a pasta (padrão: `dados/relatorios`). Ligue **Emitir relatórios sozinho** se quiser que eles saiam sem pedir, ao finalizar cada sessão e ao fechar o programa.
 
 ## 7. Backup e banco de dados
 
-Em **Mais opções… → Backup e banco de dados…**.
+Em **••• → Backup…**.
 
-- **Fazer backup agora:** uma cópia verificada, com nome `inventario_backup_…`. Na primeira vez, o programa pergunta a pasta (pen drive, iCloud, Google Drive…). Essas cópias **nunca são apagadas**.
-- **Fazer backup sozinho ao fechar o programa:** nome `inventario_auto_…`; guarda os 30 mais recentes e apaga os mais antigos.
-- **Restaurar um backup…:** escolha o arquivo; ele é verificado antes. Uma cópia do banco atual é guardada em `dados/antes_de_restaurar/` e só então o conteúdo é substituído.
+- **Fazer backup agora:** uma cópia verificada, com nome `inventario_backup_…`. Na primeira vez, escolha a pasta (pen drive, iCloud, Google Drive…). Essas cópias **nunca são apagadas**.
+- **Fazer sozinho ao fechar o programa:** nome `inventario_auto_…`; guarda os 30 mais recentes e apaga os mais antigos. Se ele falhar (pen drive desligado, por exemplo), o programa avisa antes de fechar.
+- **Restaurar…:** escolha o arquivo; ele é verificado antes. Uma cópia do banco atual é guardada em `dados/antes_de_restaurar/` e só então o conteúdo é substituído.
 - **Detalhes do banco de dados:** onde está o arquivo, a última verificação, o selo SHA-256 e o botão **Verificar agora**.
 
 Detalhes técnicos em [Integridade, backup e recuperação](INTEGRIDADE_E_RECUPERACAO.md).
 
 ## 8. Modo debug
 
-Em **Mais opções… → Avançado → Modo debug**. Abre uma janela que mostra, ao vivo, tudo o que o programa faz:
+Em **••• → Modo debug**. Abre uma janela que mostra, ao vivo, tudo o que o programa faz:
 
 - **Bastão:** busca e conexão por Bluetooth e pelo cabo, cada pacote recebido;
 - **Banco (SQL):** cada comando executado;
 - **Programa:** cada leitura, decisão, troca de modo, backup, relatório.
 
-Dá para filtrar por nível (DEBUG, INFO, WARNING, ERROR), categoria e texto; **Pausar**, **Limpar**, **Salvar cópia…** e **Abrir arquivo de log** (`dados/inventario.log`). A escolha de ligar ou desligar o modo debug fica salva.
+Dá para filtrar por nível (DEBUG, INFO, WARNING, ERROR), categoria e texto; **Pausar**, **Limpar**, **Salvar cópia…** e **Abrir o arquivo** (`dados/inventario.log`). Fechar a janela desliga o modo debug.
 
 ## 9. Onde ficam os dados
 
@@ -243,14 +245,12 @@ Tudo fica na pasta `dados/`, ao lado do programa:
 
 | Problema | O que fazer |
 |---|---|
-| Bastão não conecta | Ligue o bastão, deixe-o perto do Mac e clique em **Procurar bastão**, no pé da barra lateral. Confira se o Bluetooth do Mac está ligado e se o Terminal tem permissão de Bluetooth (Ajustes do Sistema → Privacidade e Segurança → Bluetooth). |
-| Bastão no cabo, mas não aparece "pelo cabo" | Ligue o bastão e troque o cabo por um que também transfira dados. Se você usou **Desconectar o bastão**, clique em **Procurar bastão**. |
-| "Leitura com erro" repetidas vezes | Aproxime o bastão do Mac, ou use o cabo. Em **Mais opções… → Avançado → Monitor do bastão** aparece o motivo de cada recusa. |
+| Bastão não conecta | Ligue o bastão, deixe-o perto do Mac e clique em **Conectar bastão**, no alto. Confira se o Bluetooth do Mac está ligado e se o Terminal tem permissão de Bluetooth (Ajustes do Sistema → Privacidade e Segurança → Bluetooth). |
+| Bastão no cabo, mas não aparece "Bastão no cabo" | Ligue o bastão e troque o cabo por um que também transfira dados. Se você usou **Desconectar o bastão**, clique em **Conectar bastão**. |
+| "Leitura com erro" repetidas vezes | Aproxime o bastão do Mac, ou use o cabo. Com o bastão conectado, clique nele no alto e em **Ver o que o bastão manda**: ali aparece o motivo de cada recusa. |
 | "O programa já está aberto em outra janela" | Já existe uma cópia aberta. Use essa (só uma pode usar o banco por vez). |
-| Botões precisam de dois cliques | Acontece com Tk 8.6.12 ou mais antigo. Use um Python com Tk 8.6.13 ou mais novo (veja o README). |
-| Aviso "o banco mudou desde o último fechamento" | O programa não foi fechado normalmente, ou o arquivo foi alterado por fora. A integridade é verificada logo em seguida. Se estiver íntegro, pode seguir. |
-| "Banco com problemas" | Abra **Mais opções… → Backup e banco de dados… → Restaurar um backup…** e escolha o backup mais recente. |
-| A tela de abertura para em "✗ Abrindo o banco de dados" | O arquivo do banco está ilegível. Clique em **Restaurar um backup…** ali mesmo e escolha o backup mais recente. Os arquivos com defeito ficam guardados em `dados/banco_com_defeito_<data>/`. |
+| "O banco de dados tem problemas" | Abra **••• → Backup… → Restaurar…** e escolha o backup mais recente. |
+| A abertura para em "Problema nos dados" | O arquivo do banco está ilegível ou com defeito. Clique em **Restaurar um backup…** ali mesmo e escolha o backup mais recente. Os arquivos com defeito ficam guardados em `dados/banco_com_defeito_<data>/`. |
 | "Já estava no estoque" ao digitar um brinco novo | Esse número já existe nessa cor. Confira a cor escolhida, ou procure o brinco na tela Brincos. |
 | Li um brinco e o estoque não mudou | Confira qual tela está aberta. Em Brincos, a leitura só mostra o brinco. Para mudar o estoque, abra Entrada ou Saída. |
-| Fechei a janela do Terminal sem querer | O programa fecha direito sozinho (verifica, sela e marca o fechamento). Só o relatório geral não é emitido, a menos que "Só emitir quando eu pedir" esteja desmarcado. |
+| Fechei a janela do Terminal sem querer | O programa fecha direito sozinho (verifica, sela e marca o fechamento). Só o relatório geral não é emitido, a menos que **Emitir relatórios sozinho** esteja ligado. |

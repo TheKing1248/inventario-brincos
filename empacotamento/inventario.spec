@@ -9,15 +9,17 @@ RAIZ = os.path.dirname(SPECPATH)
 VERSAO = re.search(r'^VERSAO = "([^"]+)"', open(os.path.join(RAIZ, "inventario", "__init__.py"),
                                                 encoding="utf-8").read(), re.M).group(1)
 NOME = "Inventário de Brincos"
-# O arquivo do aplicativo não leva acento: o Tcl/Tk embutido não consegue abrir a partir de um
-# caminho com "á" ("Can't find a usable init.tcl"). O nome com acento aparece dentro do programa.
+# O arquivo do aplicativo não leva acento desde o começo: com outro nome, a versão nova ficaria ao
+# lado da instalada em vez de substituí-la. O nome com acento aparece dentro do programa.
 ARQUIVO = "Inventario de Brincos"
 
 a = Analysis(
     [os.path.join(SPECPATH, "iniciar.py")],
     pathex=[RAIZ],
-    hiddenimports=collect_submodules("bleak.backends.corebluetooth") + collect_submodules("inventario"),
-    excludes=["testes"],
+    datas=[(os.path.join(RAIZ, "inventario", "interface", "web"), os.path.join("inventario", "interface", "web"))],
+    hiddenimports=collect_submodules("bleak.backends.corebluetooth") + collect_submodules("inventario")
+                  + ["webview.platforms.cocoa"],
+    excludes=["testes", "tkinter"],
 )
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=ARQUIVO, console=False, upx=False)

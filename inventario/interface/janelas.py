@@ -1,0 +1,499 @@
+"""O que abre por cima da página: fichas, escolhas e janelinhas. Uma classe para cada, sem nada de aparência.
+
+Cada janela tem um tipo (a tela sabe desenhar cada um), dados() e as ações dos botões dela."""
+
+import json
+import logging
+import os
+import threading
+from datetime import datetime
+
+from inventario import estoque, registro
+from inventario import contagem as C
+from inventario import identificacao as ID
+from inventario import rebanho as R
+from inventario.armazenamento import integridade
+from inventario.bastao.protocolo import extrair_tag
+from inventario.interface import backup, emissao, textos
+from inventario.interface.acoes import Recado, acao
+from inventario.interface.paginas import opcoes_de_fazenda, tabela
+from inventario.interface.util import abrir_no_finder, data_br
+
+log = logging.getLogger("inventario.app")
+
+
+class Janela:
+    tipo = ""
+    id = 0
+
+    def __init__(self, app):
+        self.app = app
+
+    @property
+    def db(self):
+        return self.app.db
+
+    def dados(self):
+        return {}
+
+    def estado(self):
+        return {"id": self.id, "tipo": self.tipo, "dados": self.dados()}
+
+    @acao
+    def fechar(self):
+        self.app.fechar_janela(self)
+
+
+# ======================= bastão e leituras =======================
+class EscolherBastao(Janela):
+    """A busca encontrou mais de um aparelho possível."""
+    tipo = "bastao"
+
+    def __init__(self, app, lista):
+        super().__init__(app)
+        self.lista = lista                  # [(endereco, nome, rssi, provavel_bastao), ...]
+
+    def dados(self):
+        return {"aparelhos": [{"nome": nome, "sinal": rssi, "provavel": provavel}
+                              for _end, nome, rssi, provavel in self.lista]}
+
+    @acao
+    def conectar(self, posicao):
+        self.fechar()
+        self.app.conectar_bastao(*self.lista[posicao][:2])
+
+
+class Leituras(Janela):
+    """Todas as leituras da sessão que está na tela."""
+    tipo = "leituras"
+
+    def dados(self):
+        pagina, sid = self.app.estoque, self.app.sessao_da_tela()
+        apagaveis = {r["tag"] for r in pagina.apagaveis()}
+        linhas = [pagina.linha(l) for l in (self.db.leituras_sessao(sid) if sid else [])]
+        return {"total": len(linhas), "apagaveis": sorted(apagaveis),
+                "tabela": tabela(("Brinco", "Resultado"), [
+                    (l["tag"], ({k: l[k] for k in ("prefixo", "numero", "cor_brinco")}, l["texto"]), l["tom"])
+                    for l in linhas])}
+
+    @acao
+    def apagar(self, tag):
+        self.app.estoque.apagar(tag)
+        if not self.app.sessao_da_tela() or not self.db.leituras_sessao(self.app.sessao_id):
+            self.fechar()
+
+    @acao
+    def editar(self, tag):
+        self.app.editar_brinco(tag)
+
+
+class Lote(Janela):
+    """Vários brincos numerados em sequência: do número tal ao número tal."""
+    tipo = "lote"
+
+    def dados(self):
+        return {"cor": self.app.estoque.cor, "cores": ID.CORES_BRINCO}
+
+    @acao
+    def previa(self, inicial, final):
+        """O que o Enter vai fazer, enquanto se digita. "erro" vazio com "texto" vazio: falta digitar."""
+        if not (inicial or "").strip() or not (final or "").strip():
+            return {"texto": "", "erro": ""}
+        try:
+            numeros = ID.faixa_de_numeros(inicial, final)
+        except ValueError as e:
+            return {"texto": "", "erro": str(e)}
+        return {"texto": f"{textos.plural(len(numeros), 'brinco', 'brincos')}: {numeros[0]} a {numeros[-1]}", "erro": ""}
+
+    @acao
+    def inserir(self, inicial, final, cor):
+        try:
+            self.app.estoque.inserir_lote(inicial, final, cor)
+        except ValueError as e:
+            self.app.som("erro")
+            raise Recado(str(e)) from e
+        self.fechar()
+
+
+# ======================= brinco =======================
+class FichaDoBrinco(Janela):
+    """Cadastrar ou editar um brinco (com chip ou visual)."""
+    tipo = "brinco"
+
+    def __init__(self, app, tag=None):
+        super().__init__(app)
+        self.tag = tag
+
+    def dados(self):
+        b = self.db.brinco(self.tag) if self.tag else None
+        lotes, locais = self.db.lotes_e_locais()
+        num_animal = b is not None and b["status"] == estoque.APLICADO_NO_ANIMAL     # só o Rebanho muda a situação
+        campos = ("numero_visual", "descricao", "lote", "local", "status", "observacao")
+        return {"tag": self.tag or "", "novo": b is None, "partes": textos.partes(self.tag) if self.tag else None,
+                "visual": ID.e_visual(self.tag), "campos": {c: (b[c] or "") if b else "" for c in campos},
+                "situacoes": [(s, textos.SITUACOES[s]) for s in estoque.STATUS
+                              if num_animal or s != estoque.APLICADO_NO_ANIMAL],
+                "num_animal": num_animal, "cores": ID.CORES_BRINCO, "cor": self.app.estoque.cor,
+                "lotes": lotes, "locais": locais}
+
+    @acao
+    def salvar(self, tipo=ID.ELETRONICO, chip="", cor="", **campos):
+        if self.tag:
+            tag = self.tag
+        elif tipo == ID.ELETRONICO:
+            tag = extrair_tag(chip or "")
+            if not tag:
+                raise Recado("Informe os 15 dígitos do chip.")
+        else:
+            tag = ID.chave_visual(cor, campos.get("numero_visual"))
+            if not tag:
+                raise Recado("Informe o número gravado no brinco (letras e números, até 20).")
+        if not self.tag and self.db.brinco(tag):
+            # sem isto, "novo" com um número já existente apagaria os dados do brinco cadastrado
+            raise Recado(f"O brinco {ID.formatar(tag)} já está cadastrado. Para alterar, procure por ele em Brincos.")
+        dados = {k: campos[k] or "" for k in ("numero_visual", "descricao", "lote", "local", "status", "observacao")
+                 if k in campos}
+        if ID.e_visual(tag):
+            dados.update(ID.campos_do_tipo(tag))        # cor e número vêm da identificação
+        self.db.salvar_brinco(tag, **dados)
+        log.info("Cadastro salvo: %s %s", tag, dados)
+        self.fechar()
+        self.app.avisar("Cadastro salvo")
+
+
+# ======================= fim da conferência =======================
+def pendentes(app, sessao_id):
+    """Os lidos que não estão no estoque e pedem uma decisão. Brinco que está num animal do rebanho não
+    entra: ele saiu do estoque do jeito certo, e aqui não daria para mudá-lo."""
+    return [l for l in app.db.lidos_fora_do_estoque(sessao_id) if l["status"] != estoque.APLICADO_NO_ANIMAL]
+
+
+class LidosFora(Janela):
+    """O que fazer com os brincos lidos na conferência que não constam no estoque."""
+    tipo = "lidos_fora"
+
+    def __init__(self, app, sessao_id):
+        super().__init__(app)
+        self.sessao_id = sessao_id
+        self.resolvidos = set()             # já decididos nesta janela (ex.: cadastrados como perdido)
+
+    def _faltam(self):
+        return [l for l in pendentes(self.app, self.sessao_id) if l["tag"] not in self.resolvidos]
+
+    def dados(self):
+        lotes, locais = self.db.lotes_e_locais()
+        linhas = self._faltam()
+        return {"total": len(linhas), "lotes": lotes, "locais": locais,
+                "tabela": tabela(("Brinco", "Situação", "Descrição", "Lote", "Local"), [
+                    (l["tag"], (textos.partes(l["tag"]),
+                                "Não cadastrado" if l["status"] is None else f"Consta como {l['status']}",
+                                l["descricao"], l["lote"], l["local"]),
+                     textos.NOVO if l["status"] is None else textos.REPETIDO) for l in linhas])}
+
+    @acao
+    def aplicar(self, tags, status, lote="", local=""):
+        if not tags:
+            raise Recado("Selecione ao menos um brinco.")
+        if status != "ativo":               # os já cadastrados mantêm a situação que têm
+            self.resolvidos.update(tags)
+            tags = [t for t in tags if self.db.brinco(t) is None]
+        estoque.definir_situacao(self.db, tags, status, lote, local)
+        if not self._faltam():
+            self.fechar()
+            self.app.avisar("Tudo resolvido")
+
+    @acao
+    def editar(self, tag):
+        self.app.editar_brinco(tag)
+
+
+# ======================= banco de dados e relatórios =======================
+class Backup(Janela):
+    tipo = "backup"
+
+    def dados(self):
+        cfg, caminho = self.app.config, self.db.caminho
+        brincos, leituras = self.db.contagens()
+        try:
+            with open(integridade.caminho_selo(caminho), encoding="utf-8") as f:
+                selo = json.load(f)
+            selo = f"{selo['sha256']} ({selo['selado_em']})"
+        except (OSError, ValueError, KeyError):
+            selo = "ainda não gerado"
+        return {"ultimo": cfg.get("ultimo_backup") or "", "pasta": cfg.get("pasta_backup") or "",
+                "auto": cfg.get("backup_auto", False), "manter": backup.MANTER_BACKUPS_AUTOMATICOS,
+                "arquivo": caminho, "tamanho": f"{os.path.getsize(caminho) / 1024:.0f} KB",
+                "conteudo": f"{textos.plural(brincos, 'brinco', 'brincos')} e {textos.plural(leituras, 'leitura', 'leituras')}",
+                "verificacao": self.app.ultima_verificacao or "Ainda não verificado.", "selo": selo}
+
+    @acao
+    def escolher_pasta(self, caminho):
+        self.app.config["pasta_backup"] = caminho
+        self.app.config.salvar()
+        log.info("Pasta de backup escolhida: %s", caminho)
+
+    @acao
+    def fazer(self):
+        try:
+            destino, avisos = backup.fazer(self.app, self.app.config["pasta_backup"])
+        except Exception as e:
+            log.exception("Backup falhou")
+            raise Recado(f"O backup falhou: {e}") from e
+        if avisos:
+            self.app.avisar("Backup salvo, mas o banco tem inconsistências: " + "; ".join(avisos), textos.REPETIDO)
+        else:
+            self.app.avisar(f"Backup salvo e conferido: {os.path.basename(destino)}")
+
+    @acao
+    def alternar_auto(self):
+        if not self.app.config.get("pasta_backup"):
+            raise Recado("Escolha antes a pasta do backup.")
+        self.app.config["backup_auto"] = not self.app.config.get("backup_auto", False)
+        self.app.config.salvar()
+
+    @acao
+    def conferir(self, caminho):
+        """Recusa, antes da confirmação, um arquivo que não serve. Devolve o nome dele."""
+        backup.conferir_origem(self.app, caminho)
+        return os.path.basename(caminho)
+
+    @acao
+    def restaurar(self, caminho):
+        """A tela já confirmou. Tudo o que estava aberto fecha: falava do banco anterior."""
+        copia = backup.restaurar(self.app, caminho)
+        self.app.avisar(f"Backup restaurado e conferido. O banco anterior está em antes_de_restaurar/{os.path.basename(copia)}")
+
+    @acao
+    def verificar(self):
+        self.app.verificar_integridade()
+
+    @acao
+    def abrir_pasta(self):
+        pasta = self.app.config.get("pasta_backup")
+        if pasta and os.path.isdir(pasta):
+            abrir_no_finder(pasta, selecionar=False)
+
+    @acao
+    def mostrar_arquivo(self):
+        abrir_no_finder(self.db.caminho)
+
+
+class Relatorios(Janela):
+    tipo = "relatorios"
+
+    def dados(self):
+        return {"opcoes": {c: emissao.opcao(self.app, c) for c in emissao.PADROES}, "pasta": emissao.pasta(self.app),
+                "tem_sessao": self._sessao() is not None}
+
+    def _sessao(self):
+        app = self.app
+        return app.sessao_id or app.paginas["resultado"].sessao_id or (app.sessoes_do_uso or [None])[-1]
+
+    @acao
+    def geral(self):
+        emissao.gerar_geral(self.app, self.db.verificar_integridade(), abrir_depois=True)
+
+    @acao
+    def sessao(self):
+        emissao.gerar_sessao(self.app, self._sessao(), abrir_depois=True)
+
+    @acao
+    def alternar(self, opcao):
+        if opcao in emissao.PADROES:
+            self.app.config[opcao] = not emissao.opcao(self.app, opcao)
+            self.app.config.salvar()
+
+    @acao
+    def escolher_pasta(self, caminho):
+        self.app.config["pasta_relatorios"] = caminho
+        self.app.config.salvar()
+
+    @acao
+    def abrir_pasta(self):
+        os.makedirs(emissao.pasta(self.app), exist_ok=True)
+        abrir_no_finder(emissao.pasta(self.app), selecionar=False)
+
+
+class Debug(Janela):
+    """Modo debug: estado interno e tudo o que o programa registra."""
+    tipo = "debug"
+    CATEGORIAS = ("Bluetooth", "Banco (SQL)", "Programa")
+
+    def dados(self):
+        return {"categorias": self.CATEGORIAS, "arquivo": registro.ARQ_LOG}
+
+    @acao
+    def linhas(self, desde=0):
+        """Os registros depois de "desde" e um retrato do estado. A tela pede de tempos em tempos."""
+        app = self.app
+        s = self.db.sessao(app.sessao_id) if app.sessao_id else None
+        regs = registro.memoria.desde(desde)
+        return {"registros": [(n, logging.getLevelName(nivel), registro.categoria(nome), texto)
+                              for n, nivel, nome, texto in regs],
+                "ate": regs[-1][0] if regs else desde,
+                "situacao": f"Bastão: {app.config.get('nome', '?')} {app.config.get('endereco', '(nenhum)')}\n"
+                            f"Conexão: {app.conexao['estado']}, {app.conexao['texto']}\n"
+                            f"Sessão: {f'''{s['id']}, {s['nome']}''' if s else '(nenhuma)'}   Modo: {app.modo}   "
+                            f"Última tag: {ID.formatar(app.ultima_tag) or '-'}\n"
+                            f"Threads: {threading.active_count()}   Banco: {self.db.caminho}"}
+
+    @acao
+    def limpar(self):
+        registro.memoria.limpar()
+
+    @acao
+    def salvar(self, caminho):
+        with open(caminho, "w", encoding="utf-8") as f:
+            f.writelines(r[3] + "\n" for r in registro.memoria.desde(0))
+        self.app.avisar(f"Cópia salva às {datetime.now():%H:%M}")
+
+    @acao
+    def mostrar_arquivo(self):
+        abrir_no_finder(registro.ARQ_LOG)
+
+    @acao
+    def fechar(self):
+        super().fechar()
+        if self.app.config.get("debug"):
+            self.app.alternar_debug()
+
+
+class BackupFalhou(Janela):
+    """O backup automático falhou ao fechar: fechar mesmo assim? (quem fecha é a ponte)"""
+    tipo = "backup_falhou"
+
+    def __init__(self, app, erro):
+        super().__init__(app)
+        self.erro = erro
+
+    def dados(self):
+        return {"erro": self.erro}
+
+
+# ======================= rebanho =======================
+class Fazenda(Janela):
+    """Criar (fazenda_id=None) ou alterar uma fazenda. ao_salvar recebe o id."""
+    tipo = "fazenda"
+
+    def __init__(self, app, fazenda_id=None, ao_salvar=None):
+        super().__init__(app)
+        self.fazenda_id, self.ao_salvar = fazenda_id, ao_salvar
+
+    def dados(self):
+        f = R.fazenda(self.db, self.fazenda_id) if self.fazenda_id else None
+        return {"nova": f is None, "campos": {c: (f[c] or "") if f else "" for c in ("nome", "municipio", "observacao")}}
+
+    @acao
+    def salvar(self, nome="", municipio="", observacao=""):
+        novo = R.salvar_fazenda(self.db, nome, municipio, observacao, self.fazenda_id)
+        self.fechar()
+        if self.ao_salvar:
+            self.ao_salvar(novo)
+
+
+class TransferirAnimais(Janela):
+    """Os animais selecionados na lista vão para outra fazenda ou outro pasto."""
+    tipo = "transferir"
+
+    def __init__(self, app, ids):
+        super().__init__(app)
+        self.ids = list(ids)
+
+    def dados(self):
+        return {"total": len(self.ids), "fazendas": opcoes_de_fazenda(self.db),
+                "pastos": R.valores_usados(self.db, "pasto")}
+
+    @acao
+    def confirmar(self, fazenda_id=None, pasto=""):
+        with self.db.transacao():               # ou vão todos, ou nenhum
+            feitas = sum(1 for i in self.ids if R.transferir(self.db, i, fazenda_id, pasto) is not None)
+        log.info("Transferência pela lista: %d de %d animal(is) para a fazenda %s", feitas, len(self.ids), fazenda_id)
+        self.fechar()
+        self.app.avisar(textos.plural(feitas, "animal transferido", "animais transferidos"))
+
+
+class FichaDoAnimal(Janela):
+    """Dados (que podem ser corrigidos), linha do tempo, fazendas por onde passou e brincos."""
+    tipo = "animal"
+
+    def __init__(self, app, animal_id):
+        super().__init__(app)
+        self.animal_id = animal_id
+
+    def dados(self):
+        db, a = self.db, R.animal(self.db, self.animal_id)
+        return {"id": a["id"], "partes": textos.partes_do_animal(a), "chip": ID.formatar(a["chip"]) if a["chip"] else "",
+                "fazenda": a["fazenda"] or "(sem fazenda)", "pasto": a["pasto"] or "",
+                "situacao": "" if a["situacao"] == "rebanho" else a["situacao"],
+                "campos": {c: a[c] or "" for c in R.CAMPOS_ANIMAL}, "sexos": list(R.SEXOS.items()),
+                "sugestoes": {**{c: R.valores_usados(db, c) for c in ("raca", "pasto", "lote")},
+                              "categoria": R.CATEGORIAS, "origem": R.ORIGENS},
+                "eventos": [{"data": data_br(e["data"]), "nome": R.NOMES_EVENTOS.get(e["tipo"], e["tipo"]),
+                             "texto": R.descrever_evento(e)} for e in R.linha_do_tempo(db, self.animal_id)],
+                "fazendas": [{"nome": p["fazenda"], "pasto": p["pasto"] or "", "desde": data_br(p["desde"]),
+                              "ate": data_br(p["ate"]) if p["ate"] else ""}
+                             for p in R.fazendas_por_onde_passou(db, self.animal_id)],
+                "brincos": [{**textos.partes(b["tag"]), "desde": data_br(b["colocado_em"]),
+                             "ate": data_br(b["retirado_em"]) if b["retirado_em"] else "", "motivo": b["motivo"] or ""}
+                            for b in R.brincos_do_animal(db, self.animal_id)]}
+
+    @acao
+    def salvar(self, **campos):
+        """Devolve o que mudou; cada correção fica anotada na linha do tempo."""
+        mudou = R.corrigir_animal(self.db, self.animal_id, **campos)
+        self.app.avisar(f"{textos.plural(len(mudou), 'dado corrigido', 'dados corrigidos')}" if mudou else "Nada foi alterado",
+                        textos.OK if mudou else textos.NOVO)
+        return mudou
+
+
+class ListaDaContagem(Janela):
+    tipo = "lista_contagem"
+
+    def __init__(self, app, lista):
+        super().__init__(app)
+        self.lista = lista
+
+    def dados(self):
+        pagina = self.app.paginas["contagem"]
+        if pagina.contagem_id is None:
+            return {"lista": self.lista, "listas": [], "de_fora": 0, "onde": "", "tabela": tabela(("",), [])}
+        d = pagina.dados()
+        colunas, linhas = pagina.tabela_da_lista(self.lista)
+        return {"lista": self.lista, "listas": d["listas"], "onde": d["onde"],
+                "de_fora": C.resumo(self.db, pagina.contagem_id)["de_fora"], "tabela": tabela(colunas, linhas)}
+
+    @acao
+    def ver(self, lista):
+        self.lista = lista
+
+    @acao
+    def ficha(self, linha):
+        animal_id = linha
+        if self.lista != "faltando":
+            itens = C.itens(self.db, self.app.paginas["contagem"].contagem_id)
+            animal_id = next((i["animal_id"] for i in itens if i["id"] == linha), None)
+        if animal_id:
+            self.app.abrir_ficha(animal_id)
+
+    @acao
+    def apagar(self, linha):
+        self.app.paginas["contagem"].apagar(linha)
+
+    @acao
+    def trazer(self):
+        return self.app.paginas["contagem"].trazer_de_fora()
+
+
+class ContagensAnteriores(Janela):
+    tipo = "contagens"
+
+    def dados(self):
+        return {"tabela": tabela(("Início", "Nome", "Fazenda", "Lote", "Contados", "Faltando", "De fora"), [
+            (c["id"], (data_br(c["inicio"]), c["nome"], c["fazenda"], c["lote"],
+                       f"{c['contados'] or 0} de {c['esperados'] or 0}" if c["fim"] else "em andamento",
+                       c["faltando"] or "", c["de_fora"] or ""), "")
+            for c in C.listar(self.db)])}
+
+    @acao
+    def relatorio(self, contagem_id):
+        emissao.gerar_contagem(self.app, contagem_id, abrir_depois=True)
