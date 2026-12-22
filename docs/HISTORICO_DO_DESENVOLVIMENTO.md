@@ -516,3 +516,16 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 163 testes (1 pulado), em Linux, e a ida e volta com o aplicativo em simulação: rebanho gerado aqui, contagem feita lá e importada duas vezes.
 
 **Falta conferir:** no Mac, com um celular de verdade.
+
+## 38. Verificação em toda troca com o celular (22/12/2026)
+
+**Pedido:** conferir os dados em toda troca, com dígito verificador ou hash, e manter os dois programas atualizados juntos.
+
+**O que mudou:** os arquivos trocados com o celular passaram à versão 2, com um SHA-256 do conteúdo. O arquivo que não confere é recusado inteiro. A planilha do aplicativo deixou de ser aceita aqui.
+
+**Decisões:**
+- SHA-256, e não um dígito verificador: confere o arquivo inteiro, e não número por número, e já vem pronto nos dois sistemas;
+- o código do bastão (CRC-16) continua em cada leitura, porque protege outro trecho: do bastão ao celular;
+- arquivo sem verificação é recusado, mesmo sendo de uma versão que já existiu.
+
+**Como foi conferido:** 166 testes (1 pulado), em Linux. Um deles troca cada byte de um arquivo, um por vez, e confere que todos são recusados.

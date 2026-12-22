@@ -12,16 +12,22 @@ from inventario.armazenamento.planilhas import importar_cadastro
 from inventario.bastao.protocolo import calcular_codigo
 from testes.test_interface import ComPrograma
 
-CABECALHO = "chip;numero_visual;descricao;lote;local;observacao;lido_em;alterado_em;tipo_chip;codigo;linha_do_bastao"
-
 
 def linha(tag, visual="", descricao="", lote="Curral", local="", obs="", lido="2026-12-22 08:00:00", alterado=None,
           bruto=None):
     if bruto is None:
         texto = f"UFDXB    {tag[:3]} {tag[3:]}*"
         bruto = texto + calcular_codigo(texto)
-    return ";".join((tag, visual, descricao, lote, local, obs, lido, alterado or lido, "FDXB",
-                     bruto.partition("*")[2], bruto))
+    return {"chip": tag, "numero_visual": visual, "descricao": descricao, "lote": lote, "local": local, "observacao": obs,
+            "lido_em": lido, "alterado_em": alterado or lido, "tipo_chip": "FDXB", "linha_do_bastao": bruto}
+
+
+def gravar(caminho, leituras=(), contagens=(), **mudancas):
+    """Um arquivo como o do aplicativo. `mudancas` troca campos do envelope depois da conta."""
+    envelope = celular.embalar(celular.FORMATO_VOLTA, {"leituras": list(leituras), "contagens": list(contagens)})
+    with open(caminho, "w", encoding="utf-8") as f:
+        json.dump({**envelope, **mudancas}, f, ensure_ascii=False)
+    return caminho
 
 
 class TestCelular(unittest.TestCase):
@@ -32,10 +38,8 @@ class TestCelular(unittest.TestCase):
         self.db = Banco(os.path.join(self.pasta, "c.db"))
 
     def importar(self, *linhas):
-        caminho = os.path.join(self.pasta, "bastao.csv")
-        with open(caminho, "w", encoding="utf-8-sig", newline="") as f:
-            f.write("\r\n".join((CABECALHO, *linhas)) + "\r\n")
-        return importar_cadastro(self.db, caminho)
+        r = celular.importar(self.db, gravar(os.path.join(self.pasta, "bastao.json"), linhas))
+        return r["brincos"], r["ignoradas"]
 
     def leituras(self):
         return self.db.con.execute("SELECT * FROM leituras ORDER BY id").fetchall()
@@ -100,10 +104,54 @@ class TestCelular(unittest.TestCase):
             linha(self.B, bruto="")), (1, 4))                              # digitado: não há o que conferir
         self.assertIsNone(self.db.brinco(self.A))
 
-    def test_apostrofo_contra_formula_sai(self):
-        self.importar(linha(self.A, obs="'-5 kg"))
-        self.assertEqual(self.db.brinco(self.A)["observacao"], "-5 kg")
+    def test_planilha_do_celular_e_recusada(self):
+        """Ela é só para o Excel: não tem verificação."""
+        self.db.salvar_brinco(self.A, descricao="Mimosa")
+        caminho = os.path.join(self.pasta, "bastao.csv")
+        with open(caminho, "w", encoding="utf-8-sig") as f:
+            f.write(f"chip;descricao;lido_em;alterado_em;linha_do_bastao\n{self.A};;2026-12-22 08:00:00;2026-12-22 08:00:00;\n")
+        with self.assertRaisesRegex(ValueError, "só para o Excel"):
+            importar_cadastro(self.db, caminho)
+        with self.assertRaisesRegex(ValueError, "versão antiga"):
+            celular.importar(self.db, caminho)
+        self.assertEqual(self.db.brinco(self.A)["descricao"], "Mimosa")
 
+
+class TestVerificacao(unittest.TestCase):
+    """O mesmo vetor está nos testes do aplicativo: se um dos lados mudar a conta, o teste dele falha."""
+    A = "901025000111111"
+
+    def setUp(self):
+        self.pasta = tempfile.mkdtemp()
+        self.db = Banco(os.path.join(self.pasta, "c.db"))
+        self.caminho = gravar(os.path.join(self.pasta, "a.json"), [linha(self.A, descricao="São João")])
+
+    def test_conta_igual_a_do_aplicativo(self):
+        self.assertEqual(celular.verificacao("teste", 2, '{"nome":"São João"}'), "0eda766d4c5dc8d2ce0b37d520dc82d2820b419c65c1559107637ba0842a7fff")
+
+    def test_qualquer_byte_trocado_e_recusado(self):
+        with open(self.caminho, "rb") as f:
+            original = f.read()
+        for i in range(len(original)):
+            with open(self.caminho, "wb") as f:
+                f.write(original[:i] + bytes([original[i] ^ 1]) + original[i + 1:])
+            with self.subTest(posicao=i), self.assertRaises(celular.ErroCelular):
+                celular.importar(self.db, self.caminho)
+        for corte in range(0, len(original), 7):
+            with open(self.caminho, "wb") as f:
+                f.write(original[:corte])
+            with self.subTest(corte=corte), self.assertRaisesRegex(celular.ErroCelular, "corrompido"):
+                celular.importar(self.db, self.caminho)
+        self.assertIsNone(self.db.brinco(self.A))
+
+    def test_regravado_por_outro_programa_continua_valendo(self):
+        """Espaços, BOM e \\u00e3 no lugar de ã não mudam o conteúdo."""
+        with open(self.caminho, encoding="utf-8") as f:
+            envelope = json.load(f)
+        with open(self.caminho, "w", encoding="utf-8-sig") as f:
+            json.dump(envelope, f, indent=4, ensure_ascii=True)
+        self.assertEqual(celular.importar(self.db, self.caminho)["brincos"], 1)
+        self.assertEqual(self.db.brinco(self.A)["descricao"], "São João")
 
 
 def chip_e_linha(tag):
@@ -129,11 +177,7 @@ class TestRebanhoNoCelular(ComPrograma):
             R.identificar_animal(self.db, fazenda, chip=chip, visual=visual, marca_fogo=marca, lote="L1", categoria="Vaca")
 
     def arquivo(self, *contagens, leituras=(), **outros):
-        caminho = os.path.join(self.pasta, "volta.json")
-        with open(caminho, "w", encoding="utf-8") as f:
-            json.dump({"formato": celular.FORMATO_VOLTA, "versao": 1, "leituras": list(leituras),
-                       "contagens": list(contagens), **outros}, f)
-        return caminho
+        return gravar(os.path.join(self.pasta, "volta.json"), leituras, contagens, **outros)
 
     def contagem(self, *itens, **outros):
         return {"nome": "Balanço 2026", "fazenda": "boa vista", "lote": "L1", "responsavel": "Zé", "observacao": "chuva",
@@ -147,7 +191,9 @@ class TestRebanhoNoCelular(ComPrograma):
         self.pedir("app.levar_para_o_celular", caminho=caminho)
         self.assertIn("4 animais", self.tela()["aviso"]["texto"])
         with open(caminho, encoding="utf-8") as f:
-            d = json.load(f)
+            envelope = json.load(f)
+        self.assertEqual(envelope["sha256"], celular.verificacao(envelope["formato"], envelope["versao"], envelope["conteudo"]))
+        d = json.loads(envelope["conteudo"])
         self.assertEqual([f["nome"] for f in d["fazendas"]], ["Boa Vista", "Santa Rita"])
         a = next(a for a in d["animais"] if a["chip"] == self.A)
         self.assertEqual((a["visual"], a["fazenda_id"], a["lote"], a["situacao"]), ("V-AMARELO-0123", self.boa_vista, "L1", "rebanho"))
@@ -206,7 +252,7 @@ class TestRebanhoNoCelular(ComPrograma):
         cortado = os.path.join(self.pasta, "cortado.json")
         with open(cortado, "w", encoding="utf-8") as f:
             f.write('{"formato": "cel')
-        for caminho, frase in ((ida, "vai para o celular"), (cortado, "incompleto"), (self.arquivo(versao=2), "mais novo")):
+        for caminho, frase in ((ida, "vai para o celular"), (cortado, "incompleto"), (self.arquivo(versao=3), "mais novo")):
             with self.subTest(frase), self.assertRaisesRegex(ValueError, frase):
                 self.pedir("app.trazer_do_celular", caminho=caminho)
 
