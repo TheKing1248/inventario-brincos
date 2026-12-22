@@ -1,7 +1,7 @@
 """Troca de dados com o aplicativo Android (repositório app-bastao), que é a extensão deste programa no campo.
 
     exportar_rebanho()   leva fazendas, animais e o estoque de brincos, para trabalhar no curral
-    importar()           traz do celular as sessões, as informações extras e as contagens finalizadas
+    importar()           traz do celular as sessões, as informações extras, as contagens e os manejos finalizados
 
 Os dois arquivos são JSON: um envelope com o conteúdo, em texto, e o SHA-256 dele. Se um byte mudar no
 caminho, a conta não bate e o arquivo é recusado. O formato está em docs/INTEGRACAO_COM_O_CELULAR.md.
@@ -17,6 +17,8 @@ Regras das sessões de Entrada, Saída e Conferência:
 Regras das informações extras:
     - campo vazio no celular nunca apaga o que está no computador;
     - se os dois lados têm valores diferentes, fica o mais recente.
+
+Regras dos manejos e dos perfis: em celular_manejo.py.
 
 Regras das contagens:
     - o resultado de cada leitura e a lista de quem faltou são os do dia da contagem, como no celular;
@@ -40,6 +42,7 @@ from inventario import contagem as C
 from inventario import estoque as E
 from inventario import identificacao as ID
 from inventario import rebanho as R
+from inventario.armazenamento import celular_manejo
 from inventario.armazenamento.banco import agora
 from inventario.arquivos import gravar_json_atomico
 from inventario.bastao.protocolo import extrair_tag, problema_da_linha
@@ -50,9 +53,10 @@ CAMPOS = ("numero_visual", "descricao", "local", "observacao")
 PREFIXO_DA_SESSAO = "Celular: "
 PASTA_DAS_COPIAS, MANTER_COPIAS = "antes_do_celular", 10
 
-FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 3
-CAMPOS_DO_ANIMAL = ("chip", "visual", "marca_fogo", "nome", "sexo", "categoria", "raca", "fazenda_id", "lote",
-                    "pasto", "situacao")
+FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 4
+ACEITAS = (3, 4)                  # a 4 só acrescentou os manejos e os perfis: o que vem da 3 continua valendo
+CAMPOS_DO_ANIMAL = ("chip", "visual", "marca_fogo", "nome", "sexo", "categoria", "raca", "nascimento", "fazenda_id", "lote",
+                    "pasto", "situacao", "atualizado_em")
 CAMPOS_DO_BRINCO = ("tag", "numero_visual", "descricao", "lote", "local", "observacao", "status", "atualizado_em")
 
 # leituras que não fizeram no estoque o que quem estava no campo esperava
@@ -99,7 +103,8 @@ def exportar_rebanho(banco, caminho):
         "animais": [{"id": a["id"], **{c: a[c] or "" for c in CAMPOS_DO_ANIMAL}} for a in animais],
         "brincos": [{c: b[c] or "" for c in CAMPOS_DO_BRINCO} for b in brincos],
         "sessoes_recebidas": [dict(s) for s in sessoes],
-        "contagens_recebidas": [dict(c) for c in contagens]}))
+        "contagens_recebidas": [dict(c) for c in contagens],
+        **celular_manejo.exportar(banco)}))
     log.info("Exportado para o celular: %s, %d animal(is), %d brinco(s)", caminho, len(animais), len(brincos))
     return len(animais), len(brincos)
 
@@ -110,12 +115,14 @@ def importar(banco, caminho):
     cadastrados, leituras sem_efeito (este banco não aceitou a mudança) e linhas ignoradas (com erro)."""
     conteudo = _abrir(caminho)
     banco.backup(os.path.join(os.path.dirname(banco.caminho), PASTA_DAS_COPIAS), manter=MANTER_COPIAS, automatico=True)
-    total = dict.fromkeys(("brincos", "sessoes", "contagens", "animais", "sem_efeito", "ignoradas"), 0)
+    total = dict.fromkeys(("brincos", "sessoes", "contagens", "animais", "manejos", "perfis", "sem_efeito",
+                           "ignoradas"), 0)
     with banco.transacao():
         _importar_sessoes(banco, conteudo["sessoes"], total)
         _importar_cadastros(banco, conteudo["cadastros"], total)
         for c in conteudo["contagens"]:
             _importar_contagem(banco, c, total)
+        celular_manejo.importar(banco, conteudo, total)
     log.info("Importado do celular %s: %s", caminho, total)
     return total
 
@@ -138,12 +145,12 @@ def _abrir(caminho):
         raise ErroCelular("Este é o arquivo que vai para o celular, não o que vem dele.")
     if formato != FORMATO_VOLTA:
         raise ErroCelular("Este arquivo não veio do aplicativo do celular.")
-    if envelope.get("versao") in range(1, VERSAO):
+    if envelope.get("versao") in range(1, ACEITAS[0]):
         raise ErroCelular(APP_ANTIGO)
-    if envelope.get("versao") != VERSAO:
+    if envelope.get("versao") not in ACEITAS:
         raise ErroCelular("O aplicativo do celular é mais novo que este programa. Atualize o programa.")
     conteudo = envelope.get("conteudo")
-    if not isinstance(conteudo, str) or verificacao(formato, VERSAO, conteudo) != envelope.get("sha256"):
+    if not isinstance(conteudo, str) or verificacao(formato, envelope["versao"], conteudo) != envelope.get("sha256"):
         raise ErroCelular(CORROMPIDO)
     return json.loads(conteudo)
 
@@ -280,15 +287,15 @@ def _importar_contagem(banco, c, total):
          sum(totais[r] for r in C.DE_FORA), totais[C.SEM_ANIMAL], contagem_id))
 
 
-def _fazenda(banco, contagem, c):
-    """(id, nome) da fazenda da contagem. Cadastra a que foi criada no campo."""
+def _fazenda(banco, nome_dele, c, o_que="A contagem"):
+    """(id, nome) da fazenda da contagem ou do manejo. Cadastra a que foi criada no campo."""
     nome = _limpo(c.get("fazenda"))
     linha = R.fazenda_chamada(banco, nome)
     if linha is not None:
         return linha["id"], linha["nome"]
     if c.get("fazenda_nova") and nome:
         return R.salvar_fazenda(banco, nome), nome
-    raise ErroCelular(f"A contagem “{contagem}” é da fazenda “{nome}”, que não está cadastrada neste computador. "
+    raise ErroCelular(f"{o_que} “{nome_dele}” é da fazenda “{nome}”, que não está cadastrada neste computador. "
                       "Nada foi importado.")
 
 

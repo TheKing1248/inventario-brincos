@@ -56,7 +56,7 @@ function desenhar() {
     setTimeout(focar, 0);
   }
   document.body.dataset.pagina = estado.pagina;
-  document.body.dataset.grupo = ["identificar", "transferir", "contagem", "animais", "fazendas"].includes(estado.pagina) ? "rebanho" : "estoque";
+  document.body.dataset.grupo = ["identificar", "transferir", "contagem", "manejo", "animais", "fazendas"].includes(estado.pagina) ? "rebanho" : "estoque";
   const cor = estado.painel?.cor || tela.cor?.(conteudo.pagina) || "espera";
   document.body.dataset.cor = cor;
   tingir();
@@ -179,7 +179,7 @@ addEventListener("keydown", (e) => {
     return e.preventDefault();
   }
   if (janelaAberta()) return;
-  if (comando && /^[1-8]$/.test(e.key)) {
+  if (comando && /^[1-9]$/.test(e.key)) {
     e.preventDefault();
     return acao("app.abrir", { pagina: estado.paginas[e.key - 1][0] });
   }

@@ -90,7 +90,7 @@ class Banco:
         # compara o que foi digitado com o que está gravado, sem ligar para espaços, traços e maiúsculas
         self.con.create_function("normalizar", 1, identificacao.normalizar_numero, deterministic=True)
         so_para_o_dono(caminho)
-        self._guardar_copia_antes_do_rebanho()
+        self._guardar_copia_antes_de_atualizar()
         # cada comando SQL executado aparece no modo debug
         self.con.set_trace_callback(lambda sql: log.isEnabledFor(logging.DEBUG) and log.debug(sql.strip()))
         log.info("Banco aberto: %s", caminho)
@@ -126,15 +126,15 @@ class Banco:
             log.exception("A gravação falhou e foi desfeita")
             raise
 
-    def _guardar_copia_antes_do_rebanho(self):
-        """Um banco da versão 1 (só estoque) ganha as tabelas do Rebanho ao ser aberto pela versão 2.
-        Antes disso, guarda uma cópia dele ao lado, uma única vez: <banco>.antes-do-rebanho."""
+    def _guardar_copia_antes_de_atualizar(self):
+        """Um banco de uma versão anterior ganha tabelas novas ao ser aberto. Antes disso, guarda uma cópia
+        dele ao lado, uma única vez: <banco>.antes-do-rebanho (veio só com o estoque) ou .antes-do-manejo."""
         tabelas = {r[0] for r in self.con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        copia = self.caminho + ".antes-do-rebanho"
-        if "brincos" not in tabelas or "animais" in tabelas or os.path.exists(copia):
+        copia = self.caminho + (".antes-do-manejo" if "animais" in tabelas else ".antes-do-rebanho")
+        if "brincos" not in tabelas or "manejos" in tabelas or os.path.exists(copia):
             return
         _copiar_banco(self.con, copia)
-        log.warning("Banco da versão anterior: cópia guardada em %s antes de criar as tabelas do Rebanho", copia)
+        log.warning("Banco da versão anterior: cópia guardada em %s antes de criar as tabelas novas", copia)
 
     # ------------------------- brincos -------------------------
     def brinco(self, tag):

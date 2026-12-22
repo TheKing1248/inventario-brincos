@@ -16,6 +16,7 @@ O menu no alto leva direto a cada tarefa, em dois grupos:
 
 - **Estoque de brincos:** entrada, saída e conferência dos brincos, e a lista de todos eles.
 - **Rebanho:** os animais. Cada brinco aplicado representa um animal, com chip, brinco numerado e marca de fogo, a fazenda onde está, as fazendas por onde passou e todo o histórico. Identificar o animal já dá saída no brinco. Tem também a **contagem do rebanho** para o balanço: escolhe-se a fazenda e o lote e passa-se o bastão. Ver [docs/REBANHO.md](docs/REBANHO.md).
+- **Manejo:** IATF com a data de cada etapa (D0, D8, D10), remédio, vacina, cura, pesagem, diagnóstico de gestação e qualquer outro. Escolhe-se o manejo e passa-se o bastão; tudo fica no perfil do animal, junto com categoria, sexo e idade. Ver [docs/MANEJO.md](docs/MANEJO.md).
 - **Celular no campo:** o aplicativo Android faz as mesmas tarefas no curral. O estoque e o rebanho vão para ele, e o que foi feito no campo volta para cá, onde este banco decide o que entra. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).
 
 O uso é pensado para o curral: você escolhe a tarefa e vai lendo os brincos em sequência, **sem confirmar nada no computador**. Cada resultado tem uma cor e um som.
@@ -37,6 +38,10 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 | **Celular:** leva o rebanho e traz as contagens, com o arquivo conferido | |
 | ![Celular](docs/imagens/celular.png) | |
 
+**Manejo:** escolher, passar o bastão, ver quem falta em cada etapa e o perfil do animal
+
+![Manejo](docs/imagens/manejo.png)
+
 ## Recursos
 
 - Conexão automática com o bastão, por **Bluetooth ou cabo USB**, e reconexão sozinha se ele desligar. Pelo cabo, é só ligar.
@@ -45,7 +50,9 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - **Hora do bastão acertada sozinha** e bateria na tela, por Bluetooth, e opção de **apagar as leituras guardadas no bastão**, com confirmação.
 - Lista de brincos com busca, edição e consulta pelo bastão.
 - Importação e exportação de planilhas (CSV que abre direto no Excel).
-- **Integração com o celular:** tela própria (ícone do celular, no alto) para sincronizar direto por Bluetooth ou, por arquivo, levar o estoque e o rebanho e trazer entradas, saídas, conferências e contagens do aplicativo Android. O banco é copiado antes de cada importação. Todo arquivo é conferido com SHA-256, e o corrompido é recusado. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).
+- **Integração com o celular:** tela própria (ícone do celular, no alto) para sincronizar direto por Bluetooth ou, por arquivo, levar o estoque e o rebanho e trazer entradas, saídas, conferências, contagens, manejos e perfis do aplicativo Android. O banco é copiado antes de cada importação. Todo arquivo é conferido com SHA-256, e o corrompido é recusado. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).
+- **Exportar perfis e manejos** num pacote de planilhas conferido com SHA-256, para levar a outro sistema. Ver [docs/MANEJO.md](docs/MANEJO.md), seção 5.
+- **Fertili 360:** compara o rebanho com a lista exportada de lá e prepara cada manejo para copiar e colar na tela de importação dele. O programa não acessa o site.
 - Histórico de sessões, que podem ser reabertas.
 - Relatórios em HTML:
   - de cada sessão;
@@ -92,6 +99,7 @@ INVENTARIO_PYTHON=/caminho/do/python3.13 ./Iniciar\ Inventário.command
 | [Integridade, backup e recuperação](docs/INTEGRIDADE_E_RECUPERACAO.md) | como os dados são protegidos contra corrupção, perda e travamentos |
 | [Histórico do desenvolvimento](docs/HISTORICO_DO_DESENVOLVIMENTO.md) | tudo o que foi feito, em ordem: decisões, problemas encontrados e correções |
 | [Módulo Rebanho](docs/REBANHO.md) | animais, fazendas, histórico, tela de campo e transferência |
+| [Manejo](docs/MANEJO.md) | perfil do animal, IATF, remédios, vacinas, cura e o pacote para outro sistema |
 | [Revisão geral](docs/REVISAO_GERAL.md) | o pente fino de 22/12/2026: defeitos achados, correções e limites conhecidos |
 | [Testes](docs/TESTES.md) | o que os testes automatizados cobrem e como rodá-los |
 

@@ -3,6 +3,7 @@
 from inventario import contagem as C
 from inventario import estoque as E
 from inventario import identificacao as ID
+from inventario import manejo as M
 
 # cores do painel
 ESPERA = "espera"           # nada lido ainda: o tom escuro da própria página
@@ -42,6 +43,16 @@ CONTAGEM = {
     C.SEM_ANIMAL: (ERRO, "erro", "Chip sem animal"),
     C.JA_CONTADO: (REPETIDO, "repetido", "Já contado"),
 }
+
+# resultado da leitura num manejo: (cor, som, detalhe). A frase é o próprio manejo ("IATF D8", "Vacina Aftosa")
+MANEJO = {
+    M.FEITO: (OK, "ok", ""),
+    M.PERFIL_NOVO: (OK, "novo", "Animal novo, perfil criado"),
+    M.FORA_DO_D0: (REPETIDO, "novo", "Gravado, mas não passou no D0"),
+    M.JA_FEITO: (REPETIDO, "repetido", "Já passou, nada mudou"),
+}
+
+PERGUNTAS = {M.PESAGEM: "Qual o peso?", M.DIAGNOSTICO: "Prenha ou vazia?"}
 
 SITUACOES = {"ativo": "Em estoque", "aplicado": "Num animal", "removido": "Removido", "vendido": "Vendido",
              "morto": "Morto", "perdido": "Perdido"}

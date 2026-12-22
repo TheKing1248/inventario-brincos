@@ -620,7 +620,73 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Instalação (22/12/2026, 18h31):** a versão `ca27475`, com esta opção e a sincronização por Bluetooth, substituiu a anterior no MacBook Air. Dados iguais, bastão conectado, hora aceita e bateria lida (88%). A opção de apagar não foi usada.
 
-## 44. Revisão geral do programa (22/12/2026)
+## 44. Perfil do animal e manejos (22/12/2026)
+
+**Pedido:** o número do brinco e o de fogo apontarem para um animal só, com um perfil: categoria (vaca, bezerro, touro, tourinho), idade, sexo e tudo o que foi feito de manejo (IATF com D0, D8 e D10, remédios, cura). No final, levar tudo para o sistema web.
+
+**O que mudou:** tela **Manejo**, com as regras em `manejo.py`; idade calculada pelo nascimento (`idade.py`); categoria e sexo conferidos um com o outro; marca de fogo única no rebanho; completar perfis, um a um ou vários; pacote de planilhas em `exportacao.py`. Três tabelas novas; nenhuma existente mudou. Detalhes em [MANEJO.md](MANEJO.md).
+
+**Decisões:**
+- chip sem animal cria o perfil na hora: no curral, parar para cadastrar faria perder o manejo;
+- a idade é guardada como nascimento, porque a idade muda e o nascimento não;
+- os dias da IATF são escolhidos em cada protocolo, porque variam (0, 8, 10; 0, 7, 9);
+- "curado" foi entendido como o tratamento e a data dele (umbigo, bicheira), e não como alta de uma doença;
+- planilhas simples e conferidas, porque o sistema de destino ainda não é conhecido.
+
+**Problema encontrado:** a verificação dava erro num backup sem as tabelas mais novas, então os backups feitos antes desta mudança não poderiam ser restaurados. Agora a tabela que falta é ignorada na conferência e criada na restauração.
+
+**Como foi conferido:** 185 testes (1 pulado), em Linux, e as telas clicadas em Chromium, em 1180×752 e 1000×632, do D0 à exportação.
+
+**Falta conferir:** no Mac, com o bastão de verdade.
+
+## 45. Receber manejos e perfis do celular (22/12/2026)
+
+**Pedido:** os dois programas registrarem os manejos, e o computador continuar como o principal.
+
+**O que mudou:** os arquivos trocados passaram à versão 4. A ida leva as IATFs em andamento, o histórico de cada animal e o que já foi digitado; a volta traz manejos e perfis. As regras ficam em `celular_manejo.py`. Nenhuma tabela mudou.
+
+**Decisões:**
+- cada manejo tem uma chave própria, em vez de ser reconhecido por nome e hora;
+- o arquivo de volta da versão 3 continua aceito, porque a 4 só acrescentou campos;
+- quem já passou na etapa da IATF não passa de novo, venha de onde vier;
+- o sistema de destino é o Fertili 360, confirmado pelo Athos. A planilha no formato dele espera um exemplo exportado de lá.
+
+**Como foi conferido:** 203 testes (1 pulado), em Linux.
+
+**Falta conferir:** com o aplicativo, que ainda não tem a tela de manejo.
+
+## 46. Análise do Fertili 360 e os primeiros campos da ponte (22/12/2026)
+
+**Pedido:** ver o que o Fertili 360 pede, para o programa servir de controle: captar os dados, confrontar com o Fertili e preparar os lançamentos.
+
+**O que se viu:** a importação de lá é uma grade para colar blocos de planilha, com uma tela por tipo de manejo. A exportação sai em CSV e Excel. As colunas estão em [MANEJO.md](MANEJO.md), seção 5. Nada foi alterado no Fertili.
+
+**O que mudou:** o perfil ganhou o **Número no Fertili**, e a última etapa da IATF ganhou **sêmen** e **inseminador**, na tela, no pacote de planilhas e na troca com o celular.
+
+**Decisões:**
+- o número do Fertili fica separado da marca de fogo, porque os dois podem ser diferentes;
+- os dois sistemas serão ligados pelo chip, que não se repete;
+- as planilhas no formato de lá esperam um teste de colagem com um animal.
+
+**Como foi conferido:** 218 testes (1 pulado), em Linux, e as telas novas em Chromium, em 1180×752 e 1000×632.
+
+**Falta:** pesagem, diagnóstico de gestação, as planilhas no formato do Fertili e o confronto.
+
+## 47. Confronto e lançamentos do Fertili, pesagem e diagnóstico
+
+**Pedido:** que o programa seja o controle: confrontar com o Fertili e preparar os lançamentos. O teste de colagem com um animal foi cancelado pelo usuário; nada foi gravado no Fertili.
+
+**O que mudou**
+- **Comparar com o Fertili** (`inventario/fertili.py`): lê a lista de Bovinos exportada em CSV e mostra o que não bate. Liga pelo chip e só usa o número quando ele não se repete.
+- **Lançar no Fertili:** cada manejo vira um bloco com as colunas da tela de importação de lá, pronto para copiar. O que já foi lançado fica marcado.
+- **Pesagem** e **Diagnóstico** de gestação: a tela pede o valor depois de cada leitura e só grava com ele.
+- Colunas novas em `manejo_animais`: `valor` e `fertili_em`.
+
+**Como foi conferido:** 233 testes (1 pulado), em Linux, e as telas em Chromium, em 1000×632, com dados inventados. **Não conferido:** a colagem no Fertili, um arquivo exportado de verdade, a cópia no Mac e o bastão.
+
+**No celular:** o app Bastão 0.10 passa a lançar manejos e a editar perfis, pelo formato 4. O arquivo de ida ganhou `atualizado_em` em cada animal, para o celular saber qual edição é mais nova. Ida e volta conferidas entre o código dos dois programas, em simulação: 4 manejos e 2 perfis chegaram uma vez só, mesmo importando de novo.
+
+## 48. Revisão geral do programa (22/12/2026)
 
 **Pedido:** passar um pente fino no programa do computador e no do celular: inconsistências, defeitos, estouro de memória, segurança, arquitetura e vícios de programação, com as correções.
 

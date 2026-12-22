@@ -132,6 +132,7 @@ class Ponte:
             "abrir_db": (FileDialog.OPEN, ("Banco de dados (*.db)", "Todos os arquivos (*.*)")),
             "abrir_celular": (FileDialog.OPEN, ("Arquivo do celular (*.json;*.csv)", "Todos os arquivos (*.*)")),
             "salvar_json": (FileDialog.SAVE, ("Arquivo para o celular (*.json)",)),
+            "salvar_zip": (FileDialog.SAVE, ("Pacote de planilhas (*.zip)",)),
             "salvar_csv": (FileDialog.SAVE, planilha), "salvar_log": (FileDialog.SAVE, ("Texto (*.log)",)),
             "pasta": (FileDialog.FOLDER, ())}[tipo]
         if modo == FileDialog.SAVE:

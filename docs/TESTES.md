@@ -171,6 +171,21 @@ A suíte tem **218 testes** e leva cerca de 10 segundos.
 | `test_banco_da_versao_1_ganha_as_tabelas_e_uma_copia_de_seguranca` | banco antigo é atualizado e a cópia `.antes-do-rebanho` é feita uma vez só |
 | `test_integridade_acusa_vinculo_quebrado` | a verificação acusa brinco e fazenda alterados por fora |
 
+### `test_celular_manejo.py`: manejos na troca com o celular (7 testes)
+
+IATF começada no campo, etapa já lançada aqui, arquivo errado que não muda nada, linha ruim, perfil completado no campo, o que vai para o celular e o arquivo da versão 3.
+
+### `test_manejo.py`: perfil e manejos (17 testes)
+
+| Classe | O que cobre |
+|---|---|
+| `TestIdade` | nascimento e idade digitados de várias formas, e o que é recusado |
+| `TestPerfil` | categoria e sexo coerentes, marca de fogo única, completar um perfil e desfazer |
+| `TestManejo` | IATF do D0 ao D10, quem falta em cada etapa, macho recusado, data anterior, perfil criado na leitura, desfazer |
+| `TestBancoAnterior` | banco sem as tabelas de manejo é atualizado com cópia, e um backup dele ainda restaura |
+| `TestPacote` | conteúdo das planilhas e recusa de um pacote alterado |
+| `TestTelaManejo` | as telas: lançar com o bastão, próxima etapa, completar perfis, exportar |
+
 ### `test_contagem.py`: regras da contagem do rebanho (6 testes)
 | Teste | Confere |
 |---|---|

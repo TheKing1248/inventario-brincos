@@ -44,13 +44,47 @@ A planilha `.csv` que o aplicativo gera é só para o Excel. Este programa a rec
 Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
 
 ```json
-{"formato": "rebanho-para-o-celular", "versao": 3, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
+{"formato": "rebanho-para-o-celular", "versao": 4, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
 ```
 
 | Arquivo | `formato` | Conteúdo |
 |---|---|---|
-| Ida | `rebanho-para-o-celular` | `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou |
-| Volta | `celular-para-o-computador` | `sessoes`, com as `leituras` de cada uma; `cadastros`, com as informações extras; `contagens`, com os `itens` |
+| Ida | `rebanho-para-o-celular` | `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou; `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes` |
+| Volta | `celular-para-o-computador` | `sessoes`, com as `leituras` de cada uma; `cadastros`, com as informações extras; `contagens`, com os `itens`; `iatfs`, `manejos`, com os `animais`; `perfis` |
+
+### Manejos e perfis (versão 4)
+
+A versão 4 só acrescentou campos. O arquivo de volta da versão 3 continua aceito aqui; o de ida é sempre da 4. Datas: dia em `AAAA-MM-DD`, hora em `AAAA-MM-DD HH:MM:SS`. `chave`: 32 algarismos hexadecimais (UUID sem traços), criada por quem começou o manejo ou a IATF.
+
+**Ida**
+
+| Campo | Conteúdo |
+|---|---|
+| `animais[].nascimento` | `15/03/2025`, `03/2025` ou `2025` |
+| `animais[].atualizado_em` | quando o perfil mudou aqui: o celular descarta a edição mais antiga que isso |
+| `iatfs[]` | as que estão em andamento: `chave`, `nome`, `dias` (`[0, 8, 10]`), `d0` e `etapas`: `{"0": [números dos animais], "8": […]}` |
+| `manejos_do_animal` | `{"número do animal": [{"data", "texto"}]}`, os 20 últimos |
+| `manejos_recebidos` | as chaves de todos os manejos que estão aqui |
+| `sugestoes` | `produtos` por tipo, `doses`, `motivos`, `nomes`, `semens` e `inseminadores` já usados |
+
+**Volta**
+
+| Campo | Conteúdo |
+|---|---|
+| `iatfs[]` | `chave`, `nome`, `dias`, `d0`. Só é preciso mandar as que começaram no celular |
+| `manejos[]` | `chave`, `tipo` (`iatf`, `remedio`, `vacina`, `cura`, `pesagem`, `diagnostico`, `outro`), `nome`, `produto`, `dose`, `motivo`, `semen` e `inseminador` (só na última etapa da IATF), `observacao`, `iatf` (a chave) e `dia` se for IATF, `fazenda`, `fazenda_nova`, `categoria` (dos animais sem perfil), `data`, `inicio`, `fim`, `animais` |
+| `manejos[].animais[]` | `chip`, `visual`, `marca_fogo`, `animal`, `linha_do_bastao`, `feito_em` e, só na pesagem e no diagnóstico, `valor`: o peso em kg (`"402,5"`) ou `"Prenha"` / `"Vazia"`. Sem ele, o animal é ignorado |
+| `perfis[]` | `chip`, `visual`, `marca_fogo`, `animal`, `categoria`, `sexo`, `nascimento`, `raca`, `alterado_em` |
+
+Regras:
+
+- só vai manejo finalizado, e o enviado não pode ser continuado no celular: a `chave` basta para reconhecê-lo;
+- animal que não existe aqui ganha perfil, com a data do campo;
+- animal que já passou na etapa, ou que aqui é macho, fica de fora da IATF e a tela mostra em amarelo;
+- no perfil, campo vazio não apaga, e com valores diferentes vale o mais recente. O número do brinco e a marca de fogo só entram em quem ainda não tem;
+- manejo sem data, incompleto ou de IATF desconhecida recusa o arquivo inteiro.
+
+O código fica em `inventario/armazenamento/celular_manejo.py`, e os testes em `testes/test_celular_manejo.py`.
 
 ### Verificação
 

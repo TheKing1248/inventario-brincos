@@ -15,13 +15,17 @@ Nada aqui depende da interface: dá para usar e testar sem abrir janela.
 import logging
 
 from inventario import identificacao as ID
+from inventario import idade as IDADE
 from inventario.armazenamento.banco import agora, contendo
 from inventario.estoque import APLICADO_NO_ANIMAL
 
 log = logging.getLogger("inventario.rebanho")
 
 SEXOS = {"M": "Macho", "F": "Fêmea"}
-CATEGORIAS = ("Bezerro", "Bezerra", "Garrote", "Novilha", "Vaca", "Boi", "Touro")
+# a categoria já diz o sexo
+SEXO_DA_CATEGORIA = {"Bezerro": "M", "Bezerra": "F", "Garrote": "M", "Novilha": "F", "Vaca": "F", "Boi": "M",
+                     "Tourinho": "M", "Touro": "M"}
+CATEGORIAS = tuple(SEXO_DA_CATEGORIA)
 ORIGENS = ("Nascido na fazenda", "Comprado")
 SITUACOES = ("rebanho", "vendido", "morto", "desaparecido")
 
@@ -31,15 +35,16 @@ IDENTIFICACAO = "identificacao"
 TRANSFERENCIA = "transferencia"
 CORRECAO = "correcao"
 CONTAGEM = "contagem"
+MANEJO = "manejo"
 NOMES_EVENTOS = {ENTRADA: "Entrada", IDENTIFICACAO: "Identificação", TRANSFERENCIA: "Transferência",
-                 CORRECAO: "Correção da ficha", CONTAGEM: "Contagem"}
+                 CORRECAO: "Correção da ficha", CONTAGEM: "Contagem", MANEJO: "Manejo"}
 
 # campos da ficha que podem ser editados (a fazenda só muda por transferência)
 CAMPOS_ANIMAL = ("marca_fogo", "nome", "sexo", "raca", "categoria", "nascimento", "pelagem", "origem",
-                 "pasto", "lote", "observacao")
+                 "pasto", "lote", "numero_fertili", "observacao")
 ROTULOS = {"marca_fogo": "marca de fogo", "nome": "nome", "sexo": "sexo", "raca": "raça", "categoria": "categoria",
            "nascimento": "nascimento", "pelagem": "pelagem", "origem": "origem", "pasto": "pasto", "lote": "lote",
-           "observacao": "observação"}
+           "numero_fertili": "número no Fertili", "observacao": "observação"}
 
 
 class ErroRebanho(ValueError):
@@ -118,7 +123,7 @@ def buscar_animais(banco, texto="", fazenda_id=None, situacao="rebanho"):
     texto = (texto or "").strip()
     if texto:
         numero = ID.normalizar_numero(texto)
-        campos = ("marca_fogo", "nome", "raca", "lote", "pasto", "categoria")
+        campos = ("marca_fogo", "nome", "raca", "lote", "pasto", "categoria", "numero_fertili")
         onde.append("(" + " OR ".join(f"a.{c} LIKE ? ESCAPE '\\'" for c in campos) + """ OR CAST(a.id AS TEXT)=?
                         OR ?<>'' AND EXISTS (
                             SELECT 1 FROM animal_brincos ab WHERE ab.animal_id=a.id AND ab.retirado_em IS NULL
@@ -170,6 +175,46 @@ def brincos_do_animal(banco, animal_id):
         (animal_id,)).fetchall()
 
 
+# ------------------------- conferência dos dados do perfil -------------------------
+def conferir_perfil(campos, atual=None):
+    """Arruma e confere categoria, sexo e nascimento, que dependem um do outro. Só olha o que mudou:
+    campos traz os valores novos; atual, a ficha como está. Devolve os campos prontos para gravar."""
+    prontos = dict(campos)
+    valor = lambda c: prontos.get(c, (atual[c] if atual is not None else "") or "")
+    mudou = lambda c: c in prontos and prontos[c] != ((atual[c] if atual is not None else "") or "")
+    if "sexo" in prontos:
+        prontos["sexo"] = prontos["sexo"].upper()[:1]
+        if prontos["sexo"] not in ("", *SEXOS):
+            raise ErroRebanho("Sexo inválido: use M ou F.")
+    if mudou("categoria"):
+        prontos["categoria"] = next((c for c in CATEGORIAS if c.lower() == prontos["categoria"].lower()),
+                                    prontos["categoria"])
+    if mudou("categoria") or mudou("sexo"):
+        categoria, sexo = valor("categoria"), valor("sexo")
+        if categoria == "Bezerro" and sexo == "F":          # quem fala "bezerro" para os dois
+            prontos["categoria"] = categoria = "Bezerra"
+        certo = SEXO_DA_CATEGORIA.get(categoria)
+        if certo and not sexo:
+            prontos["sexo"] = certo
+        elif certo and sexo != certo:
+            raise ErroRebanho(f"{categoria} é {SEXOS[certo].lower()}. Confira a categoria e o sexo.")
+    if mudou("nascimento"):
+        try:
+            prontos["nascimento"] = IDADE.normalizar(prontos["nascimento"])
+        except ValueError as e:
+            raise ErroRebanho(str(e)) from e
+    return prontos
+
+
+def conferir_marca(banco, marca, animal_id=None):
+    """O número de fogo aponta para um animal só: recusa o que já está em outro animal do rebanho."""
+    outro = marca and banco.con.execute(
+        "SELECT id FROM animais WHERE UPPER(marca_fogo)=UPPER(?) AND situacao='rebanho' AND id IS NOT ? LIMIT 1",
+        (marca, animal_id)).fetchone()
+    if outro:
+        raise ErroRebanho(f"A marca de fogo {marca} já está no animal nº {outro['id']}.")
+
+
 # ------------------------- identificar (criar) um animal -------------------------
 def _evento(banco, animal_id, tipo, descricao, data, origem=None, destino=None, pasto=""):
     return banco.con.execute(
@@ -202,9 +247,7 @@ def identificar_animal(banco, fazenda_id, chip=None, visual=None, quando=None, *
     É preciso pelo menos uma identificação: chip, brinco numerado ou marca de fogo.
     `quando` é a data em que isso aconteceu no campo; sem ela, agora."""
     campos = {k: " ".join(str(dados.get(k) or "").split()) for k in CAMPOS_ANIMAL}
-    campos["sexo"] = campos["sexo"].upper()[:1]
-    if campos["sexo"] not in ("", *SEXOS):
-        raise ErroRebanho("Sexo inválido: use M ou F.")
+    campos = conferir_perfil(campos)
     if fazenda(banco, fazenda_id) is None:
         raise ErroRebanho("Escolha a fazenda onde o animal está.")
     tags = [t for t in (chip, visual) if t]
@@ -214,6 +257,7 @@ def identificar_animal(banco, fazenda_id, chip=None, visual=None, quando=None, *
         raise ErroRebanho("O campo do brinco numerado recebeu um chip.")
     if not tags and not campos["marca_fogo"]:
         raise ErroRebanho("Informe pelo menos uma identificação: chip, brinco numerado ou marca de fogo.")
+    conferir_marca(banco, campos["marca_fogo"])
     origens = [(t, conferir_brinco(banco, t)) for t in tags]
     quando = quando or agora()
     with banco.transacao():
@@ -245,7 +289,7 @@ def desfazer_identificacao(banco, feito):
         "SELECT COUNT(*) FROM eventos_animal WHERE animal_id=? AND tipo NOT IN (?,?)",
         (animal_id, ENTRADA, IDENTIFICACAO)).fetchone()[0]
     if outros or banco.con.execute("SELECT 1 FROM contagem_itens WHERE animal_id=?", (animal_id,)).fetchone():
-        raise ErroRebanho(f"O animal nº {animal_id} já tem histórico (transferência, contagem ou correção) "
+        raise ErroRebanho(f"O animal nº {animal_id} já tem histórico (transferência, contagem, manejo ou correção) "
                           "e não pode mais ser apagado por aqui.")
     with banco.transacao():
         banco.con.execute("DELETE FROM eventos_animal WHERE animal_id=?", (animal_id,))
@@ -259,26 +303,69 @@ def desfazer_identificacao(banco, feito):
     log.info("Identificação do animal %s desfeita; brincos %s", animal_id, feito["brincos"])
 
 
+def completar_identificacao(banco, animal_id, visual=None, marca_fogo=""):
+    """Põe o brinco numerado e a marca de fogo num animal que só tinha o chip (perfil criado num manejo)."""
+    a = animal(banco, animal_id)
+    if a is None:
+        raise ErroRebanho("Animal não encontrado.")
+    marca_fogo = " ".join((marca_fogo or "").split())
+    if not visual and not marca_fogo:
+        raise ErroRebanho("Informe o número do brinco ou a marca de fogo.")
+    if visual and a["visual"]:
+        raise ErroRebanho(f"O animal nº {animal_id} já tem o brinco {ID.formatar(a['visual'])}.")
+    if marca_fogo and a["marca_fogo"]:
+        raise ErroRebanho(f"O animal nº {animal_id} já tem a marca de fogo {a['marca_fogo']}.")
+    conferir_marca(banco, marca_fogo, animal_id)
+    origem = conferir_brinco(banco, visual) if visual else None
+    quando, partes = agora(), []
+    with banco.transacao():
+        if visual:
+            banco.salvar_brinco(visual, pelo_rebanho=True, status=APLICADO_NO_ANIMAL)
+            banco.con.execute("INSERT INTO animal_brincos (animal_id, tag, colocado_em) VALUES (?,?,?)",
+                              (animal_id, visual, quando))
+            partes.append(ID.formatar(visual))
+        if marca_fogo:
+            banco.con.execute("UPDATE animais SET marca_fogo=? WHERE id=?", (marca_fogo, animal_id))
+            partes.append(f"marca de fogo {marca_fogo}")
+        banco.con.execute("UPDATE animais SET atualizado_em=? WHERE id=?", (quando, animal_id))
+        evento_id = _evento(banco, animal_id, IDENTIFICACAO, ", ".join(partes), quando)
+    log.info("Animal %s completado: %s", animal_id, partes)
+    return {"animal_id": animal_id, "completou": evento_id, "marca": bool(marca_fogo),
+            "brincos": [(visual, origem)] if visual else []}
+
+
+def desfazer_complemento(banco, feito):
+    """Tira o que completar_identificacao pôs."""
+    animal_id = feito["animal_id"]
+    with banco.transacao():
+        for tag, origem in feito["brincos"]:
+            banco.con.execute("DELETE FROM animal_brincos WHERE animal_id=? AND tag=? AND retirado_em IS NULL",
+                              (animal_id, tag))
+            if origem == "novo":
+                banco.con.execute("DELETE FROM brincos WHERE tag=?", (tag,))
+            else:
+                banco.salvar_brinco(tag, pelo_rebanho=True, status="ativo")
+        if feito["marca"]:
+            banco.con.execute("UPDATE animais SET marca_fogo='' WHERE id=?", (animal_id,))
+        banco.con.execute("DELETE FROM eventos_animal WHERE id=?", (feito["completou"],))
+        banco.con.execute("UPDATE animais SET atualizado_em=? WHERE id=?", (agora(), animal_id))
+    log.info("Complemento do animal %s desfeito", animal_id)
+
+
 # ------------------------- ficha: correções -------------------------
 def corrigir_animal(banco, animal_id, **novos):
     """Altera dados da ficha. Cada mudança fica anotada na linha do tempo. Devolve a lista do que mudou."""
     atual = animal(banco, animal_id)
     if atual is None:
         raise ErroRebanho("Animal não encontrado.")
-    mudancas = {}
-    for campo in CAMPOS_ANIMAL:
-        if campo in novos:
-            valor = " ".join(str(novos[campo] or "").split())
-            if campo == "sexo":
-                valor = valor.upper()[:1]
-                if valor not in ("", *SEXOS):
-                    raise ErroRebanho("Sexo inválido: use M ou F.")
-            if valor != (atual[campo] or ""):
-                mudancas[campo] = valor
+    valores = conferir_perfil({c: " ".join(str(novos[c] or "").split()) for c in CAMPOS_ANIMAL if c in novos}, atual)
+    mudancas = {c: valores[c] for c in CAMPOS_ANIMAL if c in valores and valores[c] != (atual[c] or "")}
     if not mudancas:
         return []
     if "marca_fogo" in mudancas and not mudancas["marca_fogo"] and not atual["chip"] and not atual["visual"]:
         raise ErroRebanho("O animal ficaria sem nenhuma identificação.")
+    if "marca_fogo" in mudancas:
+        conferir_marca(banco, mudancas["marca_fogo"], animal_id)
     descricao = "; ".join(f"{ROTULOS[c]}: “{atual[c] or ''}” → “{v}”" for c, v in mudancas.items())
     with banco.transacao():
         sets = ", ".join(f"{c}=?" for c in mudancas)
