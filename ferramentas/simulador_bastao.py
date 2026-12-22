@@ -3,8 +3,9 @@
 Serve para ver, sem risco para o bastão de verdade, o que o CT Data Helper envia ao acertar a data
 e a hora, pedir a bateria, contar as leituras guardadas e assim por diante.
 
-Os comandos foram lidos no código do CT Data Helper 1.3.2. O formato das RESPOSTAS é uma dedução do
-modo como o aplicativo as interpreta; o bastão real pode responder de outra forma.
+Os comandos foram lidos no código do CT Data Helper 1.3.2. As respostas seguem uma gravação do
+Bluetooth entre o aplicativo e o bastão real (22/12/2026), exceto as dos comandos 0x23, 0x42 e 0x90,
+que não aparecem nela.
 
 Uso (no Mac, com o bastão de verdade desligado e o programa Inventário fechado):
     .venv/bin/python ferramentas/simulador_bastao.py [arquivo_de_registro]
@@ -37,8 +38,15 @@ def conferencia(dados):
     return -sum(dados) & 0xFF
 
 
-def quadro(inicio, comando, dados=b""):
-    corpo = bytes([inicio, 0xFF, len(dados) + 2, comando]) + bytes(dados)
+def quadro(comando, dados=b""):
+    """Mensagem do aplicativo para o bastão."""
+    corpo = bytes([0x0A, 0xFF, len(dados) + 2, comando]) + bytes(dados)
+    return corpo + bytes([conferencia(corpo)])
+
+
+def resposta_quadro(dados):
+    """Mensagem do bastão para o aplicativo; ela não repete o código do comando."""
+    corpo = bytes([0x0B, 0x00, len(dados) + 1]) + bytes(dados)
     return corpo + bytes([conferencia(corpo)])
 
 
@@ -66,13 +74,21 @@ def interpretar(pacote):
 class BastaoSimulado:
     """Estado e respostas do bastão, sem depender de Bluetooth."""
 
+    # Segundo formato, mais curto, que o aplicativo também usa ao conectar.
+    CURTAS = {
+        b"\xfe\x00\xfe\x01": ("consulta curta: pronto?", b"\x80"),
+        b"\xfe\x00\x0e\xfe\x01": ("consulta curta: bateria", b"\x8e\x02\x50"),
+    }
+
     def __init__(self):
         self.hora = None
-        self.configuracao = bytes(4)
+        self.configuracao = bytes.fromhex("00000401140000")
         self.guardadas = 3
 
     def receber(self, pacote):
         """Devolve (descrição do que chegou, resposta em bytes ou None)."""
+        if pacote in self.CURTAS:
+            return self.CURTAS[pacote]
         try:
             comando, dados = interpretar(pacote)
         except ValueError as erro:
@@ -84,25 +100,25 @@ class BastaoSimulado:
                 self.hora = datetime(2000 + ano, *resto)
             except (TypeError, ValueError):
                 return f"{nome}: data inválida", None
-            return f"{nome}: {self.hora:%d/%m/%Y %H:%M:%S}", quadro(0x0B, comando, b"\x00")
+            return f"{nome}: {self.hora:%d/%m/%Y %H:%M:%S}", resposta_quadro(b"\x00")
         if comando == 0x23:
-            self.configuracao = dados
-            return f"{nome}: {dados.hex(' ')}", quadro(0x0B, comando, b"\x00")
+            self.configuracao = dados + self.configuracao[len(dados):]
+            return f"{nome}: {dados.hex(' ')}", resposta_quadro(b"\x00")
         if comando == 0x42:
             self.guardadas = 0
-            return nome, quadro(0x0B, comando, b"\x00")
+            return nome, resposta_quadro(b"\x00")
         if comando == 0x90:
             linha = f"{BRINCO_FICTICIO}{crc16(BRINCO_FICTICIO):04X}\r"
             return nome, linha.encode("ascii")
         respostas = {
-            0x22: b"\x04\x55",
+            0x22: b"\x00\x04\x37",
             0x24: self.configuracao,
-            0x25: b"\x50",                                        # 80%
-            0x29: b"\x00\x00\x00\x01",
-            0x40: b"\x00" + self.guardadas.to_bytes(2, "big"),
+            0x25: b"\x00\x50",                                    # 80%
+            0x29: b"\x00\x00\x00\x00\x01",
+            0x40: b"\x00" + self.guardadas.to_bytes(4, "big"),
         }
         if comando in respostas:
-            return nome, quadro(0x0B, comando, respostas[comando])
+            return nome, resposta_quadro(respostas[comando])
         return nome, None
 
 
