@@ -41,6 +41,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - Abre direto na última tela usada; só pergunta algo se o programa caiu no meio de uma sessão ou se o banco tem problema.
 - Lista de brincos com busca, edição e consulta pelo bastão.
 - Importação e exportação de planilhas (CSV que abre direto no Excel).
+- **Integração com o celular:** importa as leituras e as informações extras do aplicativo Android. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).
 - Histórico de sessões, que podem ser reabertas.
 - Relatórios em HTML:
   - de cada sessão;
@@ -53,7 +54,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - **Recuperação após travamento:** retoma a sessão de onde parou, sem perder leituras.
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
 - Telas em HTML numa janela própria do Mac, sem navegador, internet nem servidor.
-- 146 testes automatizados.
+- 155 testes automatizados.
 - Cada versão é publicada em **Releases** com o instalador `.dmg` e o hash SHA-256 dele (lista completa em `SHA256SUMS.txt`).
 - Aplicativo para macOS (`.app` num `.dmg`) e versões numeradas, geradas por um comando só: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
 

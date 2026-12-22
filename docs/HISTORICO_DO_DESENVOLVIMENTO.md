@@ -484,3 +484,19 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 146 testes (1 pulado aqui, por só valer onde há instaladores), em Linux, com uma porta serial simulada que manda os mesmos bytes do bastão real.
 
 **Falta conferir:** no Mac, com o bastão real no cabo e por Bluetooth, antes de gerar a versão.
+
+## 36. Importar as leituras do celular (22/12/2026)
+
+**Pedido:** passar para este programa tudo o que o aplicativo Android guarda: chips, informações extras e leituras.
+
+**O que mudou:** `armazenamento/celular.py` importa o arquivo gerado pelo aplicativo. O caminho na tela é o mesmo de antes, **Importar de uma planilha…**: `planilhas.py` reconhece o arquivo pelas colunas. Nenhuma tela nem tabela mudou.
+
+**Decisões:**
+- arquivo, e não conexão direta: funciona sem internet, vai por Bluetooth ou WhatsApp e serve de cópia;
+- campo vazio no celular não apaga o cadastro. Na importação de planilha comum, que não mudou, apaga;
+- a leitura é reconhecida por chip, data e linha original, para o celular poder mandar tudo sempre;
+- o código de verificação é conferido de novo aqui.
+
+**Como foi conferido:** 155 testes (1 pulado), em Linux, e um arquivo gerado pelo próprio aplicativo, em simulação, importado duas vezes.
+
+**Falta conferir:** no Mac, com um arquivo vindo de um celular de verdade.

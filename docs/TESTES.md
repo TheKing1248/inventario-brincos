@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **146 testes** e leva cerca de 10 segundos.
+A suíte tem **155 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -80,6 +80,17 @@ A suíte tem **146 testes** e leva cerca de 10 segundos.
 | `test_situacao_com_maiuscula_vira_minuscula` | normalização |
 | `test_exportar_neutraliza_formula` | `=HYPERLINK(...)` sai como texto |
 | `test_importacao_e_tudo_ou_nada` | erro no meio não grava nada |
+
+### `test_celular.py`: arquivo do aplicativo Android
+| Teste | Confere |
+|---|---|
+| `test_cadastro_e_leituras` | cadastro, sessão, datas, tipo do chip e linha original |
+| `test_importar_de_novo_nao_duplica` | o mesmo arquivo, ou um mais novo, só acrescenta o que falta |
+| `test_vazio_no_celular_nao_apaga` / `test_vale_o_mais_recente` | como os dois lados se combinam |
+| `test_em_dois_lotes_vale_a_ultima_leitura` | brinco lido em dois lotes |
+| `test_situacao_nao_muda` / `test_sessao_aberta_continua_aberta` | vendido continua vendido; a sessão em andamento não é afetada |
+| `test_linhas_ruins_sao_ignoradas` | código que não confere, número diferente, data inválida |
+| `test_apostrofo_contra_formula_sai` | texto como `-5 kg` chega sem o apóstrofo |
 
 ### `test_interface.py`: as telas (sem janela e sem bastão)
 | Teste | Confere |

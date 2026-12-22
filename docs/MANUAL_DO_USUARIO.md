@@ -178,6 +178,7 @@ No botão **•••** da tela Brincos:
 - **Importar:** aceita CSV separado por `;`, `,` ou tabulação. As colunas são reconhecidas pelo nome no cabeçalho: brinco, número, descrição, lote, local, situação, cor, tipo, observação. Sem cabeçalho, a primeira coluna é tratada como o número do brinco.
   - Uma linha sem chip, mas com número e cor da lista, vira brinco visual.
   - A importação é "tudo ou nada": se der erro no meio, nada é gravado.
+- **Importar do celular:** o arquivo do aplicativo Android entra pelo mesmo item, **Importar de uma planilha…**. Além do cadastro, traz as leituras, que aparecem em **Sessões anteriores** como "Celular: nome do lote". Importar de novo não duplica nada. Ver [INTEGRACAO_COM_O_CELULAR.md](INTEGRACAO_COM_O_CELULAR.md).
 
 ### Sessões anteriores
 

@@ -52,6 +52,7 @@ inventario/
 │   ├── esquema.py         tabelas, índices e migrações
 │   ├── banco.py           Banco: consultas, transações, backup, restauração, selo
 │   ├── integridade.py     integrity_check, consistência, hash SHA-256, selo
+│   ├── celular.py         importar o arquivo do aplicativo Android
 │   └── planilhas.py       exportar/importar CSV
 └── interface/
     ├── janela.py          main(): cria a janela, trava de instância única, fechamento e sinais do sistema
