@@ -1,6 +1,8 @@
 # Inventário de Brincos
 Totalmente vibecodado, no modelo mais top da Claude, aproveite
 
+> 📱 **Aplicativo Android:** fica em outro repositório, [app-bastao](https://github.com/TheKing1248/app-bastao). Ele é privado: só abre com a conta do dono.
+
 Programa para Mac que faz o inventário de brincos de identificação de gado. Ele é feito em Python, com interface gráfica e banco de dados local, e trabalha com dois tipos de brinco:
 
 - **Brincos eletrônicos (com chip):** lidos com um bastão RFID por Bluetooth LE. O número do chip aparece na tela no momento da leitura.
