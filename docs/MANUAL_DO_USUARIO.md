@@ -2,7 +2,13 @@
 
 ## 1. Abrindo o programa
 
-Dê dois cliques em **`Iniciar Inventário.command`**. Uma janela do Terminal se abre e, logo depois, o programa.
+| Sistema | Como abrir |
+|---|---|
+| macOS | dois cliques em **`Iniciar Inventário.command`**, ou no aplicativo instalado |
+| Windows | dois cliques em **`iniciar-windows.bat`** |
+| Linux | `bash iniciar-linux.sh`, no Terminal |
+
+A instalação em cada sistema está na [página inicial](../README.md#instalar-e-usar-no-macos-no-windows-e-no-linux). Onde este manual diz **Cmd**, use **Ctrl** no Windows e no Linux.
 
 > **Por que pelo Terminal?** No macOS, só programas com permissão de Bluetooth podem falar com o bastão. Essa permissão é dada ao app Terminal, não ao Python. Por isso o atalho abre o programa por ele. Não feche a janela do Terminal enquanto usa o programa.
 
@@ -44,7 +50,7 @@ As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md). O restan
 
 No alto, à direita, aparece se o bastão está conectado. O programa conecta sozinho ao último bastão usado e tenta de novo se ele desligar. Sem conexão, aparece ali o botão **Conectar bastão**. Com o bastão conectado, clique nele para trocar de bastão ou desconectar.
 
-**Pelo cabo USB:** ligue o bastão ao Mac com um cabo que passe dados (alguns só carregam). Não há nada para escolher: no alto aparece **Bastão no cabo**. Se tirar o cabo, o programa segue pelo Bluetooth.
+**Pelo cabo USB:** ligue o bastão ao computador com um cabo que passe dados (alguns só carregam). Não há nada para escolher: no alto aparece **Bastão no cabo**. Se tirar o cabo, o programa segue pelo Bluetooth.
 
 **"Leitura com erro":** cada leitura traz um código que confere o número, como os dois últimos dígitos do CPF. Se o número se corromper no caminho, a conta não bate, o programa avisa em vermelho e **não grava nada**. Passe o bastão de novo no mesmo brinco.
 

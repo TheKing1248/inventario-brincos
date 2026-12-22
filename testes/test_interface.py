@@ -16,7 +16,7 @@ import testes  # noqa: F401
 from inventario import caminhos, recuperacao
 from inventario import rebanho as R
 from inventario.armazenamento.banco import Banco
-from inventario.interface import acoes, janela, janelas, ponte, programa, textos
+from inventario.interface import acoes, janela, janelas, ponte, programa, textos, util
 from inventario.interface.inicio import Inicio
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -641,15 +641,26 @@ class TestJanela(unittest.TestCase):
             p._comecar()
             p.chamar("estado")
             while p._programa is None: pass
-            os.kill(os.getpid(), getattr(signal, sys.argv[1]))
+            if sys.platform == "win32":
+                import ctypes                       # o mesmo aviso que chega ao fechar a janela preta
+                ctypes.windll.kernel32.GenerateConsoleCtrlEvent(1, 0)
+            else:
+                os.kill(os.getpid(), getattr(signal, sys.argv[1]))
             assert fechou.wait(5), "não fechou"
             print("FECHADO", recuperacao.ler()["fechado_normalmente"], flush=True)
             os._exit(0)
         """)
-        for sinal in ("SIGHUP", "SIGTERM"):
-            r = subprocess.run([sys.executable, "-c", filho, sinal], cwd=RAIZ, capture_output=True, text=True, timeout=30,
+        windows = sys.platform == "win32"
+        opcoes = {"creationflags": subprocess.CREATE_NEW_CONSOLE} if windows else {}
+        for sinal in ("CTRL_BREAK",) if windows else ("SIGHUP", "SIGTERM"):
+            r = subprocess.run([sys.executable, "-c", filho, sinal], cwd=RAIZ, capture_output=True, text=True, timeout=30, **opcoes,
                                env={**os.environ, "PYTHONPATH": RAIZ, "INVENTARIO_DADOS": tempfile.mkdtemp()})
             self.assertIn("FECHADO True", r.stdout, r.stderr)
+
+    @unittest.skipUnless(sys.platform == "win32", "só no Windows")
+    def test_os_sons_do_windows_existem(self):
+        for nome in util.SONS_WINDOWS.values():
+            self.assertTrue(os.path.exists(rf"{os.environ['SystemRoot']}\Media\{nome}.wav"), nome)
 
     def test_dois_programas_nao_abrem_juntos(self):
         with mock.patch.object(caminhos, "PASTA_DADOS", tempfile.mkdtemp()):

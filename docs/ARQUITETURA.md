@@ -5,7 +5,7 @@
 ```
  ┌────────┐ notificações ┌─────────────┐  fila   ┌───────────────────┐  JSON  ┌──────────────────┐
  │ Bastão │ ───────────▶ │ thread BLE  │ ──────▶ │ thread "programa" │ ◀────▶ │ página (HTML/JS) │
- └────────┘ Bluetooth LE │ asyncio     │         │ Programa          │ Ponte  │ janela do Mac    │
+ └────────┘ Bluetooth LE │ asyncio     │         │ Programa          │ Ponte  │ janela própria   │
                          └─────────────┘         └─────────┬─────────┘        └──────────────────┘
                                                            │ chama
                                            ┌───────────────▼──────────────┐
@@ -22,7 +22,7 @@ As threads:
 - **Do Bluetooth:** roda um laço `asyncio` com a biblioteca `bleak`. Procura e conecta ao bastão, recebe as notificações, monta as linhas de texto e extrai o número do brinco. Ela **nunca** mexe na tela nem no banco: só coloca eventos numa fila.
 - **Do cabo USB:** procura a porta serial do bastão a cada segundo e, quando o cabo está ligado, lê as linhas. Só escuta: não envia nada ao bastão. Também só coloca eventos na fila.
 - **"programa"** (`ponte.py`): a única que usa o banco e o estado do programa. Atende os pedidos da página, um de cada vez, e entre eles esvazia a fila do bastão (a cada 50 ms).
-- **Principal:** é da janela do sistema (pywebview, que no Mac usa o WebKit). Não roda nada do programa.
+- **Principal:** é da janela do sistema (pywebview, que usa o WebKit no Mac e no Linux, e o Edge WebView2 no Windows). Não roda nada do programa.
 - **Da página:** o pywebview chama cada método da `Ponte` numa thread nova; o método passa o pedido para a thread "programa" e espera a resposta.
 
 O SQLite só pode ser usado pela thread que abriu a conexão. Concentrar tudo numa thread só resolve isso e dispensa travas.
@@ -47,6 +47,8 @@ inventario/
 │   ├── protocolo.py       como interpretar o texto do bastão (UUIDs, regex, código de verificação)
 │   ├── leitor.py          LeitorBastao: junta Bluetooth e cabo USB para a interface
 │   ├── conexao_usb.py     LeitorUSB: thread que lê a porta serial do cabo
+│   ├── porta_unix.py      achar e abrir essa porta no macOS e no Linux
+│   ├── porta_windows.py   o mesmo no Windows
 │   └── conexao_ble.py     LeitorBLE: thread asyncio, busca, conexão, reconexão
 ├── armazenamento/
 │   ├── esquema.py         tabelas, índices e migrações
@@ -66,7 +68,7 @@ inventario/
     ├── textos.py          cor, som e frase de cada resultado; o número em partes, para destacar o final
     ├── emissao.py         quando e onde salvar os relatórios
     ├── backup.py          backup e restauração pedidos pela tela
-    ├── util.py            datas, abrir no Finder, tocar som
+    ├── util.py            datas, mostrar um arquivo na pasta, tocar som
     └── web/               a aparência: index.html, estilo.css, pecas.js (peças), telas.js (páginas),
                            janelas.js (janelinhas), app.js (liga tudo, teclado) e a fonte Archivo
 ```
@@ -193,8 +195,8 @@ Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos n
 
 ### Cabo USB (`bastao/conexao_usb.py`) e a junção dos dois (`bastao/leitor.py`)
 
-- `LeitorUSB` só abre a porta que o macOS (`ioreg`) diz ser do conversor do bastão (CH340, `1a86:7523`). Outros aparelhos seriais não são tocados. Se não der para conferir, não abre nenhuma.
-- A porta é aberta só para leitura e com exclusividade, em 115200 8N1. Usa apenas a biblioteca padrão do Python (`termios`).
+- `LeitorUSB` só abre a porta que o sistema diz ser do conversor do bastão (`ioreg` no macOS, `/sys` no Linux, a lista de portas COM no Windows) (CH340, `1a86:7523`). Outros aparelhos seriais não são tocados. Se não der para conferir, não abre nenhuma.
+- A porta é aberta só para leitura e com exclusividade, em 115200 8N1. No macOS e no Linux usa apenas a biblioteca padrão do Python (`termios`); no Windows, `pyserial`.
 - `LeitorBastao` é o que a interface usa. Com o cabo e o Bluetooth ligados, a mesma leitura pode chegar pelos dois: só a primeira passa. Enquanto o cabo funciona, a situação do Bluetooth não aparece na tela.
 - A conexão do cabo segue a opção **Conectar ao bastão ao abrir**. **Desconectar o bastão** larga os dois; **Conectar bastão** volta a usar os dois.
 
@@ -225,7 +227,7 @@ A página usa os métodos da `Ponte`:
 - **Banco que não abre:** a abertura oferece **Restaurar um backup…**. `banco.substituir_por_backup` verifica o backup, guarda os arquivos atuais numa pasta `banco_com_defeito_<data>` e põe o backup no lugar; o carregamento recomeça.
 - **Fechar** (botão vermelho, Cmd+Q, Dock) dispara `closing`, que espera `Programa.sair`: backup automático, verificação, selo e marca de fechamento normal. Se o backup automático falhar, a janela continua aberta e pergunta.
 - **`Programa.sair`** roda uma vez só e sempre termina: um erro num passo é registrado e os seguintes continuam.
-- **Encerramento pelo sistema:** fechar a janela do Terminal manda `SIGHUP` e desligar o Mac manda `SIGTERM`. A thread principal está dentro da janela do sistema e não roda funções Python de sinal. Por isso os dois sinais ficam bloqueados e uma thread só espera por eles (`signal.sigwait`); ela faz o fechamento completo sem perguntas.
+- **Encerramento pelo sistema:** fechar a janela do Terminal manda `SIGHUP` e desligar o Mac manda `SIGTERM`. A thread principal está dentro da janela do sistema e não roda funções Python de sinal. Por isso os dois sinais ficam bloqueados e uma thread só espera por eles (`signal.sigwait`); ela faz o fechamento completo sem perguntas. No Windows não há esses sinais: o aviso de que a janela preta foi fechada chega por `SetConsoleCtrlHandler`.
 
 ## 8. Registro (logging) e modo debug
 
@@ -270,7 +272,8 @@ Para onde vai cada registro:
 
 - **Python:** 3.10 ou mais novo.
 - **Dependências:** `bleak` 3.1.0 (Bluetooth) e `pywebview` 6.2.1 (janela), com as dependências deles em versões fixas em `requirements.txt`.
-- **Lançador** `Iniciar Inventário.command`:
+- **Dependências de cada sistema:** separadas em `requirements.txt` com `sys_platform`. No Linux, a janela usa pacotes do sistema (GTK e WebKit), por isso o `.venv` é criado com `--system-site-packages`.
+- **Lançadores** `Iniciar Inventário.command`, `iniciar-windows.bat` e `iniciar-linux.sh`:
   - confere o Python;
   - cria `.venv` na primeira vez;
   - **confere `import bleak, webview` toda vez**, refazendo uma instalação interrompida;

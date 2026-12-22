@@ -35,7 +35,8 @@ FILHO = textwrap.dedent("""
         recuperacao.registrar({"sessao_id": sid, "modo": "saida", "lote": "", "local": "",
                                "motivo_saida": "vendido", "ultima_tag": tag})
     print("SESSAO", sid, flush=True)
-    os.kill(os.getpid(), signal.SIGKILL)        # queda de energia: nada de fechar direito
+    # queda de energia: nada de fechar direito (no Windows não há SIGKILL; o SIGTERM também mata na hora)
+    os.kill(os.getpid(), getattr(signal, "SIGKILL", signal.SIGTERM))
 """)
 
 
@@ -53,7 +54,7 @@ class TestRecuperacao(unittest.TestCase):
         r = subprocess.run([sys.executable, "-c", FILHO, self.banco, self.config], cwd=RAIZ,
                            capture_output=True, text=True, timeout=30,
                            env={**os.environ, "PYTHONPATH": RAIZ})
-        self.assertEqual(r.returncode, -9, f"o filho deveria ter morrido com SIGKILL: {r.stderr}")
+        self.assertEqual(r.returncode, 15 if sys.platform == "win32" else -9, f"o filho deveria ter sido morto: {r.stderr}")
         return int(r.stdout.split("SESSAO")[1])
 
     def abrir(self, prep):
