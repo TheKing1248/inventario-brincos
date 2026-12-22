@@ -51,13 +51,16 @@ inventario/
 │   └── planilhas.py       exportar/importar CSV
 └── interface/
     ├── __init__.py        localiza as bibliotecas Tcl/Tk (Python standalone)
-    ├── inicio.py          tela de carregamento e opções de início (TelaInicial)
+    ├── inicio.py          tela de carregamento; só pergunta se houver algo a decidir (TelaInicial)
     ├── janela_principal.py App: monta a janela e coordena tudo
-    ├── painel.py          faixa de resumo: última leitura, contador e estoque
+    ├── lateral.py         barra lateral: as oito tarefas, a situação do bastão e "Mais opções"
+    ├── componentes.py     peças comuns: Cabecalho, Acoes, Segmentos, SeletorDeCor, Resultado, PainelLeitura
     ├── tema.py            cores, sons, textos de cada resultado, tabela padrão
     ├── util.py            datas, abrir no Finder, tocar som, escolher CSV
-    ├── abas/              leituras, cadastro, conferência, histórico (sessões), monitor
-    └── dialogos/          editar brinco, cadastro rápido, escolher bastão, lidos fora do estoque,
+    ├── abas/              páginas do Estoque: estoque (Entrada, Saída e Conferência), cadastro (Brincos),
+    │                      conferencia (Resultado), historico (Sessões anteriores), monitor
+    ├── rebanho/           páginas do Rebanho: identificar, transferir, contagem, animais, fazendas; e a ficha
+    └── dialogos/          editar brinco, lote (vários em sequência), escolher bastão, lidos fora do estoque,
                            banco de dados/backup, relatórios, debug
 ```
 
@@ -71,11 +74,11 @@ inventario/
 1. **Bastão → Bluetooth.** O bastão lê o chip e envia por notificação BLE (característica `FFE1`) uma linha como `UFDXB    901 025000195597*BBC5\r`. A linha pode chegar em vários pedaços.
 2. **`LeitorBLE._recebeu`** junta os pedaços num buffer e separa as linhas pelo `\r`/`\n`. Se uma linha ficar sem terminador por 0,5 s, ela é processada assim mesmo (`_descarregar`).
 3. **`protocolo.extrair_tag`** descarta o código de verificação depois do `*` e acha os 15 dígitos, `901025000195597`. **`extrair_tipo`** acha o tipo do chip, `FDXB`.
-4. **Fila.** A thread BLE coloca `("bruto", linha)` (para a aba Monitor) e `("tag", número, tipo, linha)` na fila.
+4. **Fila.** A thread BLE coloca `("bruto", linha)` (para a página Monitor) e `("tag", número, tipo, linha)` na fila.
 5. **`App._processar_fila`** (thread principal) retira o evento. Um erro num evento é registrado e mostrado em vermelho, mas **nunca para o laço**: a leitura do bastão continua.
-6. **`App.registrar_tag`**:
+6. **`App.leitura_do_bastao`** entrega a leitura à página que está na tela. Nas páginas do Rebanho ela não vira leitura de estoque. Em Brincos e em Sessões anteriores ela é só consulta. Em Entrada, Saída e Conferência segue para **`App.registrar_tag`**:
    - ignora a mesma tag repetida em menos de 1,5 s (o bastão às vezes manda duas vezes);
-   - cria uma sessão automaticamente se não houver uma aberta;
+   - cria uma sessão se não houver uma aberta neste modo; a de outro modo é finalizada aqui, e não ao trocar de tela (`_garantir_sessao`);
    - chama `estoque.processar_leitura`.
 7. **`estoque.processar_leitura`**, dentro de **uma transação** (`with banco.transacao()`):
    - vê se o brinco já foi lido nesta sessão;
@@ -84,8 +87,8 @@ inventario/
 
    Se algo falhar no meio, nada é gravado. Assim não existe brinco que muda de situação sem registro de leitura.
 8. **`App._registrar_estado`** atualiza `dados/sessao_em_andamento.json` (recuperação após travamento).
-9. **`App._mostrar_resultado`** pinta o painel e toca o som. **`atualizar_tudo`** atualiza as abas.
-10. **`App.leitura_do_bastao`** (quem chamou `registrar_tag`) mostra a leitura na janela "Digitar brincos", abrindo-a se estiver fechada. `registrar_tag` guarda em `ultimo_registro` o número da leitura e como o brinco era antes, para a janela poder apagá-la (`Banco.desfazer_leituras`, numa transação).
+9. **`App._mostrar_resultado`** pinta o painel e toca o som. **`atualizar_tudo`** redesenha só a página que está na tela; as outras se atualizam ao serem abertas.
+10. `registrar_tag` guarda em `App.registros` o número da leitura e como o brinco era antes, para a tela poder apagá-la (`Banco.desfazer_leituras`, numa transação).
 
 ### Regras de cada modo (`estoque.py`)
 
@@ -193,17 +196,21 @@ Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos n
 - **`App.sair`** roda uma vez só (um segundo clique em fechar é ignorado) e sempre termina: um erro num passo é registrado e os passos seguintes continuam.
 - **Banco que não abre:** se a `TelaInicial` falhar ao abrir o banco, ela oferece **Restaurar um backup…**. `banco.substituir_por_backup` verifica o backup, guarda os arquivos atuais numa pasta `banco_com_defeito_<data>` e põe o backup no lugar; o carregamento recomeça.
 - **`TelaInicial`** executa as etapas de carregamento uma por vez, com `after`, para a janela continuar respondendo. Ela entrega um objeto `Preparacao` (configuração, banco aberto e verificado, escolhas do usuário, dados de uma eventual interrupção) para a janela principal.
-- **`App`** monta a janela, recebe a `Preparacao` e coordena bastão, modos, sessões, abas e diálogos.
-- **Abas** são `ttk.Frame` com `titulo` e `atualizar()`. As tabelas usam a chave do brinco como identificador da linha.
+- **`App`** monta a janela, recebe a `Preparacao` e coordena bastão, páginas, sessões e diálogos.
+- **Páginas** são `ttk.Frame` com `titulo` e `atualizar()`. As tabelas usam a chave do brinco como identificador da linha.
 - **Diálogos** são funções `abrir(app, …)` em módulos separados.
 
 ### Detalhe de macOS: foco das janelas
 
 `App.ativar_janela` apenas dá foco (`focus_force`), sem `lift()`/`raise` nem `-topmost`. No Tk 8.6.12 com macOS recente, trazer a janela para a frente derrubou o programa com falha de segmentação (veja o [histórico](HISTORICO_DO_DESENVOLVIMENTO.md)). Os diálogos aparecem na frente por serem `transient` da janela principal.
 
-### Módulos na janela
+### Páginas
 
-`App._montar_modulos` desenha a barra de módulos e `App.mostrar_modulo` troca o que ocupa a janela: `area_estoque` (tudo o que já existia) ou `area_rebanho` (`interface/rebanho/modulo.py`, com as abas Identificar animais, Transferir, Contagem, Animais e Fazendas). A barra do bastão, relatórios, banco e opções é comum. `App.leitura_do_bastao` entrega a leitura ao módulo que está na tela: no Rebanho ela não vira leitura de estoque.
+`App.paginas` liga o nome de cada página ao quadro dela, e `App.abrir(nome)` põe a página na tela, marca a linha na barra lateral e guarda a escolha em `config.json` (`pagina`). Entrada, Saída e Conferência são **o mesmo quadro** (`TelaEstoque`): o que muda é o modo. Uma página pode ter `focar()`, chamado ao abrir, para o cursor já ficar no campo certo.
+
+As páginas `resultado`, `fazendas`, `historico` e `monitor` não têm linha na barra: chega-se a elas pelas outras páginas ou por "Mais opções".
+
+`Acoes` (em `componentes.py`) guarda os botões de um cabeçalho ou de uma lista e só mostra os que servem naquele momento.
 
 ## 8. Registro (logging) e modo debug
 
@@ -237,12 +244,12 @@ Para onde vai cada registro:
 | chave | significado |
 |---|---|
 | `endereco`, `nome` | bastão escolhido |
-| `som`, `debug` | opções da barra |
+| `som`, `debug`, `conectar_auto` | itens de "Mais opções" |
+| `pagina` | a última página usada, aberta ao iniciar |
 | `modo`, `entrada_lote`, `entrada_local`, `motivo_saida` | modo e opções |
-| `rapido_tipo`, `rapido_cor`, `rapido_lote`, `rapido_local` | últimas escolhas no cadastro rápido |
+| `rapido_cor` | última cor escolhida para os brincos digitados |
 | `pasta_backup`, `backup_auto`, `ultimo_backup` | backup |
 | `relatorio_sessao_auto`, `relatorio_geral_auto`, `abrir_relatorio`, `pasta_relatorios` | relatórios |
-| `mostrar_inicio`, `conectar_auto` | tela inicial |
 
 ## 11. Ambiente de execução
 

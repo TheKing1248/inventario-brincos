@@ -6,28 +6,39 @@ Programa para Mac que faz o inventário de brincos de identificação de gado. E
 - **Brincos eletrônicos (com chip):** lidos com um bastão RFID por Bluetooth LE. O número do chip aparece na tela no momento da leitura.
 - **Brincos visuais (sem chip):** numerados a laser e de várias cores, digitados com cor e número.
 
-O programa tem dois módulos, escolhidos na barra do alto da janela:
+![Tela de Entrada](docs/imagens/entrada.png)
 
-- **🏷 Estoque de brincos:** entrada, saída e conferência dos brincos.
-- **🐄 Rebanho:** os animais. Cada brinco aplicado representa um animal, com chip, brinco numerado e marca de fogo, a fazenda onde está, as fazendas por onde passou e todo o histórico. Identificar o animal já dá saída no brinco. Tem também a **contagem do rebanho** para o balanço: escolhe-se a fazenda e o lote e passa-se o bastão. Ver [docs/REBANHO.md](docs/REBANHO.md).
+Uma barra lateral leva direto a cada tarefa, em dois grupos:
 
-O uso é pensado para o curral: você escolhe o modo e vai lendo os brincos em sequência, **sem confirmar nada no computador**. Cada leitura muda a cor do painel e toca um som diferente conforme o resultado.
+- **Estoque de brincos:** entrada, saída e conferência dos brincos, e a lista de todos eles.
+- **Rebanho:** os animais. Cada brinco aplicado representa um animal, com chip, brinco numerado e marca de fogo, a fazenda onde está, as fazendas por onde passou e todo o histórico. Identificar o animal já dá saída no brinco. Tem também a **contagem do rebanho** para o balanço: escolhe-se a fazenda e o lote e passa-se o bastão. Ver [docs/REBANHO.md](docs/REBANHO.md).
 
-| Modo | O que cada leitura faz |
+O uso é pensado para o curral: você escolhe a tarefa e vai lendo os brincos em sequência, **sem confirmar nada no computador**. Cada leitura muda a cor do painel e toca um som diferente conforme o resultado.
+
+| Tela | O que cada leitura faz |
 |---|---|
-| ➕ **Entrada** | coloca o brinco no estoque (e cadastra se for novo) |
-| ➖ **Saída** | tira o brinco do estoque com o motivo escolhido (removido, vendido, morto, perdido) |
-| 🔍 **Conferência** | marca o brinco como presente; ao finalizar, mostra o que está **faltando** e pergunta o que fazer com os lidos que não estão no estoque |
+| **Entrada** | coloca o brinco no estoque (e cadastra se for novo) |
+| **Saída** | tira o brinco do estoque com o motivo escolhido (removido, vendido, morto, perdido) |
+| **Conferência** | marca o brinco como presente; ao finalizar, mostra o que está **faltando** e deixa resolver de uma vez os lidos que não estão no estoque |
+| **Brincos** | só mostra o brinco, sem mudar o estoque |
+
+Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor já fica no campo do número.
+
+| Resultado da conferência | Identificar animais |
+|---|---|
+| ![Resultado](docs/imagens/resultado.png) | ![Identificar](docs/imagens/identificar.png) |
+| **Contagem do rebanho** | **Lista de animais** |
+| ![Contagem](docs/imagens/contagem.png) | ![Animais](docs/imagens/animais.png) |
 
 ## Recursos
 
 - Conexão automática com o bastão e reconexão sozinha se ele desligar.
-- Tela inicial com cada etapa do carregamento e opções de início.
-- Cadastro com busca e edição.
+- Abre direto na última tela usada; só pergunta algo se o programa caiu no meio de uma sessão ou se o banco tem problema.
+- Lista de brincos com busca, edição e consulta pelo bastão.
 - Importação e exportação de planilhas (CSV que abre direto no Excel).
 - Histórico de sessões, que podem ser reabertas.
 - Relatórios em HTML:
-  - ao fim de cada sessão;
+  - de cada sessão;
   - ao fechar o programa, com a situação geral e todos os brincos.
 - Integridade do banco, verificada ao abrir, a cada sessão e ao fechar:
   - `PRAGMA integrity_check` do SQLite;
@@ -36,7 +47,7 @@ O uso é pensado para o curral: você escolhe o modo e vai lendo os brincos em s
 - Backup verificado numa pasta escolhida, inclusive automático, e restauração de backup.
 - **Recuperação após travamento:** retoma a sessão de onde parou, sem perder leituras.
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
-- 112 testes automatizados.
+- 117 testes automatizados.
 - Cada versão é publicada em **Releases** com o instalador `.dmg` e o hash SHA-256 dele (lista completa em `SHA256SUMS.txt`).
 - Aplicativo para macOS (`.app` num `.dmg`) e versões numeradas, geradas por um comando só: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
 

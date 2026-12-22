@@ -29,20 +29,21 @@ def _montar(app, tag, pai, ao_salvar):
     win.title("Editar brinco" if b else "Cadastrar brinco")
     win.transient(pai or app.root)
     win.resizable(False, False)
-    frm = ttk.Frame(win, padding=14)
+    frm = ttk.Frame(win, padding=24)
     frm.pack()
     lotes, locais = app.db.lotes_e_locais()
     tipo_atual = (b["tipo"] if b else None) or (ID.tipo_da_chave(tag) if tag else ID.ELETRONICO)
 
     # --- identificação ---
-    ttk.Label(frm, text="Tipo").grid(row=0, column=0, sticky="w", pady=3)
+    if not tag:
+        ttk.Label(frm, text="Tipo").grid(row=0, column=0, sticky="w", pady=5, padx=(0, 14))
     var_tipo = tk.StringVar(value=tipo_atual)
     caixa_tipo = ttk.Frame(frm)
-    caixa_tipo.grid(row=0, column=1, sticky="w", pady=3)
+    if not tag:                             # o tipo de um brinco lido já é sabido e não muda
+        caixa_tipo.grid(row=0, column=1, sticky="w", pady=5, padx=(0, 14))
     for chave, rotulo in ID.TIPOS.items():
         ttk.Radiobutton(caixa_tipo, text=rotulo, value=chave, variable=var_tipo,
-                        command=lambda: mostrar_tipo(),
-                        state="disabled" if tag else "normal").pack(side="left", padx=(0, 10))
+                        command=lambda: mostrar_tipo()).pack(side="left", padx=(0, 10))
 
     lbl_chip = ttk.Label(frm, text="Nº do chip (15 dígitos)")
     ent_chip = ttk.Entry(frm, width=34, font=("Menlo", 13))
@@ -59,8 +60,8 @@ def _montar(app, tag, pai, ao_salvar):
     campos = {}
 
     def linha(i, rotulo, chave, widget):
-        ttk.Label(frm, text=rotulo).grid(row=i, column=0, sticky="w", pady=3)
-        widget.grid(row=i, column=1, pady=3, sticky="we")
+        ttk.Label(frm, text=rotulo).grid(row=i, column=0, sticky="w", pady=5, padx=(0, 14))
+        widget.grid(row=i, column=1, pady=5, sticky="we")
         if b:
             widget.insert(0, b[chave] or "")
         campos[chave] = widget
@@ -72,8 +73,8 @@ def _montar(app, tag, pai, ao_salvar):
     linha(5, "Lote", "lote", ttk.Combobox(frm, width=32, values=lotes))
     linha(6, "Local", "local", ttk.Combobox(frm, width=32, values=locais))
     cb_status = ttk.Combobox(frm, width=32, values=[s for s in STATUS if s != APLICADO_NO_ANIMAL], state="readonly")
-    ttk.Label(frm, text="Situação").grid(row=7, column=0, sticky="w", pady=3)
-    cb_status.grid(row=7, column=1, pady=3, sticky="we")
+    ttk.Label(frm, text="Situação").grid(row=7, column=0, sticky="w", pady=5, padx=(0, 14))
+    cb_status.grid(row=7, column=1, pady=5, sticky="we")
     cb_status.set(b["status"] if b else "ativo")
     if b and b["status"] == APLICADO_NO_ANIMAL:
         cb_status.config(state="disabled")     # está num animal: só o módulo Rebanho muda a situação
@@ -84,11 +85,11 @@ def _montar(app, tag, pai, ao_salvar):
         for w in (lbl_chip, ent_chip, lbl_cor, cb_cor):
             w.grid_remove()
         if var_tipo.get() == ID.ELETRONICO:
-            lbl_chip.grid(row=1, column=0, sticky="w", pady=3)
-            ent_chip.grid(row=1, column=1, pady=3, sticky="we")
+            lbl_chip.grid(row=1, column=0, sticky="w", pady=5, padx=(0, 14))
+            ent_chip.grid(row=1, column=1, pady=5, sticky="we")
         else:
-            lbl_cor.grid(row=2, column=0, sticky="w", pady=3)
-            cb_cor.grid(row=2, column=1, pady=3, sticky="we")
+            lbl_cor.grid(row=2, column=0, sticky="w", pady=5, padx=(0, 14))
+            cb_cor.grid(row=2, column=1, pady=5, sticky="we")
 
     def fechar(_=None):
         app.dialogo_aberto = False
@@ -114,7 +115,7 @@ def _montar(app, tag, pai, ao_salvar):
             # sem isto, "Novo" com um número já existente apagaria os dados do brinco cadastrado
             messagebox.showwarning("Já cadastrado",
                                    f"O brinco {ID.formatar(t)} já está cadastrado.\n"
-                                   "Para alterar, procure por ele na aba Cadastro e use Editar.", parent=win)
+                                   "Para alterar, procure por ele em Brincos e use Editar.", parent=win)
             return
         dados = {k: w.get() for k, w in campos.items()}
         dados["status"] = cb_status.get()
@@ -131,11 +132,10 @@ def _montar(app, tag, pai, ao_salvar):
 
     mostrar_tipo()
     bt = ttk.Frame(frm)
-    bt.grid(row=9, column=0, columnspan=2, pady=(10, 0))
-    ttk.Button(bt, text="Salvar (Enter)", command=salvar).pack(side="left", padx=4)
-    ttk.Button(bt, text="Cancelar (Esc)", command=fechar).pack(side="left", padx=4)
+    bt.grid(row=9, column=0, columnspan=2, sticky="e", pady=(18, 0))
+    ttk.Button(bt, text="Cancelar", command=fechar).pack(side="left", padx=(0, 8))
+    ttk.Button(bt, text="Salvar", command=salvar, style="Principal.TButton").pack(side="left")
     win.bind("<Return>", salvar)
     win.bind("<Escape>", fechar)
     win.protocol("WM_DELETE_WINDOW", fechar)
-    app.ativar_janela(win)
-    (campos["descricao"] if tag else ent_chip).focus_set()
+    app.ativar_janela(win, campos["descricao"] if tag else ent_chip)

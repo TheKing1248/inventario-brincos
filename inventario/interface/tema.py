@@ -1,31 +1,42 @@
 """Aparência: cores, sons, textos dos modos e dos resultados, estilos e tabela padrão."""
 
+import sys
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import ttk
 
 from inventario import estoque as E
 
+# cores com significado: o resultado de uma leitura
 COR_OK = "#1e8e3e"
 COR_REPETIDO = "#b26a00"
 COR_NOVO = "#1a5fb4"
 COR_NEUTRA = "#5f6368"
 COR_SAIDA = "#6a1b9a"
 COR_ERRO = "#c5221f"
-COR_DISCRETA = "#8a9099"     # texto de apoio: legível no modo claro e no escuro
-COR_SELECAO = "#2a62c9"
-COR_BARRA_MODULOS = "#263445"   # faixa dos módulos, no alto da janela
-COR_MODULO_ATIVO = "#2a62c9"
+
+# cores da janela
+FUNDO = "#f3f5f4"
+PAPEL = "#ffffff"            # tabelas e campos
+TEXTO = "#1c2521"
+COR_DISCRETA = "#66716b"     # texto de apoio
+LINHA = "#d5dbd8"
+COR_ESPERA = "#e3e9e6"       # faixa de resultado enquanto não há nada a dizer
+COR_LATERAL = "#1f2d27"
+COR_LATERAL_ATIVA = "#3a5147"
+COR_LATERAL_TEXTO = "#c9d4ce"
+COR_SELECAO = "#cfe0d7"      # linha selecionada
 
 # sons do macOS (/System/Library/Sounds)
 SONS = {"ok": "Glass", "repetido": "Tink", "novo": "Hero", "erro": "Basso"}
 
 MODOS = {  # modo: (rótulo do botão, nome da sessão, palavra do contador)
-    "entrada": ("➕ Entrada", "Entrada", "adicionados"),
-    "saida": ("➖ Saída", "Saída", "removidos"),
-    "conferencia": ("🔍 Conferência", "Conferência", "conferidos"),
+    "entrada": ("Entrada", "Entrada", "adicionados"),
+    "saida": ("Saída", "Saída", "removidos"),
+    "conferencia": ("Conferência", "Conferência", "conferidos"),
 }
 
-ESPACO = 12          # margem padrão entre a borda da janela e o conteúdo
+ESPACO = 24          # margem entre a borda da área de trabalho e o conteúdo
 
 # resultado da leitura: (cor do painel, som, texto, estilo da linha na tabela)
 RESULTADOS = {
@@ -42,13 +53,100 @@ RESULTADOS = {
 }
 
 
-def aplicar_estilos():
-    st = ttk.Style()
-    st.configure("Treeview", rowheight=24)
-    st.configure("Modo.TRadiobutton", font=("Helvetica", 15, "bold"), padding=(2, 4))
+FAMILIA = "Helvetica Neue" if sys.platform == "darwin" else "TkDefaultFont"
+
+
+def fonte(tamanho=13, peso="normal"):
+    return (FAMILIA, tamanho, peso)
+
+
+def _caixinhas(root, st):
+    """Caixa de marcar com ✓ (a do tema mostra um X, que parece "desligado")."""
+    if "Caixinha.indicator" in st.element_names():
+        return                                  # já criada pela tela inicial: vale para a janela toda
+    lado, imagens = 18, []
+    for marcada in (False, True):
+        img = tk.PhotoImage(master=root, width=lado + 6, height=lado)
+        img.put(COR_LATERAL_ATIVA if marcada else "#9aa39e", to=(0, 0, lado, lado))
+        if marcada:
+            for x, y in ((4, 8), (5, 9), (6, 10), (7, 11), (8, 10), (9, 9), (10, 8), (11, 7), (12, 6), (13, 5)):
+                img.put("white", to=(x, y, x + 1, y + 3))
+        else:
+            img.put(PAPEL, to=(1, 1, lado - 1, lado - 1))
+        imagens.append(img)
+    root._imagens_da_caixinha = imagens         # sem esta referência o Tk perde as imagens
+    st.element_create("Caixinha.indicator", "image", imagens[0], ("selected", imagens[1]))
+    st.layout("TCheckbutton", [("Checkbutton.padding", {"sticky": "nswe", "children": [
+        ("Caixinha.indicator", {"side": "left", "sticky": ""}), ("Checkbutton.label", {"side": "left"})]})])
+
+
+def aplicar_estilos(root):
+    """Um visual só, igual em qualquer computador: tema "clam" com as cores daqui, sempre claro.
+
+    O tema nativo do macOS ignora as cores dos botões e muda sozinho para o modo escuro, o que
+    deixaria as faixas coloridas e os textos sem contraste."""
+    global FAMILIA
+    if FAMILIA == "TkDefaultFont":
+        FAMILIA = tkfont.nametofont("TkDefaultFont", root).actual("family")
+    if root.tk.call("tk", "windowingsystem") == "aqua":
+        try:                            # barra de título clara também com o macOS no modo escuro
+            root.tk.call("::tk::unsupported::MacWindowStyle", "appearance", root._w, "aqua")
+        except tk.TclError:
+            pass
+    root.tk_setPalette(background=FUNDO, foreground=TEXTO, activeBackground=COR_ESPERA, activeForeground=TEXTO,
+                       highlightBackground=FUNDO, highlightColor=TEXTO, selectBackground=COR_SELECAO,
+                       selectForeground=TEXTO, insertBackground=TEXTO, disabledForeground="#9aa39e")
+    root.option_add("*Label.font", fonte())
+    for parte, valor in (("background", PAPEL), ("foreground", TEXTO), ("selectBackground", COR_SELECAO),
+                         ("selectForeground", TEXTO), ("font", fonte())):
+        root.option_add(f"*TCombobox*Listbox.{parte}", valor)
+    for classe in ("TEntry", "TCombobox"):
+        root.option_add(f"*{classe}.font", fonte())
+    st = ttk.Style(root)
+    st.theme_use("clam")
+    st.configure(".", background=FUNDO, foreground=TEXTO, font=fonte(), bordercolor=LINHA, lightcolor=FUNDO,
+                 darkcolor=FUNDO, troughcolor=FUNDO, focuscolor=COR_LATERAL_ATIVA, selectbackground=COR_SELECAO,
+                 selectforeground=TEXTO, insertcolor=TEXTO, fieldbackground=PAPEL)
+    st.configure("TButton", background=PAPEL, padding=(12, 6), relief="flat", lightcolor=PAPEL, darkcolor=PAPEL,
+                 anchor="center")
+    st.map("TButton", background=[("disabled", FUNDO), ("pressed", COR_SELECAO), ("active", COR_ESPERA)],
+           foreground=[("disabled", "#9aa39e")], lightcolor=[("active", COR_ESPERA)], darkcolor=[("active", COR_ESPERA)])
+    st.configure("Principal.TButton", background=COR_LATERAL, foreground="white", bordercolor=COR_LATERAL,
+                 lightcolor=COR_LATERAL, darkcolor=COR_LATERAL, font=fonte(14, "bold"), padding=(18, 8))
+    st.map("Principal.TButton", background=[("disabled", "#a9b3ae"), ("active", COR_LATERAL_ATIVA)],
+           foreground=[("disabled", "white")], bordercolor=[("disabled", "#a9b3ae")],
+           lightcolor=[("disabled", "#a9b3ae"), ("active", COR_LATERAL_ATIVA)],
+           darkcolor=[("disabled", "#a9b3ae"), ("active", COR_LATERAL_ATIVA)])
+    st.configure("Link.TButton", background=FUNDO, bordercolor=FUNDO, foreground=COR_NOVO, padding=(4, 4))
+    st.map("Link.TButton", background=[("active", COR_ESPERA)], bordercolor=[("active", COR_ESPERA)])
+    st.configure("Segmento.Toolbutton", background=PAPEL, padding=(14, 6), relief="flat", anchor="center")
+    st.map("Segmento.Toolbutton", background=[("selected", COR_LATERAL_ATIVA), ("active", COR_ESPERA)],
+           foreground=[("selected", "white")], lightcolor=[("selected", COR_LATERAL_ATIVA)],
+           darkcolor=[("selected", COR_LATERAL_ATIVA)])
+    st.configure("TMenubutton", background=PAPEL, padding=(12, 6), relief="flat", arrowcolor=COR_DISCRETA)
+    st.configure("TEntry", padding=6)
+    st.configure("TCombobox", padding=5, arrowcolor=COR_DISCRETA, background=PAPEL)
+    st.map("TCombobox", fieldbackground=[("disabled", FUNDO), ("readonly", PAPEL)],
+           background=[("active", COR_ESPERA)], foreground=[("disabled", COR_DISCRETA)],
+           selectbackground=[("readonly", PAPEL)], selectforeground=[("readonly", TEXTO)])
+    for nome in ("TCheckbutton", "TRadiobutton"):
+        st.configure(nome, indicatorbackground=PAPEL, indicatorforeground=COR_LATERAL, padding=(2, 3))
+        st.map(nome, background=[("active", FUNDO)])
+    _caixinhas(root, st)
+    st.configure("Titulo.TLabel", font=fonte(26, "bold"))
+    st.configure("Secao.TLabel", font=fonte(14, "bold"))
     st.configure("Discreto.TLabel", foreground=COR_DISCRETA)
-    # linha selecionada bem visível, com a tabela em foco ou não, no modo claro e no escuro
-    st.map("Treeview", background=[("selected", COR_SELECAO)], foreground=[("selected", "white")])
+    st.configure("TNotebook", borderwidth=0)
+    st.configure("TNotebook.Tab", padding=(12, 6), background=FUNDO)
+    st.map("TNotebook.Tab", background=[("selected", PAPEL)])
+    st.configure("Treeview", rowheight=32, background=PAPEL, fieldbackground=PAPEL, borderwidth=0, relief="flat")
+    st.configure("Treeview.Heading", background=FUNDO, foreground=COR_DISCRETA, font=fonte(12), relief="flat",
+                 padding=(4, 6))
+    st.map("Treeview.Heading", background=[("active", COR_ESPERA)])
+    # linha selecionada bem visível, com a tabela em foco ou não
+    st.map("Treeview", background=[("selected", COR_SELECAO)], foreground=[("selected", TEXTO)])
+    st.configure("Vertical.TScrollbar", background=LINHA, troughcolor=FUNDO, bordercolor=FUNDO, lightcolor=LINHA,
+                 darkcolor=LINHA, arrowcolor=COR_DISCRETA)
 
 
 def criar_tabela(pai, colunas, larguras, selecao="browse"):
@@ -62,17 +160,27 @@ def criar_tabela(pai, colunas, larguras, selecao="browse"):
     tv = ttk.Treeview(quadro, columns=colunas, show="headings", selectmode=selecao)
     tv._ordem = None                     # (coluna, invertido) escolhida pelo usuário
     for c, w in zip(colunas, larguras):
-        tv.heading(c, text=c, command=lambda c=c: ordenar(tv, c))
+        tv.heading(c, text=c, anchor="w", command=lambda c=c: ordenar(tv, c))
         tv.column(c, width=w, minwidth=40, anchor="w", stretch=True)
     if selecao == "extended":
         for tecla in ("<Command-a>", "<Control-a>"):
             tv.bind(tecla, lambda e: (tv.selection_set(tv.get_children()), "break")[1])
     sb = ttk.Scrollbar(quadro, orient="vertical", command=tv.yview)
-    tv.configure(yscrollcommand=sb.set)
-    sb.pack(side="right", fill="y")          # primeiro a barra: assim ela nunca é empurrada para fora
-    tv.pack(side="left", fill="both", expand=True)
-    for estilo, cor in (("novo", COR_NOVO), ("falta", COR_ERRO), ("ok", COR_OK),
-                        ("aviso", COR_REPETIDO), ("saida", COR_SAIDA)):
+
+    def rolagem(inicio, fim):
+        """A barra só aparece quando há o que rolar."""
+        sb.set(inicio, fim)
+        if float(inicio) <= 0 and float(fim) >= 1:
+            sb.grid_remove()
+        else:
+            sb.grid()
+    tv.configure(yscrollcommand=rolagem)
+    quadro.columnconfigure(0, weight=1)
+    quadro.rowconfigure(0, weight=1)
+    tv.grid(row=0, column=0, sticky="nsew")
+    sb.grid(row=0, column=1, sticky="ns")
+    for estilo, cor in (("novo", COR_NOVO), ("falta", COR_ERRO), ("ok", TEXTO),
+                        ("aviso", COR_REPETIDO), ("saida", COR_SAIDA), ("apagado", COR_DISCRETA)):
         tv.tag_configure(estilo, foreground=cor)
     return tv
 

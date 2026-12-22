@@ -38,6 +38,9 @@ def fazer_backup(app, pasta, automatico=False):
 
 def restaurar_backup(app, pai):
     """Escolhe um backup, guarda uma cópia do banco atual e substitui o conteúdo. Devolve True se restaurou."""
+    if app.dialogo_aberto:
+        messagebox.showinfo("Restaurar", "Feche antes a ficha que está aberta.", parent=pai)
+        return False
     origem = filedialog.askopenfilename(
         title="Escolha o backup para restaurar", parent=pai,
         initialdir=app.config.get("pasta_backup") or os.path.expanduser("~"),
@@ -71,6 +74,9 @@ def restaurar_backup(app, pai):
     # o que apontava para sessões e brincos do banco anterior deixa de valer
     app.sessoes_do_uso.clear()
     app.ultima_tag = None
+    app.registros = []              # Cmd+Z não pode apagar, no banco restaurado, um registro do banco antigo
+    app.finalizada = None
+    app.area_rebanho.banco_trocado()
     app.aba_conferencia.sessao_id = None
     aberta = app.db.sessao_aberta()
     if aberta:
@@ -78,7 +84,7 @@ def restaurar_backup(app, pai):
     app.db.selar()
     app.salvar_config()
     app.atualizar_tudo()
-    app.painel.aguardando("Backup restaurado. A próxima leitura começa uma sessão nova.")
+    app.painel.aguardando("A próxima leitura começa uma sessão nova.", "Backup restaurado")
     log.warning("Banco restaurado de %s (cópia anterior em %s)", origem, copia)
     messagebox.showinfo("Backup restaurado",
                         f"Restaurado e verificado: {texto_verificacao(resultado)}\n\n"
@@ -89,38 +95,52 @@ def restaurar_backup(app, pai):
 def abrir(app):
     caminho = app.db.caminho
     win = tk.Toplevel(app.root)
-    win.title("Banco de dados")
+    win.title("Backup e banco de dados")
     win.transient(app.root)
     win.resizable(False, False)
-    frm = ttk.Frame(win, padding=16)
+    frm = ttk.Frame(win, padding=24)
     frm.pack()
+    ttk.Label(frm, text="Backup", style="Titulo.TLabel").pack(anchor="w")
+    ttk.Label(frm, text="Uma cópia dos seus dados em outro lugar: pen drive, iCloud, Google Drive…",
+              style="Discreto.TLabel").pack(anchor="w", pady=(2, 14))
+    bk = ttk.Frame(frm)                     # o que se usa: preenchido mais abaixo
+    bk.pack(fill="x")
+    bt_detalhes = ttk.Button(frm, text="Detalhes do banco de dados ▾", style="Link.TButton",
+                             command=lambda: alternar_detalhes())
+    bt_detalhes.pack(anchor="w", pady=(18, 0))
+    detalhes = ttk.Frame(frm)               # o que quase nunca se usa: arquivo, verificação e selo
+
+    def alternar_detalhes():
+        if detalhes.winfo_manager():
+            detalhes.pack_forget()
+        else:
+            detalhes.pack(fill="x", pady=(8, 0), after=bt_detalhes)
 
     # --- localização ---
-    ttk.Label(frm, text="O banco de dados fica neste arquivo:", font=("Helvetica", 13, "bold")).pack(anchor="w")
-    ent = ttk.Entry(frm, width=90, font=("Menlo", 11))
+    ent = ttk.Entry(detalhes, width=70, font=("Menlo", 11))
     ent.insert(0, caminho)
     ent.config(state="readonly")
-    ent.pack(anchor="w", pady=6)
+    ent.pack(anchor="w", pady=(0, 6))
     tam = os.path.getsize(caminho) / 1024 if os.path.exists(caminho) else 0
     n_brincos, n_leituras = app.db.contagens()
-    ttk.Label(frm, text=f"{tam:.0f} KB  ·  {n_brincos} brincos cadastrados  ·  "
-                        f"{n_leituras} leituras gravadas").pack(anchor="w")
+    ttk.Label(detalhes, text=f"{tam:.0f} KB  ·  {n_brincos} brincos cadastrados  ·  {n_leituras} leituras gravadas",
+              style="Discreto.TLabel").pack(anchor="w")
 
     def copiar():
         app.root.clipboard_clear()
         app.root.clipboard_append(caminho)
         btn_copiar.config(text="Copiado ✓")
 
-    bt = ttk.Frame(frm)
+    bt = ttk.Frame(detalhes)
     bt.pack(fill="x", pady=(10, 0))
-    ttk.Button(bt, text="📂 Abrir localização no Finder", command=lambda: abrir_no_finder(caminho)).pack(side="left")
+    ttk.Button(bt, text="Mostrar no Finder", command=lambda: abrir_no_finder(caminho)).pack(side="left")
     btn_copiar = ttk.Button(bt, text="Copiar caminho", command=copiar)
     btn_copiar.pack(side="left", padx=6)
 
     # --- integridade ---
-    ig = ttk.LabelFrame(frm, text=" Integridade ", padding=10)
+    ig = ttk.Frame(detalhes)
     ig.pack(fill="x", pady=(16, 0))
-    lbl_verif = ttk.Label(ig, wraplength=760)
+    lbl_verif = ttk.Label(ig, wraplength=560)
     lbl_verif.pack(anchor="w")
     lbl_selo = ttk.Label(ig, font=("Menlo", 11))
     lbl_selo.pack(anchor="w", pady=(4, 0))
@@ -142,27 +162,22 @@ def abrir(app):
         else:
             messagebox.showerror("Problema no banco", texto_verificacao(resultado) +
                                  "\n\nRecomendado: restaurar o backup mais recente "
-                                 "(botão “Restaurar backup…”, logo abaixo).", parent=win)
+                                 "(botão “Restaurar um backup…”).", parent=win)
 
     lbl_verif.config(text=app.ultima_verificacao or "Ainda não verificado nesta execução.")
     mostrar_selo()
-    ttk.Button(ig, text="🔎 Verificar integridade agora", command=verificar_agora).pack(anchor="w", pady=(8, 0))
+    ttk.Button(ig, text="Verificar agora", command=verificar_agora).pack(anchor="w", pady=(8, 0))
 
     # --- backup ---
-    bk = ttk.LabelFrame(frm, text=" Backup ", padding=10)
-    bk.pack(fill="x", pady=(16, 0))
-    ttk.Label(bk, text="Pasta de backup (pode ser um pen drive, Google Drive, iCloud…):").pack(anchor="w")
-    ent_pasta = ttk.Entry(bk, width=88, font=("Menlo", 11))
-    ent_pasta.pack(anchor="w", pady=4)
-    lbl_ultimo = ttk.Label(bk)
+    lbl_ultimo = ttk.Label(bk, style="Secao.TLabel", wraplength=560)
     lbl_ultimo.pack(anchor="w")
+    lbl_pasta = ttk.Label(bk, style="Discreto.TLabel", wraplength=560)
+    lbl_pasta.pack(anchor="w", pady=(4, 0))
     var_auto = tk.BooleanVar(value=app.config.get("backup_auto", False))
 
     def mostrar():
-        ent_pasta.config(state="normal")
-        ent_pasta.delete(0, "end")
-        ent_pasta.insert(0, app.config.get("pasta_backup") or "(nenhuma pasta escolhida)")
-        ent_pasta.config(state="readonly")
+        lbl_pasta.config(text=f"Pasta: {app.config['pasta_backup']}" if app.config.get("pasta_backup")
+                         else "Nenhuma pasta escolhida: o programa pergunta no primeiro backup.")
         ult = app.config.get("ultimo_backup")
         lbl_ultimo.config(text=f"Último backup: {ult}" if ult else "Nenhum backup feito ainda.")
 
@@ -202,18 +217,19 @@ def abrir(app):
         app.config["backup_auto"] = var_auto.get()
         app.config.salvar()
 
-    bbk = ttk.Frame(bk)
-    bbk.pack(fill="x", pady=(6, 0))
-    ttk.Button(bbk, text="Escolher pasta…", command=escolher).pack(side="left")
-    ttk.Button(bbk, text="💾 Fazer backup agora", command=backup_agora).pack(side="left", padx=6)
-    ttk.Button(bbk, text="Abrir pasta de backup", command=abrir_backup).pack(side="left")
-    ttk.Button(bbk, text="♻️ Restaurar backup…",
-               command=lambda: restaurar_backup(app, win) and mostrar_selo()).pack(side="left", padx=6)
-    ttk.Checkbutton(bk, text=f"Fazer backup automático ao fechar o programa "
-                             f"(guarda os {MANTER_BACKUPS_AUTOMATICOS} mais recentes)",
-                    variable=var_auto, command=alternar_auto).pack(anchor="w", pady=(8, 0))
+    linha = ttk.Frame(bk)
+    linha.pack(fill="x", pady=(14, 0))
+    ttk.Button(linha, text="Fazer backup agora", command=backup_agora, style="Principal.TButton").pack(side="left")
+    ttk.Button(linha, text="Restaurar um backup…",
+               command=lambda: restaurar_backup(app, win) and mostrar_selo()).pack(side="left", padx=8)
+    ttk.Checkbutton(bk, text=f"Fazer backup sozinho ao fechar o programa (guarda os {MANTER_BACKUPS_AUTOMATICOS} "
+                             "mais recentes)", variable=var_auto, command=alternar_auto).pack(anchor="w", pady=(14, 0))
+    pastas = ttk.Frame(bk)
+    pastas.pack(fill="x", pady=(4, 0))
+    ttk.Button(pastas, text="Mudar pasta…", command=escolher, style="Link.TButton").pack(side="left")
+    ttk.Button(pastas, text="Abrir pasta", command=abrir_backup, style="Link.TButton").pack(side="left", padx=8)
     mostrar()
 
-    ttk.Button(frm, text="Fechar", command=win.destroy).pack(anchor="e", pady=(12, 0))
+    ttk.Button(frm, text="Fechar", command=win.destroy).pack(anchor="e", side="bottom", pady=(16, 0))
     win.bind("<Escape>", lambda e: win.destroy())
     app.ativar_janela(win)

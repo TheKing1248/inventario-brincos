@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **112 testes** e leva cerca de 5 segundos.
+A suíte tem **117 testes** e leva cerca de 5 segundos.
 
 ## O que é coberto
 
@@ -73,28 +73,31 @@ A suíte tem **112 testes** e leva cerca de 5 segundos.
 | Teste | Confere |
 |---|---|
 | `test_fluxo_entrada_saida_conferencia` | os três modos pela interface: textos e cores do painel, contador, estoque, finalização |
-| `test_digitar_brincos_abre_janela_e_cada_enter_vale_como_leitura` | **Digitar brincos** (F3) abre a janela; cada Enter vale como leitura no modo atual, esvazia o campo e não abre a ficha de cadastro; o mesmo número repetido recebe resposta; trocar o modo com a janela aberta vale na hora |
+| `test_digitar_na_propria_tela_cada_enter_vale_como_leitura` | digitar na própria tela: cada Enter vale como leitura no modo atual e esvazia o campo; repetido recebe resposta; 15 dígitos são um chip |
+| `test_olhar_outro_modo_nao_encerra_a_sessao` | abrir outro modo não encerra a sessão; ela é finalizada na primeira leitura do outro modo |
+| `test_bastao_na_pagina_brincos_so_consulta` | em Brincos, a leitura mostra o brinco e não muda o estoque |
+| `test_todas_as_paginas_abrem_e_a_ultima_fica_guardada` | todas as páginas abrem sem erro; o programa reabre na última usada |
+| `test_sessoes_anteriores_duplo_clique_so_mostra` | duplo clique numa sessão antiga não a reabre |
+| `test_brinco_num_animal_nao_fica_pendente_na_conferencia` | brinco que está num animal não aparece para resolver |
+| `test_restaurar_backup_esquece_o_que_dava_para_apagar` | depois de restaurar um backup, não se apaga leitura do banco antigo |
 | `test_janelas_abrem_sem_erro` | banco de dados, cadastro e debug abrem |
 | `test_relatorios_gerados` | relatório da sessão e relatório geral, com todos os brincos e o selo |
 | `test_erro_num_evento_nao_para_a_leitura` | um erro de gravação não interrompe a fila do bastão |
-| `test_relatorio_so_com_confirmacao` | "não" → nenhum relatório; "sim" → relatório emitido |
-| `test_carrega_e_entrega_preparacao` | tela inicial carrega e entrega a escolha de modo |
+| `test_relatorio_so_quando_pedido_ou_sozinho_se_configurado` | finalizar não pergunta; o relatório sai pelo botão, ou sozinho se configurado |
+| `test_carrega_e_entrega_preparacao` | a tela inicial carrega e abre direto, sem perguntar |
 | `test_banco_ilegivel_oferece_restaurar` | com o banco ilegível, a tela inicial oferece restaurar e depois continua o início |
 | `test_cadastro_seleciona_varios_e_a_leitura_nao_desmarca` | seleção de vários brincos, contador e botões; uma leitura nova não desfaz a seleção |
 | `test_cadastro_exclui_os_selecionados_de_uma_vez` | a exclusão pede confirmação com a quantidade e apaga só os selecionados |
-| `test_cadastro_rapido_insere_em_sequencia_so_com_o_teclado` | cadastro rápido: grava e esvazia o campo, troca de cor dando a volta na lista, recusa repetido e chip sem 15 dígitos sem abrir aviso, desfaz o último, aplica lote, lembra as escolhas ao reabrir |
 | `test_inserir_em_lote_na_sessao` | F4 abre o lote; a prévia mostra a faixa e acusa faixa inválida; cada brinco vira uma leitura; zeros à esquerda mantidos; o já lido conta como sem efeito; faixa grande demais não grava nada |
 | `test_brincos_com_letra_digitados_e_em_lote` | número com letra digitado em minúsculas aparece e é gravado em maiúsculas; lote de R08 a R50 insere 43; letras diferentes no inicial e no final são recusadas; a busca acha pelo número com letra |
 | `test_faixa_com_letras_na_frente` (em `test_identificacao.py`) | faixas com letras na frente, com e sem zeros, e final sem repetir a letra |
-| `test_inserir_em_lote_no_cadastro_pula_os_que_existem` | pelo cadastro, o lote não mexe em brinco existente, aplica o lote/local e não abre sessão |
 | `test_faixa_simples_e_com_zeros_a_esquerda`, `test_faixas_invalidas_explicam_o_motivo` (em `test_identificacao.py`) | geração da faixa de números e os motivos de recusa |
 | `test_cmd_q_passa_pelo_fechamento_normal` | o comando de sair do macOS (Cmd+Q, Dock) chama o fechamento normal do programa |
-| `test_botao_retomar_ultima_sessao` | o botão fica desligado sem sessão anterior e com sessão aberta; retoma a última sessão com o modo dela, e as leituras novas entram nela |
-| `test_apagar_brinco_inserido_desfaz_a_leitura` | apagar o último e o selecionado; brinco criado pela leitura sai do cadastro; leituras repetidas saem junto; saída apagada devolve o brinco ao estoque com os dados de antes |
-| `test_leitura_do_bastao_abre_a_janela_e_aparece_nela` | a leitura do bastão abre a janela e entra na lista; a repetição ignorada não entra; com outra janela aberta, grava e mostra só na faixa de resumo |
-| `test_cadastro_rapido_teclas_ligadas_e_setas_trocam_a_cor` | Enter, Enter numérico, F2, Esc, Cmd+Z e as quatro setas estão ligados; a seta troca a cor sem mexer no cursor |
+| `test_continuar_a_sessao_anterior` | o botão só aparece sem sessão aberta e reabre a última daquele modo; as leituras novas entram nela |
+| `test_apagar_desfaz_a_leitura` | apagar o último e o selecionado; brinco criado pela leitura sai do cadastro; saída apagada devolve o brinco ao estoque com os dados de antes |
+| `test_leitura_do_bastao_aparece_na_tela` | a leitura do bastão entra na lista sem abrir janela; a repetição imediata é ignorada |
 | `test_tabela_ordena_pelo_titulo_e_mantem_a_ordem` | ordenar pelo título da coluna, inverter, manter após atualizar; números e datas em ordem certa |
-| `test_menu_opcoes_liga_e_desliga` | os itens do menu Opções mudam e salvam a configuração |
+| `test_menu_mais_opcoes` | os itens do menu mudam e salvam a configuração |
 | `test_novo_com_numero_existente_nao_apaga_o_cadastro` | **Novo** com número já cadastrado avisa e não grava por cima |
 | `test_fechamento_silencioso_e_unico` | fechamento a pedido do sistema não abre perguntas, marca o fechamento normal e ignora um segundo pedido |
 | `test_sinal_do_sistema_fecha_direito` | um `SIGHUP` de verdade (como fechar a janela do Terminal) leva ao fechamento limpo |
@@ -104,7 +107,7 @@ A suíte tem **112 testes** e leva cerca de 5 segundos.
 |---|---|
 | `test_retomar_depois_de_sigkill` | processo morto com `SIGKILL` no meio de uma saída: detecção, leituras preservadas, banco íntegro, retomada no modo e no motivo certos, continuação na mesma sessão, fim do aviso após fechar normalmente |
 | `test_finalizar_depois_de_sigkill` | a opção "finalizar" encerra a sessão e gera o relatório |
-| `test_tela_inicial_oferece_retomar` | quadro de recuperação com o número certo de brincos |
+| `test_tela_inicial_oferece_retomar` | a tela inicial para, diz quantos brincos estão salvos e oferece retomar |
 | `test_janela_grava_marcador` | a janela atualiza o marcador a cada leitura |
 | `test_falha_grave_fica_registrada` | falha de segmentação provocada é registrada em `travamentos.log` |
 
@@ -136,10 +139,12 @@ A suíte tem **112 testes** e leva cerca de 5 segundos.
 | `test_trazer_os_de_fora_transfere_e_corrige_o_lote` | os de fora são transferidos, têm o lote corrigido e passam a contar |
 | `test_relatorio_da_contagem` | o relatório traz totais, observações, faltantes e os de fora, com os textos protegidos |
 
-### `test_interface_rebanho.py`: o módulo Rebanho na janela (9 testes)
+### `test_interface_rebanho.py`: o módulo Rebanho na janela (11 testes)
 | Teste | Confere |
 |---|---|
-| `test_barra_de_modulos_troca_a_tela_e_o_destino_do_bastao` | a barra troca a área da janela; no Rebanho a leitura não vira leitura de estoque |
+| `test_barra_lateral_troca_a_tela_e_o_destino_do_bastao` | a barra lateral troca a página; no Rebanho a leitura não vira leitura de estoque |
+| `test_dados_que_se_repetem_ficam_recolhidos` | em Identificar, os dados que valem para todos viram uma linha só |
+| `test_contagem_nao_perde_animal_com_a_ficha_aberta` | com a ficha aberta, a leitura do bastão continua entrando na contagem |
 | `test_identificar_animal_com_bastao_e_teclado` | chip pelo bastão, número, Enter, marca de fogo, Enter; campos fixos; setas; Cmd+Z e apagar selecionado |
 | `test_identificar_recusa_e_explica` | sem fazenda, sem identificação, chip curto, chip repetido, brinco perdido |
 | `test_nova_fazenda_pela_tela` | a janelinha de fazenda |
