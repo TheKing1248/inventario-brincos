@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **185 testes** e leva cerca de 10 segundos.
+A suíte tem **196 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -84,16 +84,20 @@ A suíte tem **185 testes** e leva cerca de 10 segundos.
 ### `test_celular.py`: arquivo do aplicativo Android
 | Teste | Confere |
 |---|---|
-| `test_cadastro_e_leituras` | cadastro, sessão, datas, tipo do chip e linha original |
-| `test_importar_de_novo_nao_duplica` | o mesmo arquivo, ou um mais novo, só acrescenta o que falta |
-| `test_vazio_no_celular_nao_apaga` / `test_vale_o_mais_recente` | como os dois lados se combinam |
-| `test_em_dois_lotes_vale_a_ultima_leitura` | brinco lido em dois lotes |
-| `test_situacao_nao_muda` / `test_sessao_aberta_continua_aberta` | vendido continua vendido; a sessão em andamento não é afetada |
-| `test_linhas_ruins_sao_ignoradas` | código que não confere, número diferente, data inválida |
+| `test_entrada` / `test_saida` / `test_conferencia_nao_muda_nada` | cada tarefa segue as regras do estoque |
+| `test_o_que_mudou_aqui_depois_da_leitura_vale` | o banco do computador prevalece |
+| `test_leituras_de_sessoes_diferentes_na_ordem_do_campo` / `test_dois_arquivos_seguidos` | ordem das datas |
+| `test_importar_de_novo_nao_muda_nada` | nada é duplicado |
+| `test_brinco_num_animal_nao_sai_do_estoque` / `test_relogio_do_celular_adiantado` | casos que não podem mudar o estoque errado |
+| `test_sessao_aberta_continua_aberta` | a sessão em andamento não é afetada, nos três modos |
+| `test_linhas_ruins_sao_ignoradas` / `test_sessao_sem_data_recusa_tudo` | código que não confere, número diferente, data inválida |
+| `test_falha_no_meio_nao_muda_nada_e_ha_copia` | tudo ou nada, com cópia do banco antes |
+| `test_cadastro_editado_no_celular` / `test_no_cadastro_vale_o_mais_recente` / `test_numero_do_brinco_numerado_nao_muda` | informações extras |
+| `test_o_celular_fica_sabendo_o_que_chegou` | o arquivo de ida lista o que já entrou |
 | `test_planilha_do_celular_e_recusada` | a planilha para o Excel não entra pelos dois caminhos |
 | `TestVerificacao` | conta igual à do aplicativo; cada byte trocado e cada corte são recusados |
 | `test_tela_do_arquivo_corrompido` / `test_falha_ao_gravar_o_arquivo_para_o_celular` | a tela Celular fica vermelha, nada é gravado, e o próximo arquivo bom limpa a recusa |
-| `TestRebanhoNoCelular` | levar o rebanho, trazer a contagem, não duplicar, fazenda desconhecida, arquivo errado |
+| `TestRebanhoNoCelular` | levar o rebanho e os brincos, trazer a contagem, não duplicar, contagem feita do zero no campo, brinco vendido, fazenda desconhecida, arquivo errado |
 
 ### `test_interface.py`: as telas (sem janela e sem bastão)
 | Teste | Confere |

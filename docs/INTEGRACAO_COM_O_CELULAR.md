@@ -1,14 +1,14 @@
 # Integração com o aplicativo do celular
 
-O aplicativo Android ([app-bastao](https://github.com/TheKing1248/app-bastao)) é a extensão deste programa no campo: lê os chips, mostra de que animal são e faz a contagem do rebanho, com o mesmo bastão.
+O aplicativo Android ([app-bastao](https://github.com/TheKing1248/app-bastao)) é a extensão deste programa no campo: tem as mesmas tarefas (Entrada, Saída, Conferência, Brincos e Contagem) e usa o mesmo bastão.
 
 ## Como usar
 
-**Levar o rebanho:** clique no **ícone do celular**, no alto à direita, e em **Levar o rebanho**. **Mostrar o arquivo** abre a pasta dele. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **Contagem → Receber do computador**.
+**Levar o rebanho:** clique no **ícone do celular**, no alto à direita, e em **Levar o rebanho**. **Mostrar o arquivo** abre a pasta dele. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **••• → Receber do computador**. Vão as fazendas, os animais e o estoque de brincos.
 
-**Trazer do celular:** lá, toque em **Enviar ao computador** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, clique no **ícone do celular** e em **Trazer do celular**.
+**Trazer do celular:** lá, toque em **Enviar** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, clique no **ícone do celular** e em **Trazer do celular**.
 
-**A cor da tela é a resposta:** verde, o arquivo foi conferido e entrou; amarelo, entrou, mas alguma linha tinha erro e ficou de fora; vermelho, o arquivo foi recusado e nada mudou.
+**A cor da tela é a resposta:** verde, o arquivo foi conferido e entrou; amarelo, entrou, mas alguma leitura não mudou o que está aqui ou tinha erro; vermelho, o arquivo foi recusado e nada mudou.
 
 ![Tela Celular](imagens/celular.png)
 
@@ -16,35 +16,38 @@ A planilha `.csv` que o aplicativo gera é só para o Excel. Este programa a rec
 
 ## O que a importação faz
 
-- **Brinco novo** entra no estoque, com número visual, descrição, lote, local e observação.
-- **Brinco já cadastrado** é completado. A situação dele (vendido, morto, aplicado…) não muda.
-- **Campo vazio no celular nunca apaga** o que está aqui.
-- **Valores diferentes dos dois lados:** vale o mais recente.
-- **Brinco lido em mais de um lote:** fica com os dados da leitura mais recente.
-- **Leituras:** cada lote do celular vira uma sessão de Entrada já finalizada, "Celular: nome do lote", com as datas em que o celular leu. Ela aparece em **Sessões anteriores**.
-- **Importar de novo não duplica nada.** A leitura é reconhecida pelo chip, pela data e pela linha original do bastão.
+**Este banco é o principal.** O celular manda o que foi feito no campo, e este programa aplica as regras dele e decide o que muda.
+
+- **Entrada, Saída e Conferência:** cada leitura passa pelas regras de `estoque.py`, na ordem em que foi feita no campo.
+- **O brinco mudou aqui depois da leitura no campo?** Vale o que está aqui. A tela fica amarela e diz quantas leituras não mudaram nada.
+- **Cada sessão do celular** aparece em **Sessões anteriores**, como "Celular: …", com as datas do campo. A sessão aberta aqui não é afetada.
+- **Informações extras:** campo vazio no celular nunca apaga o que está aqui. Com valores diferentes, vale o mais recente.
+- **Relógio do celular adiantado:** uma data no futuro conta como a hora da importação.
+- **Importar de novo não duplica nada.** A sessão é reconhecida pelo modo e pelo início.
 - **O código de verificação é conferido outra vez.** Linha que não confere é ignorada e contada no aviso.
+- **Cópia antes:** o banco é copiado para a pasta `antes_do_celular`, ao lado dele. Ficam as 10 últimas cópias.
 - **É tudo ou nada:** se der erro no meio, nada é gravado.
 
 ### Contagens
 
 - A contagem finalizada aparece em **Contagens anteriores**, com o resultado e a lista de quem faltou do dia em que foi feita. Cada animal que passou ganha a contagem no histórico.
 - O animal é achado pelo brinco ou pela marca de fogo. O número interno só desempata uma marca repetida.
-- Se a fazenda da contagem não existe aqui, nada é importado, e o aviso diz qual é.
-- A mesma contagem não entra duas vezes: é reconhecida por nome, fazenda, lote e início.
+- **Contagem começada do zero no campo:** a fazenda e os animais que o celular cadastrou são cadastrados aqui. Se um deles não puder entrar, por exemplo porque o brinco consta como vendido, só ele fica de fora.
+- Se a fazenda da contagem não existe aqui e não foi criada no campo, nada é importado, e o aviso diz qual é.
+- A mesma contagem não entra duas vezes: é reconhecida por nome e início.
 
 ## Formato dos arquivos
 
 Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
 
 ```json
-{"formato": "rebanho-para-o-celular", "versao": 2, "sha256": "0eda766d…", "conteudo": "{\"fazendas\": …}"}
+{"formato": "rebanho-para-o-celular", "versao": 3, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
 ```
 
 | Arquivo | `formato` | Conteúdo |
 |---|---|---|
-| Ida | `rebanho-para-o-celular` | `fazendas` e `animais`, de todas as situações |
-| Volta | `celular-para-o-computador` | `leituras` e `contagens`, com os `itens` de cada uma |
+| Ida | `rebanho-para-o-celular` | `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou |
+| Volta | `celular-para-o-computador` | `sessoes`, com as `leituras` de cada uma; `cadastros`, com as informações extras; `contagens`, com os `itens` |
 
 ### Verificação
 
@@ -53,7 +56,7 @@ Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
 - Quem recebe confere o formato, a versão e a conta, nesta ordem, antes de ler o conteúdo. Se algo não bater, **nada é gravado**, e o aviso pede para enviar de novo.
 - Cada leitura leva também a linha original do bastão, com o código dele (CRC-16), que é conferido outra vez aqui.
 - O conteúdo vai como texto para a conta não depender de espaços ou da ordem dos campos.
-- Arquivos das versões 0.3 a 0.6 do aplicativo não têm essa conta e são recusados, com o aviso de atualizar o aplicativo. Os dados continuam no celular.
+- Arquivos das versões 0.3 a 0.7 do aplicativo usam formatos anteriores e são recusados, com o aviso de atualizar o aplicativo. Os dados continuam no celular.
 - A conta detecta erro, e não falsificação: quem alterar o arquivo de propósito pode refazê-la.
 
 Os testes dos dois programas usam o mesmo exemplo: formato `teste`, versão 2 e conteúdo `{"nome":"São João"}` dão `0eda766d4c5dc8d2ce0b37d520dc82d2820b419c65c1559107637ba0842a7fff`.

@@ -236,14 +236,14 @@ TELAS.celular = () => {
   // a recusa toma a tela inteira, então o aviso pequeno sobra
   const levar = troca("levar", "Levar o rebanho", () => comArquivo("salvar_json", "rebanho para o celular", "", (caminho) => acao("app.levar_para_o_celular", { caminho }, { quieto: true })));
   const trazer = troca("trazer", "Trazer do celular", () => comArquivo("abrir_celular", "", "", (caminho) => acao("app.trazer_do_celular", { caminho }, { quieto: true })));
-  trazer.texto.textContent = "leituras e contagens";
+  trazer.texto.textContent = "entradas, saídas e contagens";
   return {
     el: [painel, h("div.trocas", levar, trazer)],
     atualizar(d) {
-      levar.texto.textContent = `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}, ${milhar(d.fazendas)} ${d.fazendas === 1 ? "fazenda" : "fazendas"}`;
+      levar.texto.textContent = `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}, ${milhar(d.brincos)} ${d.brincos === 1 ? "brinco" : "brincos"}`;
       trocar(ver, [d.arquivo, d.leituras, d.contagens], () => [
         d.arquivo && h("button", { onclick: () => pagina("mostrar_arquivo") }, "Mostrar o arquivo"),
-        d.leituras && h("button", { onclick: () => acao("app.abrir", { pagina: "sessoes" }) }, "Ver as leituras"),
+        d.leituras && h("button", { onclick: () => acao("app.abrir", { pagina: "sessoes" }) }, "Ver as sessões"),
         d.contagens && h("button", { onclick: () => acao("app.abrir", { pagina: "contagem" }) }, "Ver as contagens")]);
       ver.hidden = !ver.childElementCount;
       painel.mostrar(d.resposta);

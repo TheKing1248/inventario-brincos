@@ -233,11 +233,12 @@ def conferir_brinco(banco, tag):
                       "Devolva-o ao estoque (modo Entrada) antes de usar.")
 
 
-def identificar_animal(banco, fazenda_id, chip=None, visual=None, **dados):
+def identificar_animal(banco, fazenda_id, chip=None, visual=None, quando=None, **dados):
     """Cria um animal, liga os brincos a ele e dá saída neles no estoque ("aplicado"). Devolve um dict
     com 'animal_id' e 'brincos' ([(tag, 'estoque' ou 'novo')]), que serve para desfazer.
 
-    É preciso pelo menos uma identificação: chip, brinco numerado ou marca de fogo."""
+    É preciso pelo menos uma identificação: chip, brinco numerado ou marca de fogo.
+    `quando` é a data em que isso aconteceu no campo; sem ela, agora."""
     campos = {k: " ".join(str(dados.get(k) or "").split()) for k in CAMPOS_ANIMAL}
     campos = conferir_perfil(campos)
     if fazenda(banco, fazenda_id) is None:
@@ -251,7 +252,7 @@ def identificar_animal(banco, fazenda_id, chip=None, visual=None, **dados):
         raise ErroRebanho("Informe pelo menos uma identificação: chip, brinco numerado ou marca de fogo.")
     conferir_marca(banco, campos["marca_fogo"])
     origens = [(t, conferir_brinco(banco, t)) for t in tags]
-    quando = agora()
+    quando = quando or agora()
     with banco.transacao():
         colunas = ", ".join(campos)
         animal_id = banco.con.execute(

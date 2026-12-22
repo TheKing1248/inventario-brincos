@@ -36,18 +36,20 @@ class Celular(Pagina):
 
     def dados(self):
         return {"resposta": self.resposta, "arquivo": bool(self.arquivo), "leituras": self.leituras,
-                "contagens": self.contagens, "animais": R.contar(self.db)[1], "fazendas": len(R.listar_fazendas(self.db))}
+                "contagens": self.contagens, "animais": R.contar(self.db)[1], "brincos": self.db.contagens()[0]}
 
     def levar(self, caminho):
         self.ao_abrir()
         try:
-            n = celular.exportar_rebanho(self.db, caminho)
+            animais, brincos = celular.exportar_rebanho(self.db, caminho)
         except Exception as e:
             log.exception("Falha ao gravar o arquivo para o celular %s", caminho)
             self._recusar("O arquivo não foi gravado", "Não deu certo", "Escolha outra pasta e tente de novo.", e)
         self.arquivo = caminho
-        self._responder(textos.OK, "Arquivo pronto", textos.plural(n, "animal", "animais"),
-                        "Envie-o ao celular. Lá, toque em Receber do computador.")
+        partes = [textos.plural(animais, "animal", "animais"), textos.plural(brincos, "brinco", "brincos")]
+        titulo, resto = partes if animais else partes[::-1]
+        self._responder(textos.OK, "Arquivo pronto", titulo,
+                        f"E mais {resto}. Envie-o ao celular. Lá, toque em Receber do computador.")
 
     def trazer(self, caminho):
         self.ao_abrir()
@@ -57,13 +59,19 @@ class Celular(Pagina):
             log.exception("Falha ao importar do celular %s", caminho)
             texto = str(e) if isinstance(e, celular.ErroCelular) else "Não foi possível ler o arquivo. Nada foi importado."
             self._recusar("O arquivo não entrou", "Corrompido" if texto == celular.CORROMPIDO else "Arquivo recusado", texto, e)
-        self.leituras, self.contagens = r["brincos"] > 0, r["contagens"] > 0
+        self.leituras, self.contagens = r["sessoes"] > 0, r["contagens"] > 0
         partes = [textos.plural(r["brincos"], "brinco", "brincos")] if r["brincos"] else []
         if r["contagens"]:
             partes.append(textos.plural(r["contagens"], "contagem", "contagens"))
         titulo = partes[0] if partes else "Nada de novo"
         detalhe = f"E mais {partes[1]}." if len(partes) > 1 else ""
-        if r["ignoradas"]:
+        if r["animais"]:
+            novos = textos.plural(r["animais"], "animal cadastrado", "animais cadastrados")
+            detalhe = f"{detalhe} {novos} agora.".strip()
+        if r["sem_efeito"]:
+            leituras = textos.plural(r["sem_efeito"], "leitura não mudou", "leituras não mudaram")
+            self._responder(textos.REPETIDO, f"{leituras} o que está aqui", titulo, detalhe)
+        elif r["ignoradas"]:
             self._responder(textos.REPETIDO, f"{textos.plural(r['ignoradas'], 'linha ficou', 'linhas ficaram')} de fora, com erro",
                             titulo, detalhe)
         else:
