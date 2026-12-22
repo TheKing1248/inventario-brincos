@@ -241,10 +241,11 @@ TELAS.celular = () => {
     el: [painel, h("div.trocas", levar, trazer)],
     atualizar(d) {
       levar.texto.textContent = `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}, ${milhar(d.brincos)} ${d.brincos === 1 ? "brinco" : "brincos"}`;
-      trocar(ver, [d.arquivo, d.leituras, d.contagens], () => [
+      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos], () => [
         d.arquivo && h("button", { onclick: () => pagina("mostrar_arquivo") }, "Mostrar o arquivo"),
         d.leituras && h("button", { onclick: () => acao("app.abrir", { pagina: "sessoes" }) }, "Ver as sessões"),
-        d.contagens && h("button", { onclick: () => acao("app.abrir", { pagina: "contagem" }) }, "Ver as contagens")]);
+        d.contagens && h("button", { onclick: () => acao("app.abrir", { pagina: "contagem" }) }, "Ver as contagens"),
+        d.manejos && h("button", { onclick: async () => { await acao("app.abrir", { pagina: "manejo" }); pagina("anteriores"); } }, "Ver os manejos")]);
       ver.hidden = !ver.childElementCount;
       painel.mostrar(d.resposta);
     },

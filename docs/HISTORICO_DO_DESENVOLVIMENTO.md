@@ -581,3 +581,19 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 185 testes (1 pulado), em Linux, e as telas clicadas em Chromium, em 1180×752 e 1000×632, do D0 à exportação.
 
 **Falta conferir:** no Mac, com o bastão de verdade.
+
+## 42. Receber manejos e perfis do celular (22/12/2026)
+
+**Pedido:** os dois programas registrarem os manejos, e o computador continuar como o principal.
+
+**O que mudou:** os arquivos trocados passaram à versão 4. A ida leva as IATFs em andamento, o histórico de cada animal e o que já foi digitado; a volta traz manejos e perfis. As regras ficam em `celular_manejo.py`. Nenhuma tabela mudou.
+
+**Decisões:**
+- cada manejo tem uma chave própria, em vez de ser reconhecido por nome e hora;
+- o arquivo de volta da versão 3 continua aceito, porque a 4 só acrescentou campos;
+- quem já passou na etapa da IATF não passa de novo, venha de onde vier;
+- o sistema de destino é o Fertili 360, confirmado pelo Athos. A planilha no formato dele espera um exemplo exportado de lá.
+
+**Como foi conferido:** 203 testes (1 pulado), em Linux.
+
+**Falta conferir:** com o aplicativo, que ainda não tem a tela de manejo.

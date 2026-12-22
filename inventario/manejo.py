@@ -144,7 +144,7 @@ def itens(banco, manejo_id):
             WHERE i.manejo_id=? ORDER BY i.id DESC""", (manejo_id,)).fetchall()
 
 
-def _na_etapa(banco, iatf_id, dia):
+def na_etapa(banco, iatf_id, dia):
     """{animal_id: data} de quem já passou numa etapa, somando todos os manejos dela."""
     return dict(banco.con.execute(
         """SELECT i.animal_id, MIN(m.data) FROM manejo_animais i JOIN manejos m ON m.id=i.manejo_id
@@ -156,18 +156,18 @@ def faltando(banco, manejo_id):
     m = manejo(banco, manejo_id)
     if m["tipo"] != IATF or not m["dia"]:
         return []
-    feitos = _na_etapa(banco, m["iatf_id"], m["dia"])
-    animais = (R.animal(banco, i) for i in _na_etapa(banco, m["iatf_id"], 0) if i not in feitos)
+    feitos = na_etapa(banco, m["iatf_id"], m["dia"])
+    animais = (R.animal(banco, i) for i in na_etapa(banco, m["iatf_id"], 0) if i not in feitos)
     return [a for a in animais if a["situacao"] == "rebanho"]
 
 
 def etapas(banco, iatf_id):
     """[{dia, prevista, feita, animais, esperados}] do protocolo; 'feita' é a data real ('' = ainda não)."""
     p = protocolo(banco, iatf_id)
-    no_d0 = _na_etapa(banco, iatf_id, 0)
+    no_d0 = na_etapa(banco, iatf_id, 0)
     lista = []
     for dia in dias_de(p):
-        feitos = _na_etapa(banco, iatf_id, dia)
+        feitos = na_etapa(banco, iatf_id, dia)
         lista.append({"dia": dia, "prevista": data_prevista(p, dia), "feita": min(feitos.values(), default=""),
                       "animais": len(feitos), "esperados": len(no_d0)})
     return lista
@@ -261,12 +261,13 @@ def finalizar(banco, manejo_id):
             if m["tipo"] == IATF and m["dia"] == dias_de(protocolo(banco, m["iatf_id"]))[-1] and not faltando(banco, manejo_id):
                 encerrar_iatf(banco, m["iatf_id"])
         else:
-            _apagar_vazio(banco, m)
+            apagar_vazio(banco, m)
     log.info("Manejo %s finalizado com %d animal(is)", manejo_id, m["animais"])
     return m["animais"]
 
 
-def _apagar_vazio(banco, m):
+def apagar_vazio(banco, m):
+    """Apaga um manejo sem nenhum animal, e a IATF se ela ficou sem etapas."""
     banco.con.execute("DELETE FROM manejos WHERE id=?", (m["id"],))
     if m["iatf_id"]:
         banco.con.execute("DELETE FROM iatf WHERE id=? AND id NOT IN (SELECT iatf_id FROM manejos WHERE iatf_id "
@@ -298,9 +299,9 @@ def registrar_animal(banco, manejo_id, animal, tag="", perfil_novo=""):
     if m["tipo"] == IATF:
         if animal["sexo"] == "M":
             raise ErroManejo(f"O animal nº {animal['id']} é macho. IATF é só para fêmea.")
-        if animal["id"] in _na_etapa(banco, m["iatf_id"], m["dia"]):
+        if animal["id"] in na_etapa(banco, m["iatf_id"], m["dia"]):
             return JA_FEITO, None
-        if m["dia"] and animal["id"] not in _na_etapa(banco, m["iatf_id"], 0):
+        if m["dia"] and animal["id"] not in na_etapa(banco, m["iatf_id"], 0):
             resposta = FORA_DO_D0
     elif banco.con.execute("SELECT 1 FROM manejo_animais WHERE manejo_id=? AND animal_id=?",
                            (manejo_id, animal["id"])).fetchone():
@@ -308,15 +309,20 @@ def registrar_animal(banco, manejo_id, animal, tag="", perfil_novo=""):
     quando = agora()
     if m["data"] != quando[:10]:                    # lançado depois: vale o dia em que foi feito
         quando = f"{m['data']} 12:00:00"
+    return resposta, gravar_animal(banco, m, animal["id"], tag, quando, perfil_novo)
+
+
+def gravar_animal(banco, m, animal_id, tag, quando, perfil_novo=""):
+    """Grava, sem conferir nada, que o animal passou no manejo, com o evento na linha do tempo. Devolve o id."""
     with banco.transacao():
         evento_id = banco.con.execute(
             "INSERT INTO eventos_animal (animal_id, data, tipo, descricao, manejo_id, criado_em) VALUES (?,?,?,?,?,?)",
-            (animal["id"], quando, R.MANEJO, descrever(m), manejo_id, agora())).lastrowid
+            (animal_id, quando, R.MANEJO, descrever(m), m["id"], agora())).lastrowid
         item_id = banco.con.execute(
             "INSERT INTO manejo_animais (manejo_id, animal_id, tag, feito_em, perfil_novo, evento_id) VALUES (?,?,?,?,?,?)",
-            (manejo_id, animal["id"], tag, quando, perfil_novo, evento_id)).lastrowid
-    log.info("Manejo %s: animal %s, %s", manejo_id, animal["id"], resposta)
-    return resposta, item_id
+            (m["id"], animal_id, tag, quando, perfil_novo, evento_id)).lastrowid
+    log.info("Manejo %s: animal %s", m["id"], animal_id)
+    return item_id
 
 
 def registrar_chip(banco, manejo_id, tag):
@@ -347,6 +353,6 @@ def desfazer(banco, item_id):
             R.desfazer_identificacao(banco, {"animal_id": i["animal_id"], "brincos": [(i["tag"], i["perfil_novo"])]})
         m = manejo(banco, i["manejo_id"])
         if m["fim"] and not m["animais"]:
-            _apagar_vazio(banco, m)
+            apagar_vazio(banco, m)
     log.info("Manejo %s: animal %s desfeito%s", i["manejo_id"], i["animal_id"], ", com o perfil" if some else "")
     return some

@@ -23,7 +23,7 @@ class Celular(Pagina):
 
     def ao_abrir(self):
         self.arquivo = None             # o último arquivo gravado para o celular
-        self.leituras = self.contagens = False      # o que acabou de chegar, para oferecer "Ver"
+        self.leituras = self.contagens = self.manejos = False      # o que acabou de chegar, para oferecer "Ver"
         self._responder(textos.ESPERA, "", "Celular")
 
     def banco_trocado(self):
@@ -36,7 +36,7 @@ class Celular(Pagina):
 
     def dados(self):
         return {"resposta": self.resposta, "arquivo": bool(self.arquivo), "leituras": self.leituras,
-                "contagens": self.contagens, "animais": R.contar(self.db)[1], "brincos": self.db.contagens()[0]}
+                "contagens": self.contagens, "manejos": self.manejos, "animais": R.contar(self.db)[1], "brincos": self.db.contagens()[0]}
 
     def levar(self, caminho):
         self.ao_abrir()
@@ -59,12 +59,16 @@ class Celular(Pagina):
             log.exception("Falha ao importar do celular %s", caminho)
             texto = str(e) if isinstance(e, celular.ErroCelular) else "Não foi possível ler o arquivo. Nada foi importado."
             self._recusar("O arquivo não entrou", "Corrompido" if texto == celular.CORROMPIDO else "Arquivo recusado", texto, e)
-        self.leituras, self.contagens = r["sessoes"] > 0, r["contagens"] > 0
+        self.leituras, self.contagens, self.manejos = r["sessoes"] > 0, r["contagens"] > 0, r["manejos"] > 0
         partes = [textos.plural(r["brincos"], "brinco", "brincos")] if r["brincos"] else []
         if r["contagens"]:
             partes.append(textos.plural(r["contagens"], "contagem", "contagens"))
+        if r["manejos"]:
+            partes.append(textos.plural(r["manejos"], "manejo", "manejos"))
+        if r["perfis"]:
+            partes.append(textos.plural(r["perfis"], "perfil completado", "perfis completados"))
         titulo = partes[0] if partes else "Nada de novo"
-        detalhe = f"E mais {partes[1]}." if len(partes) > 1 else ""
+        detalhe = f"E mais {', '.join(partes[1:])}." if len(partes) > 1 else ""
         if r["animais"]:
             novos = textos.plural(r["animais"], "animal cadastrado", "animais cadastrados")
             detalhe = f"{detalhe} {novos} agora.".strip()

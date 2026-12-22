@@ -53,7 +53,7 @@ Cada etapa é lançada no dia em que é feita. Depois do D0, a IATF aparece na t
 | `manejos` | tipo, produto, dose, motivo, observação, data; na IATF, qual protocolo e qual etapa |
 | `manejo_animais` | os animais de cada manejo, com o evento na linha do tempo |
 
-`iatf` e `manejos` têm uma `chave` própria, igual em qualquer aparelho, para a futura troca com o celular. A verificação de integridade confere se cada manejo está na linha do tempo do animal.
+`iatf` e `manejos` têm uma `chave` própria, igual em qualquer aparelho, para a troca com o celular. A verificação de integridade confere se cada manejo está na linha do tempo do animal.
 
 **Atualização.** Um banco da versão anterior ganha as três tabelas ao ser aberto; nenhuma tabela existente muda. Antes, uma cópia fica ao lado: `inventario.db.antes-do-manejo`.
 
@@ -68,9 +68,11 @@ Em **Animais → ••• → Exportar perfis e manejos…** sai um `.zip`:
 | `iatf.csv` | uma linha por animal e IATF, com a data de cada etapa em colunas |
 | `SHA256SUMS.txt` | código de verificação de cada planilha |
 
-As planilhas se ligam pela coluna `animal` e trazem também chip, brinco e marca de fogo. O pacote é relido e conferido ao salvar. O sistema web de destino ainda não foi definido: quando for, as colunas podem ser ajustadas ao que ele aceita, em `inventario/exportacao.py`.
+As planilhas se ligam pela coluna `animal` e trazem também chip, brinco e marca de fogo. O pacote é relido e conferido ao salvar. 
+**Fertili 360.** É o sistema de destino. Pelo [guia dele](https://fertili.com.br/docs/importar-rebanho), ele importa por planilha os bovinos (número de controle, categoria, raça, sexo, datas) e manejos antigos, como pesagem, diagnóstico e inseminação, nesta ordem: áreas, lotes, bovinos, manejos. O **número de controle** liga tudo. As colunas exatas só aparecem dentro do sistema, então a planilha no formato dele depende de um exemplo exportado de lá. O guia não cita remédios nem as etapas D0 e D8.
 
 ## 6. O que ainda não existe
 
-- Lançar manejo no celular.
+- Lançar manejo no celular. Este programa já recebe os manejos dele ([formato](INTEGRACAO_COM_O_CELULAR.md)); falta a tela no aplicativo.
+- Planilha no formato do Fertili 360.
 - Diagnóstico de gestação, pesagem e carência do remédio.

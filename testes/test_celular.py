@@ -32,10 +32,10 @@ def cadastro(tag, alterado="2026-12-20 09:00:00", **campos):
     return {"tag": tag, "alterado_em": alterado, **campos}
 
 
-def gravar(caminho, contagens=(), sessoes=(), cadastros=(), **mudancas):
+def gravar(caminho, contagens=(), sessoes=(), cadastros=(), extra=None, **mudancas):
     """Um arquivo como o do aplicativo. `mudancas` troca campos do envelope depois da conta."""
     envelope = celular.embalar(celular.FORMATO_VOLTA, {
-        "sessoes": list(sessoes), "cadastros": list(cadastros), "contagens": list(contagens)})
+        "sessoes": list(sessoes), "cadastros": list(cadastros), "contagens": list(contagens), **(extra or {})})
     with open(caminho, "w", encoding="utf-8") as f:
         json.dump({**envelope, **mudancas}, f, ensure_ascii=False)
     return caminho
@@ -71,7 +71,8 @@ class TestSessoesDoCelular(unittest.TestCase):
         self.no_estoque(self.B, "removido", self.ANTES)
         r = self.importar(sessao("entrada", linha(self.A, lote="L1", local="Curral"), linha(self.B, "08:05:00"),
                                  linha(self.NUMERADO, "08:06:00"), nome="Compra"))
-        self.assertEqual(r, {"brincos": 3, "sessoes": 1, "contagens": 0, "animais": 0, "sem_efeito": 0, "ignoradas": 0})
+        self.assertEqual(r, {"brincos": 3, "sessoes": 1, "contagens": 0, "animais": 0, "manejos": 0,
+                             "perfis": 0, "sem_efeito": 0, "ignoradas": 0})
         self.assertEqual(self.resultados(), ["adicionado", "readicionado", "adicionado"])
         a = self.db.brinco(self.A)
         self.assertEqual((a["status"], a["lote"], a["local"], a["atualizado_em"]), ("ativo", "L1", "Curral", "2026-12-20 08:00:00"))
@@ -375,7 +376,7 @@ class TestRebanhoNoCelular(ComPrograma):
         for caminho, frase in ((ida, "vai para o celular"), (cortado, "incompleto")):
             with self.subTest(frase), self.assertRaisesRegex(ValueError, frase):
                 self.pedir("app.trazer_do_celular", caminho=caminho)
-        for versao, frase in ((celular.VERSAO - 1, "versão antiga"), (celular.VERSAO + 1, "mais novo")):
+        for versao, frase in ((celular.ACEITAS[0] - 1, "versão antiga"), (celular.VERSAO + 1, "mais novo")):
             with self.subTest(frase), self.assertRaisesRegex(ValueError, frase):
                 self.trazer(versao=versao)
 
