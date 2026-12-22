@@ -210,6 +210,51 @@ JANELAS.animais_do_manejo = (d, j) => {
   } };
 };
 
+JANELAS.confronto = (d, j) => {
+  const conta = h("p"), abas = trilho([], null, (lista) => j("ver", { lista })), guardar = h("button.botao.forte", { onclick: () => j("guardar") });
+  const fazenda = h("select", { "aria-label": "Fazenda da lista", onchange: () => j("fazenda", { fazenda_id: Number(fazenda.value) || null }) });
+  const tabela = criarTabela({ vazio: () => "Nada aqui.", aoAbrir: (id) => j("ficha", { linha: id }) });
+  return { classe: "largo", el: [h("h2", "Comparar com o Fertili"), conta, h("div", { style: "margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap" }, abas, fazenda), h("div.miolo.cheio", tabela), h("div.botoes", guardar)], atualizar(novo) {
+    d = novo;
+    conta.textContent = `${d.no_fertili} ${d.no_fertili === 1 ? "animal" : "animais"} em ${d.arquivo}`;
+    abas.mudar(d.listas.map(([k, nome, n]) => [k, `${nome}  ${n}`]), d.lista);
+    fazenda.hidden = d.fazendas.length < 2;
+    trocar(fazenda, d.fazendas, () => [h("option", { value: "" }, "Todas as fazendas"), d.fazendas.map((f) => h("option", { value: String(f.id) }, f.nome))]);
+    fazenda.value = String(d.fazenda_id ?? "");
+    guardar.hidden = !d.a_guardar;
+    guardar.textContent = d.a_guardar === 1 ? "Guardar 1 número do Fertili" : `Guardar ${d.a_guardar} números do Fertili`;
+    tabela.atualizar(d.tabela);
+  } };
+};
+
+/** Copia na hora do clique: depois de uma espera, o sistema não deixa mais. */
+function copiar(texto) {
+  const area = h("textarea", { style: "position:fixed;opacity:0" });
+  area.value = texto;
+  document.body.append(area);
+  area.select();
+  const deu = document.execCommand("copy");
+  area.remove();
+  return deu;
+}
+
+JANELAS.lancar_fertili = (d, j) => {
+  const abas = trilho([], null, (lista) => j("ver", { lista }));
+  const tabela = criarTabela({ vazio: () => d.lista === "pendentes" ? "Nada a lançar." : "Nada lançado ainda.", aoAbrir: (id, l, linha) => {
+    const [, manejo, tela, animais] = l.valores, texto = d.colar[id];
+    abrirMenu(linha, d.lista === "pendentes" ? [
+      texto && ["Copiar para o Fertili", () => copiar(texto) ? avisar(`Copiado. No Fertili, cole em Importar ${tela} e salve.`, "ok") : avisar("Não deu para copiar. Use Salvar planilha.", "erro")],
+      texto && ["Salvar planilha…", () => comArquivo("salvar_csv", `Fertili ${tela}`, "", (caminho) => j("planilha", { manejo_id: id, caminho }))],
+      animais > 0 && ["Já lancei no Fertili", () => j("marcar", { manejo_id: id })], "-", ["Ver os animais", () => j("animais", { manejo_id: id })]]
+      : [["Ainda não lancei", () => j("marcar", { manejo_id: id, lancado: false })], ["Ver os animais", () => j("animais", { manejo_id: id })]]);
+  } });
+  return { classe: "largo", el: [h("h2", "Lançar no Fertili"), h("div", { style: "margin-top:16px" }, abas), h("div.miolo.cheio", tabela)], atualizar(novo) {
+    d = novo;
+    abas.mudar(d.listas.map(([k, nome, n]) => [k, `${nome}  ${n}`]), d.lista);
+    tabela.atualizar(d.tabela);
+  } };
+};
+
 JANELAS.lista_contagem = (d, j) => {
   const titulo = h("h2"), abas = trilho([], null, (lista) => j("ver", { lista })), trazer = h("button.botao.forte", { onclick: async () => {
     if (await confirmar("Trazer os de fora para cá?", `${d.de_fora} ${d.de_fora === 1 ? "animal consta" : "animais constam"} em outra fazenda ou outro lote. Passam a constar em ${d.onde}, e a mudança fica no histórico de cada um.`, "Trazer")) j("trazer");

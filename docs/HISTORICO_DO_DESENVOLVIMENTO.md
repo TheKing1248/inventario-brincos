@@ -630,3 +630,15 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 218 testes (1 pulado), em Linux, e as telas novas em Chromium, em 1180×752 e 1000×632.
 
 **Falta:** pesagem, diagnóstico de gestação, as planilhas no formato do Fertili e o confronto.
+
+## 45. Confronto e lançamentos do Fertili, pesagem e diagnóstico
+
+**Pedido:** que o programa seja o controle: confrontar com o Fertili e preparar os lançamentos. O teste de colagem com um animal foi cancelado pelo usuário; nada foi gravado no Fertili.
+
+**O que mudou**
+- **Comparar com o Fertili** (`inventario/fertili.py`): lê a lista de Bovinos exportada em CSV e mostra o que não bate. Liga pelo chip e só usa o número quando ele não se repete.
+- **Lançar no Fertili:** cada manejo vira um bloco com as colunas da tela de importação de lá, pronto para copiar. O que já foi lançado fica marcado.
+- **Pesagem** e **Diagnóstico** de gestação: a tela pede o valor depois de cada leitura e só grava com ele.
+- Colunas novas em `manejo_animais`: `valor` e `fertili_em`.
+
+**Como foi conferido:** 233 testes (1 pulado), em Linux, e as telas em Chromium, em 1000×632, com dados inventados. **Não conferido:** a colagem no Fertili, um arquivo exportado de verdade, a cópia no Mac e o bastão.

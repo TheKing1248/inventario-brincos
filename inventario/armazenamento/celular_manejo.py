@@ -35,7 +35,7 @@ def exportar(banco):
              for p in M.protocolos(banco)]
     historico = {}
     for animal_id, in banco.con.execute("SELECT DISTINCT animal_id FROM manejo_animais"):
-        historico[str(animal_id)] = [{"data": m["data"], "texto": M.descrever(m)}
+        historico[str(animal_id)] = [{"data": m["data"], "texto": M.descrever(m, m["valor"])}
                                      for m in M.do_animal(banco, animal_id)[:HISTORICO]]
     return {"iatfs": iatfs, "manejos_do_animal": historico,
             "manejos_recebidos": [r[0] for r in banco.con.execute("SELECT chave FROM manejos")],
@@ -128,22 +128,30 @@ def _importar_animal(banco, manejo, item, vistos, total):
         total["ignoradas"] += 1
         log.warning("Manejo do celular, animal ignorado: %r", item)
         return
+    valor = ""
+    if manejo["tipo"] in M.COM_VALOR:
+        try:
+            valor = M.ler_valor(manejo["tipo"], item.get("valor"))
+        except M.ErroManejo:
+            total["ignoradas"] += 1
+            log.warning("Manejo do celular, animal sem o peso ou o resultado: %r", item)
+            return
     quando, perfil_novo = celular._ate_agora(item["feito_em"]), ""
     if quando[:10] != manejo["data"]:               # lançado depois: vale o dia em que foi feito
         quando = f"{manejo['data']} 12:00:00"
-    iatf = manejo["tipo"] == M.IATF
+    so_femea = manejo["tipo"] in M.SO_FEMEA
     try:
         animal_id = celular._achar_animal(banco, chip, visual, marca, item.get("animal"))
         if animal_id is None:
             feito = R.identificar_animal(
                 banco, manejo["fazenda_id"], chip=chip or None, visual=visual or None, marca_fogo=marca,
-                categoria=manejo["categoria"], sexo="F" if iatf else "", quando=celular._ate_agora(item["feito_em"]))
+                categoria=manejo["categoria"], sexo="F" if so_femea else "", quando=celular._ate_agora(item["feito_em"]))
             animal_id = feito["animal_id"]
             total["animais"] += 1
             # para "Tirar deste manejo" poder tirar também o perfil, só quando ele tem um brinco e mais nada
             perfil_novo = feito["brincos"][0][1] if chip and not visual and not marca else ""
-        if iatf and R.animal(banco, animal_id)["sexo"] == "M":
-            raise R.ErroRebanho("IATF em animal que consta como macho")
+        if so_femea and R.animal(banco, animal_id)["sexo"] == "M":
+            raise R.ErroRebanho("Manejo de fêmea em animal que consta como macho")
     except R.ErroRebanho as e:                      # por exemplo, um brinco que aqui consta como vendido
         total["sem_efeito"] += 1
         log.warning("Manejo do celular, animal de fora (%s): %r", e, item)
@@ -152,7 +160,7 @@ def _importar_animal(banco, manejo, item, vistos, total):
         total["sem_efeito"] += 1
         return
     vistos.add(animal_id)
-    M.gravar_animal(banco, manejo, animal_id, chip or visual, quando, perfil_novo)
+    M.gravar_animal(banco, manejo, animal_id, chip or visual, quando, perfil_novo, valor)
 
 
 def _importar_perfil(banco, p, total):

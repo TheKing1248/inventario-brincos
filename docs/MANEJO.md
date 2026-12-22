@@ -14,6 +14,8 @@ O brinco com chip, o brinco numerado e a marca de fogo apontam para **um animal 
 | **Remédio** | o remédio. Dose e motivo são opcionais |
 | **Vacina** | a vacina. Dose é opcional |
 | **Cura** | o que foi curado: umbigo, bicheira, casco. Produto é opcional |
+| **Pesagem** | nada no começo. Depois de cada animal, o peso em kg |
+| **Diagnóstico** | nada no começo. Depois de cada animal, **Prenha** ou **Vazia** |
 | **Outro** | o nome: castração, desmama |
 
 2. **Passe o bastão** nos animais. Cada um é gravado na hora. Sem chip, digite o número do brinco ou a marca de fogo.
@@ -25,6 +27,7 @@ O brinco com chip, o brinco numerado e a marca de fogo apontam para **um animal 
 | Amarelo | já tinha passado e nada mudou; ou foi gravado, mas não passou no D0 da IATF |
 | Vermelho | não gravado, com o motivo |
 
+- **Pesagem e diagnóstico:** o animal só é gravado depois da resposta. Ler outro antes disso deixa o anterior sem gravar, e a tela avisa. **Pular** desiste do animal que está na tela.
 - **Data anterior:** mude a data para lançar o que já foi feito. Data futura é recusada.
 - **Engano:** `Cmd+Z` tira o último animal. Para tirar outro, clique nele.
 - **Continuar depois:** **••• → Manejos feitos**, clique no manejo e em **Continuar este manejo**. Se o programa fechar no meio, ele continua de onde parou.
@@ -35,7 +38,7 @@ Cada etapa é lançada no dia em que é feita. Depois do D0, a IATF aparece na t
 
 - O placar mostra quantos passaram e quantos eram esperados. **Faltando** abre a lista de quem passou no D0 e ainda não passou nesta etapa.
 - A mesma etapa pode ser feita em mais de um dia: a conta soma tudo.
-- Animal cadastrado como macho é recusado.
+- Animal cadastrado como macho é recusado, aqui e no diagnóstico.
 - A IATF sai da tela quando a última etapa fica completa, ou em **Encerrar esta IATF**. Os dados continuam no perfil.
 
 ## 3. Categoria, sexo e idade
@@ -51,7 +54,7 @@ Cada etapa é lançada no dia em que é feita. Depois do D0, a IATF aparece na t
 |---|---|
 | `iatf` | nome, dias das etapas, data do D0, quando foi encerrada |
 | `manejos` | tipo, produto, dose, motivo, sêmen, inseminador, observação, data; na IATF, qual protocolo e qual etapa |
-| `manejo_animais` | os animais de cada manejo, com o evento na linha do tempo |
+| `manejo_animais` | os animais de cada manejo, com o evento na linha do tempo; o peso ou o resultado (`valor`) e quando foi lançado no Fertili (`fertili_em`) |
 
 `iatf` e `manejos` têm uma `chave` própria, igual em qualquer aparelho, para a troca com o celular. A verificação de integridade confere se cada manejo está na linha do tempo do animal.
 
@@ -86,8 +89,25 @@ As planilhas se ligam pela coluna `animal` e trazem também chip, brinco e marca
 - A ligação entre as etapas da IATF e essas telas é uma interpretação: lá não existe lançamento com o nome IATF.
 - A **categoria** não tem coluna na importação.
 - O **número de controle** de lá pode ser diferente da marca de fogo. Por isso o perfil tem o campo **Número no Fertili**.
-- De lá saem CSV e Excel dos bovinos e dos manejos, que servirão para confrontar os dois sistemas.
-- Falta testar se a coluna Animal aceita o chip, e os formatos de data e de sexo.
+- O programa **não acessa** o Fertili. Quem exporta, cola e salva lá é o usuário.
+
+**Comparar.** No Fertili, exporte a lista de Bovinos em `.csv`. Aqui, em **Animais → ••• → Comparar com o Fertili…**, escolha o arquivo. Se ele for de uma fazenda só, escolha a fazenda na janela.
+
+| Lista | O que mostra |
+|---|---|
+| Diferentes | sexo, nascimento, chip ou número que não batem |
+| Só no Fertili | está lá e não está aqui |
+| Só aqui | está aqui e não está lá |
+| Repetidos | o mesmo número, ou o mesmo chip, em mais de um animal de lá |
+
+A ligação é pelo chip. Sem ele, vale o número, desde que não se repita. Nada muda sozinho: **Guardar números do Fertili** põe no perfil o número de lá, só em quem ainda não tem. Lote e peso não são comparados.
+
+**Lançar.** Em **Manejo → ••• → Lançar no Fertili…** ficam os manejos finalizados que faltam lançar. Clique em um e em **Copiar para o Fertili**; lá, abra a tela de importação indicada, cole e salve. A grade abre com 50 linhas: para mais animais, acrescente linhas antes. Depois, **Já lancei no Fertili** tira os animais da lista, para não lançar duas vezes. **Salvar planilha…** guarda o mesmo bloco em arquivo.
+
+- Animal sem número do Fertili, ou com número repetido, fica fora do bloco e continua a lançar.
+- "Lançar à mão": não há tela de importação para esse manejo.
+- **Remédio, vacina e cura:** o nome tem de ser igual ao procedimento cadastrado lá.
+- **Não conferido no Fertili:** a colagem em si, os formatos de data e de resultado, e o arquivo exportado de verdade. As colunas foram copiadas das telas de lá.
 
 ## 6. O que ainda não existe
 

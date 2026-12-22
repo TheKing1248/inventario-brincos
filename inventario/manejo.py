@@ -8,7 +8,11 @@ gravado na hora (manejo_animais) e ganha um evento na linha do tempo dele.
     remedio   remédio, com produto, dose e motivo
     vacina    vacina, com produto e dose
     cura      o que foi curado (umbigo, bicheira, casco) e, se houver, o produto
+    pesagem   o peso de cada animal, em kg
+    diagnostico  diagnóstico de gestação: prenha ou vazia
     outro     qualquer outro, com o nome que se quiser
+
+Na pesagem e no diagnóstico, cada animal tem um valor, informado depois de passar o bastão.
 
 O número do brinco, o chip e a marca de fogo apontam para um animal só: o perfil. Um chip lido que
 ainda não está em nenhum animal cria o perfil na hora, na fazenda do manejo, para o curral não parar.
@@ -28,7 +32,12 @@ from inventario.armazenamento.banco import agora
 log = logging.getLogger("inventario.rebanho")
 
 IATF, REMEDIO, VACINA, CURA, OUTRO = "iatf", "remedio", "vacina", "cura", "outro"
-TIPOS = {IATF: "IATF", REMEDIO: "Remédio", VACINA: "Vacina", CURA: "Cura", OUTRO: "Outro"}
+PESAGEM, DIAGNOSTICO = "pesagem", "diagnostico"
+COM_VALOR = (PESAGEM, DIAGNOSTICO)          # cada animal tem o seu valor
+PRENHA, VAZIA = "Prenha", "Vazia"
+SO_FEMEA = (IATF, DIAGNOSTICO)
+TIPOS = {IATF: "IATF", REMEDIO: "Remédio", VACINA: "Vacina", CURA: "Cura", PESAGEM: "Pesagem",
+         DIAGNOSTICO: "Diagnóstico", OUTRO: "Outro"}
 OBRIGATORIO = {REMEDIO: ("produto", "Informe o remédio."), VACINA: ("produto", "Informe a vacina."),
                CURA: ("motivo", "Informe o que foi curado."), OUTRO: ("nome", "Informe o nome do manejo.")}
 CAMPOS = ("nome", "produto", "dose", "motivo", "semen", "inseminador", "observacao")
@@ -110,13 +119,34 @@ def titulo(m):
         return f"IATF D{m['dia']}"
     if m["tipo"] == OUTRO:
         return m["nome"]
+    if m["tipo"] in COM_VALOR:
+        return TIPOS[m["tipo"]]
     return f"{TIPOS[m['tipo']]} {m['motivo'] if m['tipo'] == CURA else m['produto']}"
 
 
-def descrever(m):
-    """O manejo por inteiro, para a linha do tempo."""
-    partes = [titulo(m), m["protocolo"] if m["tipo"] == IATF else "",
-              m["produto"] if m["tipo"] in (IATF, CURA, OUTRO) else "", m["dose"],
+def ler_valor(tipo, texto):
+    """'402,5 kg' -> '402,5'; 'p' -> 'Prenha'."""
+    texto = _limpo(texto).lower()
+    if tipo == DIAGNOSTICO:
+        valor = {"p": PRENHA, "prenha": PRENHA, "prenhe": PRENHA, "v": VAZIA, "vazia": VAZIA}.get(texto)
+        if valor is None:
+            raise ErroManejo("Responda prenha ou vazia.")
+        return valor
+    achado = re.fullmatch(r"(\d{1,4})(?:[.,](\d{1,2}))?\s*(?:kg)?", texto)
+    if not achado or not 10 <= int(achado[1]) <= 1500:
+        raise ErroManejo("Digite o peso em kg, entre 10 e 1500.")
+    decimais = (achado[2] or "").rstrip("0")
+    return str(int(achado[1])) + ("," + decimais if decimais else "")
+
+
+def valor_por_extenso(tipo, valor):
+    return f"{valor} kg" if tipo == PESAGEM and valor else valor
+
+
+def descrever(m, valor=""):
+    """O manejo por inteiro, para a linha do tempo. valor: o do animal, na pesagem e no diagnóstico."""
+    partes = [titulo(m), valor_por_extenso(m["tipo"], valor), m["protocolo"] if m["tipo"] == IATF else "",
+              m["produto"] if m["tipo"] in (IATF, CURA, OUTRO, *COM_VALOR) else "", m["dose"],
               m["motivo"] if m["tipo"] != CURA else "", f"sêmen {m['semen']}" if m["semen"] else "",
               f"inseminador {m['inseminador']}" if m["inseminador"] else "", m["observacao"]]
     return " · ".join(p for p in partes if p)
@@ -131,7 +161,7 @@ def valores_usados(banco, coluna, tipo=None):
         "ORDER BY COUNT(*) DESC, MAX(id) DESC", (tipo, tipo))]
 
 
-_ANIMAL_DO_ITEM = """a.marca_fogo, a.categoria, a.lote,
+_ANIMAL_DO_ITEM = """a.marca_fogo, a.categoria, a.lote, a.numero_fertili,
     (SELECT ab.tag FROM animal_brincos ab WHERE ab.animal_id=a.id AND ab.retirado_em IS NULL
                                             AND ab.tag NOT LIKE 'V-%' LIMIT 1) AS chip,
     (SELECT ab.tag FROM animal_brincos ab WHERE ab.animal_id=a.id AND ab.retirado_em IS NULL
@@ -183,7 +213,7 @@ def protocolos(banco, andando=True):
 def do_animal(banco, animal_id):
     """Todos os manejos de um animal, o mais recente primeiro."""
     return banco.con.execute(
-        """SELECT m.*, i.feito_em, i.tag, p.nome AS protocolo, p.chave AS iatf_chave
+        """SELECT m.*, i.feito_em, i.tag, i.valor, p.nome AS protocolo, p.chave AS iatf_chave
            FROM manejo_animais i JOIN manejos m ON m.id=i.manejo_id LEFT JOIN iatf p ON p.id=m.iatf_id
            WHERE i.animal_id=? ORDER BY m.data DESC, m.id DESC""", (animal_id,)).fetchall()
 
@@ -293,51 +323,63 @@ def reabrir(banco, manejo_id):
 
 
 # ------------------------- os animais -------------------------
-def registrar_animal(banco, manejo_id, animal, tag="", perfil_novo=""):
-    """Um animal passou no manejo. Devolve (resposta, id do item); o id é None na leitura repetida."""
-    m = _conferir_aberto(banco, manejo_id)
+def ja_passou(banco, manejo_id, animal_id):
+    return banco.con.execute("SELECT 1 FROM manejo_animais WHERE manejo_id=? AND animal_id=?",
+                             (manejo_id, animal_id)).fetchone() is not None
+
+
+def conferir_animal(m, animal):
+    """Recusa quem não pode entrar neste manejo."""
     if animal["situacao"] != "rebanho":
         raise ErroManejo(f"O animal nº {animal['id']} consta como {animal['situacao']}.")
+    if m["tipo"] in SO_FEMEA and animal["sexo"] == "M":
+        raise ErroManejo(f"O animal nº {animal['id']} é macho. {TIPOS[m['tipo']]} é só para fêmea.")
+
+
+def registrar_animal(banco, manejo_id, animal, tag="", perfil_novo="", valor=""):
+    """Um animal passou no manejo. Devolve (resposta, id do item); o id é None na leitura repetida.
+    valor: o peso ou o resultado, obrigatório na pesagem e no diagnóstico."""
+    m = _conferir_aberto(banco, manejo_id)
+    conferir_animal(m, animal)
+    valor = ler_valor(m["tipo"], valor) if m["tipo"] in COM_VALOR else ""
     resposta = PERFIL_NOVO if perfil_novo else FEITO
     if m["tipo"] == IATF:
-        if animal["sexo"] == "M":
-            raise ErroManejo(f"O animal nº {animal['id']} é macho. IATF é só para fêmea.")
         if animal["id"] in na_etapa(banco, m["iatf_id"], m["dia"]):
             return JA_FEITO, None
         if m["dia"] and animal["id"] not in na_etapa(banco, m["iatf_id"], 0):
             resposta = FORA_DO_D0
-    elif banco.con.execute("SELECT 1 FROM manejo_animais WHERE manejo_id=? AND animal_id=?",
-                           (manejo_id, animal["id"])).fetchone():
+    elif ja_passou(banco, manejo_id, animal["id"]):
         return JA_FEITO, None
     quando = agora()
     if m["data"] != quando[:10]:                    # lançado depois: vale o dia em que foi feito
         quando = f"{m['data']} 12:00:00"
-    return resposta, gravar_animal(banco, m, animal["id"], tag, quando, perfil_novo)
+    return resposta, gravar_animal(banco, m, animal["id"], tag, quando, perfil_novo, valor)
 
 
-def gravar_animal(banco, m, animal_id, tag, quando, perfil_novo=""):
+def gravar_animal(banco, m, animal_id, tag, quando, perfil_novo="", valor=""):
     """Grava, sem conferir nada, que o animal passou no manejo, com o evento na linha do tempo. Devolve o id."""
     with banco.transacao():
         evento_id = banco.con.execute(
             "INSERT INTO eventos_animal (animal_id, data, tipo, descricao, manejo_id, criado_em) VALUES (?,?,?,?,?,?)",
-            (animal_id, quando, R.MANEJO, descrever(m), m["id"], agora())).lastrowid
+            (animal_id, quando, R.MANEJO, descrever(m, valor), m["id"], agora())).lastrowid
         item_id = banco.con.execute(
-            "INSERT INTO manejo_animais (manejo_id, animal_id, tag, feito_em, perfil_novo, evento_id) VALUES (?,?,?,?,?,?)",
-            (m["id"], animal_id, tag, quando, perfil_novo, evento_id)).lastrowid
+            "INSERT INTO manejo_animais (manejo_id, animal_id, tag, feito_em, perfil_novo, evento_id, valor) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (m["id"], animal_id, tag, quando, perfil_novo, evento_id, valor)).lastrowid
     log.info("Manejo %s: animal %s", m["id"], animal_id)
     return item_id
 
 
-def registrar_chip(banco, manejo_id, tag):
+def registrar_chip(banco, manejo_id, tag, valor=""):
     """Um chip lido no manejo. Sem animal com ele, cria o perfil na fazenda do manejo."""
     m = _conferir_aberto(banco, manejo_id)
     animal = R.animal_do_brinco(banco, tag)
     if animal is not None:
-        return registrar_animal(banco, manejo_id, animal, tag)
+        return registrar_animal(banco, manejo_id, animal, tag, valor=valor)
     with banco.transacao():                         # o perfil e o manejo entram juntos, ou nenhum dos dois
         feito = R.identificar_animal(banco, m["fazenda_id"], chip=tag, categoria=m["categoria"],
-                                     sexo="F" if m["tipo"] == IATF else "")
-        return registrar_animal(banco, manejo_id, R.animal(banco, feito["animal_id"]), tag, feito["brincos"][0][1])
+                                     sexo="F" if m["tipo"] in SO_FEMEA else "")
+        return registrar_animal(banco, manejo_id, R.animal(banco, feito["animal_id"]), tag, feito["brincos"][0][1], valor)
 
 
 def desfazer(banco, item_id):

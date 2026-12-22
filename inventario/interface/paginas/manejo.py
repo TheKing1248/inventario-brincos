@@ -10,7 +10,7 @@ from inventario import idade
 from inventario import manejo as M
 from inventario import rebanho as R
 from inventario.interface import janelas, textos
-from inventario.interface.acoes import acao
+from inventario.interface.acoes import Recado, acao
 from inventario.interface.paginas import Pagina, opcoes_de_fazenda
 from inventario.interface.paginas.transferir import achar_um
 from inventario.interface.util import dia_br
@@ -24,13 +24,14 @@ class Manejo(Pagina):
         self.manejo_id = None
         self.feitos = []                    # ids gravados agora, o mais novo primeiro (para o Cmd+Z)
         self.finalizado = False             # acabou de finalizar: o painel mostra o total
+        self.esperando = None               # (chip, id do animal) lido na pesagem ou no diagnóstico, ainda sem o valor
 
     def banco_trocado(self):
-        self.manejo_id, self.finalizado = None, False
+        self.manejo_id, self.finalizado, self.esperando = None, False, None
         self.feitos.clear()
 
     def ao_abrir(self):
-        self.finalizado = False
+        self.finalizado, self.esperando = False, None
         aberto = M.aberto(self.db)
         if aberto is None:
             self.manejo_id = None
@@ -54,9 +55,10 @@ class Manejo(Pagina):
         na_etapa = m["tipo"] == M.IATF and m["dia"]
         faltam = len(M.faltando(self.db, m["id"])) if na_etapa else 0
         return {"andando": True, "titulo": M.titulo(m), "animais": m["animais"], "na_etapa": bool(na_etapa),
-                "faltando": faltam, "pode_apagar": bool(self.feitos),
+                "faltando": faltam, "pode_apagar": bool(self.feitos or self.esperando),
+                "pede": m["tipo"] if self.esperando else "",
                 "ultimos": [{"id": i["id"], "animal_id": i["animal_id"], **textos.partes_do_animal(i),
-                             "texto": i["categoria"] or "", "tom": ""} for i in M.itens(self.db, m["id"])[:ULTIMOS]]}
+                             "texto": M.valor_por_extenso(m["tipo"], i["valor"]) or i["categoria"] or "", "tom": ""} for i in M.itens(self.db, m["id"])[:ULTIMOS]]}
 
     def _iatf(self, p):
         etapas = M.etapas(self.db, p["id"])
@@ -70,7 +72,7 @@ class Manejo(Pagina):
     def iniciar(self, tipo, fazenda_id=None, **dados):
         """Um erro aparece dentro do formulário, que continua aberto."""
         self.manejo_id = M.iniciar(self.db, tipo, fazenda_id, **dados)
-        self.feitos, self.finalizado = [], False
+        self.feitos, self.finalizado, self.esperando = [], False, None
         self.app.config["rebanho_fazenda"] = fazenda_id
         self.app.config.salvar()
         self.app.aguardar(detalhe=M.descrever(M.manejo(self.db, self.manejo_id)))
@@ -82,6 +84,8 @@ class Manejo(Pagina):
         """Fecha o manejo. A tela já avisou quem falta numa etapa de IATF."""
         if self.manejo_id is None:
             return None
+        if self.esperando:
+            raise Recado("Falta responder o último animal lido.")
         nome = M.titulo(M.manejo(self.db, self.manejo_id))
         total = M.finalizar(self.db, self.manejo_id)
         self.manejo_id, self.feitos, self.finalizado = None, [], total > 0
@@ -110,7 +114,55 @@ class Manejo(Pagina):
         if self.manejo_id is None:
             self.app.mostrar_brinco(textos.ERRO, "Escolha o manejo primeiro", tag, som="erro")
             return
+        if M.manejo(self.db, self.manejo_id)["tipo"] in M.COM_VALOR:
+            self._perguntar(tag, R.animal_do_brinco(self.db, tag))
+            return
         self._registrar(lambda: M.registrar_chip(self.db, self.manejo_id, tag), tag=tag)
+
+    def _perguntar(self, tag, animal):
+        """Pesagem e diagnóstico: o animal fica na tela até vir o peso ou o resultado. Só então é gravado."""
+        m = M.manejo(self.db, self.manejo_id)
+        quem = textos.partes_do_animal(animal) if animal else textos.partes(tag)
+        sem_resposta, self.esperando = self.esperando, None
+        if animal:
+            try:
+                M.conferir_animal(m, animal)
+            except M.ErroManejo as e:
+                self.app.mostrar(textos.ERRO, "Não gravado", detalhe=str(e), som="erro", **quem)
+                return
+            if M.ja_passou(self.db, m["id"], animal["id"]):
+                cor, som, detalhe = textos.MANEJO[M.JA_FEITO]
+                self.app.mostrar(cor, M.titulo(m), detalhe=detalhe, som=som, **quem)
+                return
+        novo = (tag, animal["id"] if animal else None)
+        self.esperando = novo
+        self.app.mostrar(textos.ESPERA, textos.PERGUNTAS[m["tipo"]], som="novo",
+                         detalhe="O anterior ficou sem resposta" if sem_resposta and sem_resposta != novo else "", **quem)
+
+    @acao
+    def responder(self, valor):
+        """O peso ou o resultado do animal que está na tela. Devolve True se foi gravado."""
+        if not self.esperando:
+            return False
+        try:
+            M.ler_valor(M.manejo(self.db, self.manejo_id)["tipo"], valor)
+        except M.ErroManejo as e:
+            raise Recado(str(e)) from e
+        (tag, animal_id), self.esperando = self.esperando, None
+        if animal_id is None:
+            self._registrar(lambda: M.registrar_chip(self.db, self.manejo_id, tag, valor), tag=tag, valor=valor)
+        else:
+            animal = R.animal(self.db, animal_id)
+            self._registrar(lambda: M.registrar_animal(self.db, self.manejo_id, animal, tag, valor=valor),
+                            animal=animal, valor=valor)
+        return True
+
+    @acao
+    def pular(self):
+        """Deixa sem gravar o animal que espera o peso ou o resultado."""
+        self.esperando = None
+        self.app.esquecer_repeticao()
+        self.app.aguardar(detalhe=M.descrever(M.manejo(self.db, self.manejo_id)))
 
     @acao
     def digitar(self, texto):
@@ -125,10 +177,13 @@ class Manejo(Pagina):
         animal = achar_um(self, texto)
         if animal is None:
             return False
+        if M.manejo(self.db, self.manejo_id)["tipo"] in M.COM_VALOR:
+            self._perguntar("", animal)
+            return True
         self._registrar(lambda: M.registrar_animal(self.db, self.manejo_id, animal), animal=animal)
         return True
 
-    def _registrar(self, gravar, tag="", animal=None):
+    def _registrar(self, gravar, tag="", animal=None, valor=""):
         erro = None
         try:
             resposta, item_id = gravar()
@@ -143,11 +198,17 @@ class Manejo(Pagina):
             self.feitos.insert(0, item_id)
         cor, som, detalhe = textos.MANEJO[resposta]
         perfil = "  ·  ".join(p for p in (animal["categoria"], idade.por_extenso(animal["nascimento"])) if p)
-        self.app.mostrar(cor, M.titulo(M.manejo(self.db, self.manejo_id)), detalhe=detalhe or perfil, som=som, **quem)
+        m = M.manejo(self.db, self.manejo_id)
+        if valor:
+            valor = M.valor_por_extenso(m["tipo"], M.ler_valor(m["tipo"], valor))
+        self.app.mostrar(cor, valor or M.titulo(m), detalhe=detalhe or perfil, som=som, **quem)
 
     @acao
     def apagar(self, item_id=None):
         """Tira um animal do manejo: o indicado, ou o último lido agora."""
+        if item_id is None and self.esperando:
+            self.pular()
+            return
         if item_id is None:
             item_id = self.feitos[0] if self.feitos else None
         if item_id is None:
@@ -170,6 +231,10 @@ class Manejo(Pagina):
     @acao
     def anteriores(self):
         self.app.abrir_janela(janelas.ManejosFeitos(self.app))
+
+    @acao
+    def lancar_no_fertili(self):
+        self.app.abrir_janela(janelas.LancarNoFertili(self.app))
 
     @acao
     def ficha(self, animal_id):

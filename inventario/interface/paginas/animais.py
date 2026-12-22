@@ -1,13 +1,14 @@
 """Página "Animais": a lista do rebanho, com busca, filtro por fazenda e acesso à ficha."""
 
 import logging
+import os
 
-from inventario import exportacao
+from inventario import exportacao, fertili
 from inventario import identificacao as ID
 from inventario import rebanho as R
 from inventario.armazenamento.planilhas import exportar_csv
 from inventario.interface import janelas, textos
-from inventario.interface.acoes import acao
+from inventario.interface.acoes import Recado, acao
 from inventario.interface.paginas import Pagina, opcoes_de_fazenda, tabela
 from inventario.interface.paginas.fazendas import abrir_animal
 
@@ -59,6 +60,18 @@ class Animais(Pagina):
     @acao
     def completar(self, ids):
         self.app.abrir_janela(janelas.CompletarPerfis(self.app, ids))
+
+    @acao
+    def comparar_com_fertili(self, caminho):
+        """A lista de Bovinos exportada de lá, contra este banco. Só lê o arquivo."""
+        try:
+            de_la = fertili.ler_bovinos(caminho)
+        except fertili.ErroFertili as e:
+            raise Recado(str(e)) from e
+        except (OSError, ValueError) as e:
+            log.warning("Lista do Fertili não lida: %s", e)
+            raise Recado("Não deu para ler este arquivo.") from e
+        self.app.abrir_janela(janelas.ConfrontoComFertili(self.app, os.path.basename(caminho), de_la, self.fazenda_id))
 
     @acao
     def exportar_pacote(self, caminho):

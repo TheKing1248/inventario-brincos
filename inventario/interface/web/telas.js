@@ -427,7 +427,9 @@ TELAS.contagem = () => {
 TELAS.manejo = () => {
   const cena = palco(), ultimos = fita(), pe = h("footer.pe");
   const texto = campoDigitar("Brinco, chip ou marca", async (t) => (await pagina("digitar", { texto: t })).valor), fim = h("div.fim", { style: "display:flex;gap:10px" });
-  pe.append(texto, fim);
+  const peso = campoDigitar("Peso em kg", async (t) => (await pagina("responder", { valor: t })).valor);
+  const resultado = h("div", { style: "display:flex;gap:10px;flex:1" }, ["Prenha", "Vazia"].map((v) => h("button.botao.forte", { style: "flex:1", onclick: () => pagina("responder", { valor: v }) }, v)));
+  pe.append(texto, peso, resultado, fim);
   let d;
   async function finalizar() {
     if (d.faltando && !(await confirmar(d.faltando === 1 ? "Falta 1 animal" : `Faltam ${d.faltando} animais`, "Passaram no D0 e ainda não nesta etapa. Finalizar assim mesmo? Dá para continuar depois.", "Finalizar"))) return;
@@ -455,6 +457,8 @@ TELAS.manejo = () => {
         remedio: () => [produto("Remédio"), dose, campo("Para quê (opcional)", "motivo", "", { ...inteira, sugestoes: d.motivos })],
         vacina: () => [produto("Vacina"), dose],
         cura: () => [campo("O que foi curado", "motivo", "", { sugestoes: d.motivos, dica: "umbigo, bicheira…" }), produto("Produto (opcional)")],
+        pesagem: () => [],
+        diagnostico: () => [],
         outro: () => [campo("Qual manejo", "nome", "", { sugestoes: d.nomes, dica: "castração, desmama…" }), produto("Produto (opcional)")],
       }[tipo]();
       // o que quase nunca se usa fica escondido até pedir
@@ -489,17 +493,21 @@ TELAS.manejo = () => {
         d.iatfs.length > 0 && h("div.escolhas.menor", { style: "margin-top:20px" }, d.iatfs.map((i) => h("button", { onclick: () => comecar("iatf", "IATF", i) }, `${i.nome}  ·  D${i.proxima} ${i.quando === "hoje" ? "é hoje" : `em ${i.quando}`}`)))]);
       cena.mostrar(estado.painel, d.andando ? [d.animais, d.na_etapa ? `de ${d.animais + d.faltando}` : d.animais === 1 ? "animal" : "animais"] : null, { maximo: 240 });
       pe.hidden = escolhendo;
-      texto.hidden = !d.andando;
+      texto.hidden = !d.andando || !!d.pede;
+      peso.hidden = d.pede !== "pesagem";
+      resultado.hidden = d.pede !== "diagnostico";
+      if (peso.dono !== estado.painel.n) { peso.dono = estado.painel.n; peso.value = ""; }       // o que se digitou era do animal anterior
+      if (!peso.hidden) peso.focus();
       ultimos.hidden = !d.andando;
       ultimos.mostrar(d.ultimos || [], (p) => [["Abrir o perfil", () => pagina("ficha", { animal_id: p.animal_id })], ["Tirar deste manejo", () => pagina("apagar", { item_id: p.id }), { perigo: true }]],
         [d.pode_apagar && ["Apagar último", "volta", () => pagina("apagar")], d.animais > (d.ultimos || []).length && [`Ver todos (${d.animais})`, "lista", () => pagina("ver_animais")]]);
-      trocar(fim, [d.andando, d.finalizado, d.faltando], () => d.andando ? [
+      trocar(fim, [d.andando, d.finalizado, d.faltando, d.pede], () => d.pede ? h("button.botao", { onclick: () => pagina("pular") }, "Pular") : d.andando ? [
         d.faltando > 0 && h("button.botao", { onclick: () => pagina("ver_animais", { lista: "faltando" }) }, `Faltando ${d.faltando}`), h("button.botao.forte", { onclick: finalizar }, "Finalizar")]
         : d.finalizado ? h("button.botao.forte", { onclick: () => pagina("outro") }, "Outro manejo") : null);
     },
-    foco: () => { if (!texto.hidden) texto.focus(); },
+    foco: () => { for (const c of [texto, peso]) if (!c.hidden) c.focus(); },
     desfazer: () => pagina("apagar"),
-    menu: () => [["Manejos feitos", () => pagina("anteriores")]],
+    menu: () => [["Manejos feitos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
   };
 };
 
@@ -523,6 +531,7 @@ TELAS.animais = () => {
       tabela.atualizar(d.tabela);
     },
     menu: () => [["Fazendas", () => acao("app.abrir", { pagina: "fazendas" })], ["Exportar para planilha…", () => comArquivo("salvar_csv", "Rebanho", "", (caminho) => pagina("exportar", { caminho }))],
+      ["Comparar com o Fertili…", () => comArquivo("abrir_csv", "", "", (caminho) => pagina("comparar_com_fertili", { caminho }))],
       ["Exportar perfis e manejos…", () => comArquivo("salvar_zip", "Rebanho e manejos", "", (caminho) => pagina("exportar_pacote", { caminho }))]],
   };
 };

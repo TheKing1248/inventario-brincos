@@ -52,6 +52,8 @@ MANEJO = {
     M.JA_FEITO: (REPETIDO, "repetido", "Já passou, nada mudou"),
 }
 
+PERGUNTAS = {M.PESAGEM: "Qual o peso?", M.DIAGNOSTICO: "Prenha ou vazia?"}
+
 SITUACOES = {"ativo": "Em estoque", "aplicado": "Num animal", "removido": "Removido", "vendido": "Vendido",
              "morto": "Morto", "perdido": "Perdido"}
 

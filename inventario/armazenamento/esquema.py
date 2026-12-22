@@ -176,6 +176,8 @@ MIGRACOES = [
     ("animais", "numero_fertili", "TEXT DEFAULT ''"),   # o número de controle dele no Fertili 360
     ("manejos", "semen", "TEXT DEFAULT ''"),            # só na inseminação, a última etapa da IATF
     ("manejos", "inseminador", "TEXT DEFAULT ''"),
+    ("manejo_animais", "valor", "TEXT DEFAULT ''"),       # o peso em kg, ou Prenha / Vazia
+    ("manejo_animais", "fertili_em", "TEXT DEFAULT ''"),  # quando foi lançado no Fertili 360; vazio = ainda não
 ]
 
 

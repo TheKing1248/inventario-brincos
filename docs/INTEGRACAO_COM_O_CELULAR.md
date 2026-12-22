@@ -70,8 +70,8 @@ A versão 4 só acrescentou campos. O arquivo de volta da versão 3 continua ace
 | Campo | Conteúdo |
 |---|---|
 | `iatfs[]` | `chave`, `nome`, `dias`, `d0`. Só é preciso mandar as que começaram no celular |
-| `manejos[]` | `chave`, `tipo` (`iatf`, `remedio`, `vacina`, `cura`, `outro`), `nome`, `produto`, `dose`, `motivo`, `semen` e `inseminador` (só na última etapa da IATF), `observacao`, `iatf` (a chave) e `dia` se for IATF, `fazenda`, `fazenda_nova`, `categoria` (dos animais sem perfil), `data`, `inicio`, `fim`, `animais` |
-| `manejos[].animais[]` | `chip`, `visual`, `marca_fogo`, `animal`, `linha_do_bastao`, `feito_em` |
+| `manejos[]` | `chave`, `tipo` (`iatf`, `remedio`, `vacina`, `cura`, `pesagem`, `diagnostico`, `outro`), `nome`, `produto`, `dose`, `motivo`, `semen` e `inseminador` (só na última etapa da IATF), `observacao`, `iatf` (a chave) e `dia` se for IATF, `fazenda`, `fazenda_nova`, `categoria` (dos animais sem perfil), `data`, `inicio`, `fim`, `animais` |
+| `manejos[].animais[]` | `chip`, `visual`, `marca_fogo`, `animal`, `linha_do_bastao`, `feito_em` e, só na pesagem e no diagnóstico, `valor`: o peso em kg (`"402,5"`) ou `"Prenha"` / `"Vazia"`. Sem ele, o animal é ignorado |
 | `perfis[]` | `chip`, `visual`, `marca_fogo`, `animal`, `categoria`, `sexo`, `nascimento`, `raca`, `alterado_em` |
 
 Regras:

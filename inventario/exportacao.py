@@ -30,7 +30,7 @@ SOMAS = "SHA256SUMS.txt"
 QUEM = ("animal", "chip", "brinco", "cor do brinco", "marca de fogo")
 PERFIL = ("sexo", "categoria", "nascimento", "idade", "idade em meses", "raça", "pelagem", "nome", "origem", "fazenda",
           "pasto", "lote", "número no Fertili", "situação", "observação")
-MANEJOS = ("data", "manejo", "nome", "protocolo", "etapa", "produto", "dose", "motivo", "sêmen", "inseminador",
+MANEJOS = ("data", "manejo", "nome", "protocolo", "etapa", "resultado", "produto", "dose", "motivo", "sêmen", "inseminador",
            "observação")
 
 
@@ -54,7 +54,7 @@ def tabelas(banco):
                        a["nome"], a["origem"], a["fazenda"] or "", a["pasto"], a["lote"], a["numero_fertili"], a["situacao"], a["observacao"]))
         for m in reversed(M.do_animal(banco, a["id"])):
             manejos.append((*_quem(a), _data(m["data"]), M.TIPOS[m["tipo"]], m["nome"], m["protocolo"] or "",
-                            f"D{m['dia']}" if m["dia"] is not None else "", m["produto"], m["dose"], m["motivo"],
+                            f"D{m['dia']}" if m["dia"] is not None else "", M.valor_por_extenso(m["tipo"], m["valor"]), m["produto"], m["dose"], m["motivo"],
                             m["semen"], m["inseminador"], m["observacao"]))
         inseminacoes += [(a, i) for i in reversed(M.iatf_do_animal(banco, a["id"]))]
     dias = sorted({d for _a, i in inseminacoes for d, _data_feita in i["etapas"]})
