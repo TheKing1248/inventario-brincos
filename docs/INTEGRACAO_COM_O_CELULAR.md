@@ -60,6 +60,7 @@ A versão 4 só acrescentou campos. O arquivo de volta da versão 3 continua ace
 | Campo | Conteúdo |
 |---|---|
 | `animais[].nascimento` | `15/03/2025`, `03/2025` ou `2025` |
+| `animais[].atualizado_em` | quando o perfil mudou aqui: o celular descarta a edição mais antiga que isso |
 | `iatfs[]` | as que estão em andamento: `chave`, `nome`, `dias` (`[0, 8, 10]`), `d0` e `etapas`: `{"0": [números dos animais], "8": […]}` |
 | `manejos_do_animal` | `{"número do animal": [{"data", "texto"}]}`, os 20 últimos |
 | `manejos_recebidos` | as chaves de todos os manejos que estão aqui |

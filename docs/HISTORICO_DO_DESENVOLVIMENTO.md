@@ -642,3 +642,5 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 - Colunas novas em `manejo_animais`: `valor` e `fertili_em`.
 
 **Como foi conferido:** 233 testes (1 pulado), em Linux, e as telas em Chromium, em 1000×632, com dados inventados. **Não conferido:** a colagem no Fertili, um arquivo exportado de verdade, a cópia no Mac e o bastão.
+
+**No celular:** o app Bastão 0.10 passa a lançar manejos e a editar perfis, pelo formato 4. O arquivo de ida ganhou `atualizado_em` em cada animal, para o celular saber qual edição é mais nova. Ida e volta conferidas entre o código dos dois programas, em simulação: 4 manejos e 2 perfis chegaram uma vez só, mesmo importando de novo.

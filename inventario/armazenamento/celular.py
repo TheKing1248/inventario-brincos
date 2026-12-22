@@ -56,7 +56,7 @@ PASTA_DAS_COPIAS, MANTER_COPIAS = "antes_do_celular", 10
 FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 4
 ACEITAS = (3, 4)                  # a 4 só acrescentou os manejos e os perfis: o que vem da 3 continua valendo
 CAMPOS_DO_ANIMAL = ("chip", "visual", "marca_fogo", "nome", "sexo", "categoria", "raca", "nascimento", "fazenda_id", "lote",
-                    "pasto", "situacao")
+                    "pasto", "situacao", "atualizado_em")
 CAMPOS_DO_BRINCO = ("tag", "numero_visual", "descricao", "lote", "local", "observacao", "status", "atualizado_em")
 
 # leituras que não fizeram no estoque o que quem estava no campo esperava
