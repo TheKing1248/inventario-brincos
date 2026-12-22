@@ -41,7 +41,17 @@ UFDXB    901 025000195597*BBC5\r
 ```
 
 - A linha termina com `\r` e pode chegar dividida em mais de uma notificação. O programa junta os pedaços até o terminador.
-- O **código de verificação** depois do `*` não pôde ser identificado (não é um CRC comum sobre o texto). Ele é sempre igual para o mesmo brinco. O programa o descarta e valida o número pelo formato (15 dígitos).
+- O **código de verificação** depois do `*` é um CRC-16 (identificado em 22/12/2026): polinômio `0x1021`, valor inicial `0x1D0F`, sem inversão de bits e sem XOR final (variante CRC-16/AUG-CCITT). Ele cobre a linha do `U` até o `*`, inclusive. A fórmula acertou os três brincos diferentes disponíveis. O programa ainda descarta o código e valida o número pelo formato (15 dígitos); conferir o CRC permitiria recusar uma linha corrompida.
+
+  ```python
+  def crc_bastao(texto):  # crc_bastao("UFDXB    901 025000195597*") == 0xBBC5
+      crc = 0x1D0F
+      for byte in texto.encode("ascii"):
+          crc ^= byte << 8
+          for _ in range(8):
+              crc = ((crc << 1) ^ 0x1021 if crc & 0x8000 else crc << 1) & 0xFFFF
+      return crc
+  ```
 - O número salvo no banco é a junção país + animal, sem espaço: `901025000195597`. Na tela ele aparece como `901 025000195597`.
 
 ## Como o programa interpreta (`inventario/bastao/protocolo.py`)
@@ -53,24 +63,33 @@ UFDXB    901 025000195597*BBC5\r
 - `extrair_tipo(texto)` reconhece `FDX-B`, `FDX-A`, `HDX` e `EM4xxx`.
 - `parece_bastao(nome)` reconhece pelo nome os bastões mais comuns na busca: rfid, uart, eid, fdx, hdx, reader, stick, allflex, tru-test, xrs, gallagher, agrident, datamars.
 
-## Conexão por cabo USB (em investigação, 22/12/2026)
+## Conexão por cabo USB
+
+**O bastão também envia as leituras pelo cabo**, testado em 22/12/2026 com o aparelho real. Este programa ainda não usa o cabo; ele lê só por Bluetooth.
 
 O bastão é genérico, sem marca nem modelo. A tela dele mostra algo como "LF RFID Reader", versão 4.55 (texto lido em voz alta, ainda não conferido por foto).
 
-Com ele no cabo, o Mac detectou um conversor USB-serial. **Muito provavelmente é o bastão**, por ser o único aparelho serial ligado, mas falta confirmar desligando o cabo e vendo se a porta some.
-
 | Item | Valor |
 |---|---|
-| Produto informado pelo USB | `USB Serial` (sem fabricante nem número de série) |
+| Tipo de conexão | porta serial USB (não aparece como disco nem como teclado) |
+| Velocidade | 115200 baud; a porta foi aberta em 8N1, sem controle de fluxo |
 | VID/PID | `0x1a86` / `0x7523` (conversor CH340, da WCH) |
-| Porta no macOS | `/dev/cu.usbserial-120` (o número pode mudar) |
+| Produto informado pelo USB | `USB Serial` (sem fabricante nem número de série) |
+| Porta no macOS | `/dev/cu.usbserial-120` no teste (o número pode mudar) |
 | Driver | `AppleUSBCHCOM`, do próprio macOS |
-| Aparece como disco? | não |
-| Aparece como teclado? | nenhum teclado/HID atribuível a ele foi encontrado |
 
-A verificação foi só de consulta (`system_profiler`, `ioreg`, `diskutil`, `ls /dev`): a porta não foi aberta e nada foi enviado ao bastão.
+Cada leitura chega no mesmo formato do Bluetooth, seguida de uma linha `ERROR`:
 
-Ainda não se sabe a velocidade da porta, se as leituras saem pelo cabo no mesmo formato do Bluetooth, nem se as leituras guardadas podem ser descarregadas. Abrir a porta pode acionar os sinais DTR/RTS, que reiniciam alguns aparelhos; por isso, salve antes as leituras que só existam no bastão.
+```
+UFDXB    901 025000195597*BBC5\r\r\nERROR\r\n
+```
+
+- As leituras chegaram legíveis apesar do `ERROR`. Hipótese, não confirmada: é a resposta do módulo Bluetooth interno, ligado à mesma linha serial.
+- Para ler pelo cabo: use o texto até o primeiro `\r` e ignore linhas vazias e a linha `ERROR`.
+
+**Como foi testado:** a porta foi aberta uma vez, só para leitura, por 6 minutos, sem enviar nenhum byte. Chegaram três linhas legíveis, de dois brincos, a 115200. Antes delas vieram 3 bytes ilegíveis a 9600, provavelmente uma leitura captada na velocidade errada.
+
+**Ainda não se sabe** se o bastão guarda leituras antigas nem como descarregá-las. Nenhuma apareceu sozinha durante a escuta.
 
 ## Suportando outro bastão
 
