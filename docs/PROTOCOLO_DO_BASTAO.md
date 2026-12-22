@@ -49,6 +49,25 @@ UFDXB    901 025000195597*BBC5\r
 - `extrair_tipo(texto)` reconhece `FDX-B`, `FDX-A`, `HDX` e `EM4xxx`.
 - `parece_bastao(nome)` reconhece pelo nome os bastões mais comuns na busca: rfid, uart, eid, fdx, hdx, reader, stick, allflex, tru-test, xrs, gallagher, agrident, datamars.
 
+## Conexão por cabo USB (em investigação, 22/12/2026)
+
+O bastão é genérico, sem marca nem modelo. A tela dele mostra algo como "LF RFID Reader", versão 4.55 (texto lido em voz alta, ainda não conferido por foto).
+
+Com ele no cabo, o Mac detectou um conversor USB-serial. **Muito provavelmente é o bastão**, por ser o único aparelho serial ligado, mas falta confirmar desligando o cabo e vendo se a porta some.
+
+| Item | Valor |
+|---|---|
+| Produto informado pelo USB | `USB Serial` (sem fabricante nem número de série) |
+| VID/PID | `0x1a86` / `0x7523` (conversor CH340, da WCH) |
+| Porta no macOS | `/dev/cu.usbserial-120` (o número pode mudar) |
+| Driver | `AppleUSBCHCOM`, do próprio macOS |
+| Aparece como disco? | não |
+| Aparece como teclado? | nenhum teclado/HID atribuível a ele foi encontrado |
+
+A verificação foi só de consulta (`system_profiler`, `ioreg`, `diskutil`, `ls /dev`): a porta não foi aberta e nada foi enviado ao bastão.
+
+Ainda não se sabe a velocidade da porta, se as leituras saem pelo cabo no mesmo formato do Bluetooth, nem se as leituras guardadas podem ser descarregadas. Abrir a porta pode acionar os sinais DTR/RTS, que reiniciam alguns aparelhos; por isso, salve antes as leituras que só existam no bastão.
+
 ## Suportando outro bastão
 
 1. Rode `ferramentas/diagnostico_ble.py scan` e depois `explorar ENDERECO 60` pelo Terminal, lendo alguns brincos.
