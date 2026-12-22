@@ -226,22 +226,28 @@ TELAS.sessoes = () => {
 
 // ======================= Celular =======================
 TELAS.celular = () => {
-  const painel = palco(), ver = h("div.escolhas.menor");
+  const painel = palco(), ver = h("div.escolhas.menor"), cartoes = h("div.trocas");
   painel.extra.append(ver);
-  const troca = (desenho, titulo, aoClicar) => {
-    const texto = h("small"), el = h("button", { onclick: async () => { el.disabled = true; try { await aoClicar(); } finally { el.disabled = false; } } }, icone(desenho, 34, 2.4), h("span", h("b", titulo), texto));
+  const troca = (desenho, titulo, aoClicar, classe = "") => {
+    const texto = h("small"), el = h("button" + classe, { onclick: async () => { el.disabled = true; try { await aoClicar(); } finally { el.disabled = false; } } }, icone(desenho, 32, 2.4), h("span", h("b", titulo), texto));
     el.texto = texto;
     return el;
   };
   // a recusa toma a tela inteira, então o aviso pequeno sobra
-  const levar = troca("levar", "Levar o rebanho", () => comArquivo("salvar_json", "rebanho para o celular", "", (caminho) => acao("app.levar_para_o_celular", { caminho }, { quieto: true })));
-  const trazer = troca("trazer", "Trazer do celular", () => comArquivo("abrir_celular", "", "", (caminho) => acao("app.trazer_do_celular", { caminho }, { quieto: true })));
-  trazer.texto.textContent = "entradas, saídas e contagens";
+  const sincronizar = troca("bluetooth", "Sincronizar", () => pagina("sincronizar"), ".forte");
+  const trazer = troca("trazer", "Trazer arquivo", () => comArquivo("abrir_celular", "", "", (caminho) => acao("app.trazer_do_celular", { caminho }, { quieto: true })));
+  const levar = troca("levar", "Levar arquivo", () => comArquivo("salvar_json", "rebanho para o celular", "", (caminho) => acao("app.levar_para_o_celular", { caminho }, { quieto: true })));
+  sincronizar.texto.textContent = "por Bluetooth, sem arquivo";
+  trazer.texto.textContent = "feito no campo";
+  cartoes.append(sincronizar, trazer, levar);
   return {
-    el: [painel, h("div.trocas", levar, trazer)],
+    el: [painel, cartoes],
     atualizar(d) {
-      levar.texto.textContent = `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}, ${milhar(d.brincos)} ${d.brincos === 1 ? "brinco" : "brincos"}`;
-      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos], () => [
+      levar.texto.textContent = d.animais ? `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}` : `${milhar(d.brincos)} ${d.brincos === 1 ? "brinco" : "brincos"}`;
+      cartoes.hidden = d.trocando;
+      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.trocando, d.codigos], () => [
+        d.codigos.map((codigo) => h("button.on", { onclick: () => pagina("escolher", { codigo }) }, d.codigos.length === 1 ? "É este" : codigo)),
+        d.trocando && h("button", { onclick: () => pagina("cancelar") }, "Cancelar"),
         d.arquivo && h("button", { onclick: () => pagina("mostrar_arquivo") }, "Mostrar o arquivo"),
         d.leituras && h("button", { onclick: () => acao("app.abrir", { pagina: "sessoes" }) }, "Ver as sessões"),
         d.contagens && h("button", { onclick: () => acao("app.abrir", { pagina: "contagem" }) }, "Ver as contagens"),

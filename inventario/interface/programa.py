@@ -378,6 +378,9 @@ class Programa:
             self.leitura_do_bastao(ev[1], ev[2], ev[3])
         elif ev[0] == "recusada":
             self.leitura_recusada(ev[2])
+        elif ev[0] == "celular":
+            self.paginas["celular"].evento_bluetooth(*ev[1:])
+            self.mudou()
 
     # ======================= leituras =======================
     def leitura_do_bastao(self, tag, tipo, bruto):
@@ -650,7 +653,7 @@ class Programa:
         except Exception:
             log.exception("Erro durante o fechamento; fechando assim mesmo")
         # nada daqui para baixo pode impedir a janela de fechar
-        for passo in ((lambda: self.bastao and self.bastao.encerrar()), self.db.fechar, recuperacao.marcar_fechamento_normal):
+        for passo in ((lambda: self.bastao and self.bastao.encerrar()), self.paginas["celular"].encerrar, self.db.fechar, recuperacao.marcar_fechamento_normal):
             try:
                 passo()
             except Exception:

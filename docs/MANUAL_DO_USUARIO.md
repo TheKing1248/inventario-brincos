@@ -51,7 +51,11 @@ No alto, à direita, aparece se o bastão está conectado. O programa conecta so
 
 ### O celular
 
-O **ícone do celular**, no alto à direita, abre a troca com o aplicativo Android: **Levar o rebanho** grava o arquivo para o celular, com os animais e os brincos, e **Trazer do celular** recebe as entradas, saídas, conferências e contagens feitas no campo. Se um brinco mudou aqui depois da leitura no campo, vale o que está aqui: a tela fica amarela e diz quantas leituras não mudaram nada. O programa confere o arquivo inteiro antes de usar. Se ele se corrompeu no caminho, a tela fica vermelha e nada muda: envie de novo. Ver [INTEGRACAO_COM_O_CELULAR.md](INTEGRACAO_COM_O_CELULAR.md).
+O **ícone do celular**, no alto à direita, abre a troca com o aplicativo Android.
+
+**Sincronizar** faz tudo por Bluetooth, sem arquivo. No celular, toque em **••• → Sincronizar por Bluetooth**. Confira se os 4 números são os mesmos nas duas telas, clique em **É este** e toque em **Permitir** no celular. O programa traz o que foi feito no campo e depois leva o rebanho atualizado. Verde: os dois lados conferiram e gravaram. Amarelo com "Entrou, mas o rebanho não foi": a conexão caiu no meio; sincronize de novo, que nada se repete. O bastão pode continuar conectado.
+
+**Por arquivo:** **Levar arquivo** grava o arquivo para o celular, com os animais e os brincos, e **Trazer arquivo** recebe as entradas, saídas, conferências e contagens feitas no campo. Se um brinco mudou aqui depois da leitura no campo, vale o que está aqui: a tela fica amarela e diz quantas leituras não mudaram nada. O programa confere o arquivo inteiro antes de usar. Se ele se corrompeu no caminho, a tela fica vermelha e nada muda: envie de novo. Ver [INTEGRACAO_COM_O_CELULAR.md](INTEGRACAO_COM_O_CELULAR.md).
 
 ### O botão •••
 

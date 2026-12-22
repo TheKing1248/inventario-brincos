@@ -563,7 +563,23 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Falta conferir:** no Mac, com um celular de verdade.
 
-## 41. Perfil do animal e manejos (22/12/2026)
+## 41. Sincronizar com o celular por Bluetooth (22/12/2026)
+
+**Pedido:** uma opção de trocar os dados por Bluetooth, mais prática que o arquivo, sempre com verificação.
+
+**O que mudou:** botão **Sincronizar** na tela Celular. Um toque traz o que foi feito no campo e leva o rebanho atualizado. A troca por arquivo continua.
+
+**Decisões:**
+- Bluetooth LE, com o celular no papel de servidor: usa o `bleak`, que o programa já tem, e convive com o bastão;
+- o mesmo arquivo da troca manual, para haver uma regra só de verificação e de importação;
+- trazer primeiro e levar depois: o celular recebe o rebanho já com o que mandou;
+- cada lado só confirma depois de gravar.
+
+**Como foi conferido:** 190 testes (1 pulado), em Linux, com um celular simulado, e a tela em Chromium, nos tamanhos 1280×800 e 1000×660.
+
+**Falta conferir:** com um celular de verdade, e com o bastão conectado ao mesmo tempo.
+
+## 42. Perfil do animal e manejos (22/12/2026)
 
 **Pedido:** o número do brinco e o de fogo apontarem para um animal só, com um perfil: categoria (vaca, bezerro, touro, tourinho), idade, sexo e tudo o que foi feito de manejo (IATF com D0, D8 e D10, remédios, cura). No final, levar tudo para o sistema web.
 
@@ -582,7 +598,7 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Falta conferir:** no Mac, com o bastão de verdade.
 
-## 42. Receber manejos e perfis do celular (22/12/2026)
+## 43. Receber manejos e perfis do celular (22/12/2026)
 
 **Pedido:** os dois programas registrarem os manejos, e o computador continuar como o principal.
 
