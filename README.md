@@ -3,7 +3,7 @@ Totalmente vibecodado, no modelo mais top da Claude, aproveite
 
 Programa para Mac que faz o inventário de brincos de identificação de gado. Ele é feito em Python, com interface gráfica e banco de dados local, e trabalha com dois tipos de brinco:
 
-- **Brincos eletrônicos (com chip):** lidos com um bastão RFID por Bluetooth LE. O número do chip aparece na tela no momento da leitura.
+- **Brincos eletrônicos (com chip):** lidos com um bastão RFID, por Bluetooth LE ou pelo cabo USB. O número do chip aparece na tela no momento da leitura.
 - **Brincos visuais (sem chip):** numerados a laser e de várias cores, digitados com cor e número.
 
 ![Tela de Entrada](docs/imagens/entrada.png)
@@ -32,7 +32,8 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 
 ## Recursos
 
-- Conexão automática com o bastão e reconexão sozinha se ele desligar.
+- Conexão automática com o bastão, por **Bluetooth ou cabo USB**, e reconexão sozinha se ele desligar. Pelo cabo, é só ligar.
+- **Conferência do código verificador** de cada leitura: um número que se corrompeu no caminho é recusado, com aviso para passar o bastão de novo.
 - Abre direto na última tela usada; só pergunta algo se o programa caiu no meio de uma sessão ou se o banco tem problema.
 - Lista de brincos com busca, edição e consulta pelo bastão.
 - Importação e exportação de planilhas (CSV que abre direto no Excel).
@@ -47,7 +48,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - Backup verificado numa pasta escolhida, inclusive automático, e restauração de backup.
 - **Recuperação após travamento:** retoma a sessão de onde parou, sem perder leituras.
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
-- 117 testes automatizados.
+- 136 testes automatizados.
 - Cada versão é publicada em **Releases** com o instalador `.dmg` e o hash SHA-256 dele (lista completa em `SHA256SUMS.txt`).
 - Aplicativo para macOS (`.app` num `.dmg`) e versões numeradas, geradas por um comando só: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
 
@@ -56,7 +57,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 **Requisitos:**
 - macOS;
 - Python 3.10 ou mais novo, com Tkinter (recomendado: Tk 8.6.13 ou mais novo);
-- um bastão leitor BLE.
+- um bastão leitor BLE. O cabo USB é opcional e não exige instalar nada (testado com o bastão descrito em [docs/PROTOCOLO_DO_BASTAO.md](docs/PROTOCOLO_DO_BASTAO.md)).
 
 1. Baixe o projeto.
 2. Dê dois cliques em **`Iniciar Inventário.command`**. Na primeira vez ele cria o ambiente (`.venv`) e instala as dependências.

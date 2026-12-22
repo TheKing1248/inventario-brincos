@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **117 testes** e leva cerca de 5 segundos.
+A suíte tem **136 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -25,6 +25,18 @@ A suíte tem **117 testes** e leva cerca de 5 segundos.
 | `test_rejeita_invalidos` | textos sem número válido devolvem nada |
 | `test_formatar` | exibição `901 025000195597` |
 | `test_reconhece_bastao` | nomes comuns de bastões na busca |
+| `test_codigo_da_linha_real_confere` | o CRC calculado da linha real é `BBC5` |
+| `test_qualquer_caractere_trocado_e_recusado` / `test_linha_cortada_e_recusada_em_qualquer_ponto` | cada caractere trocado, cada corte possível e duas linhas coladas são recusados |
+| `test_bastao_que_nao_manda_codigo_continua_aceito` | linhas de outros bastões, sem código, continuam valendo |
+| `test_eventos_de_cada_linha` / `test_montador_junta_os_pedacos` | o que cada linha gera; a linha `ERROR` do cabo é ignorada; pedaços viram linhas |
+
+### `test_bastao_usb.py`: cabo USB, com uma porta serial simulada
+| Teste | Confere |
+|---|---|
+| `test_le_recusa_e_percebe_o_cabo_saindo` | leitura boa, leitura corrompida, cabo retirado; nenhum byte é enviado ao bastão |
+| `test_so_usa_o_cabo_depois_de_ligar_e_larga_ao_desligar` / `test_porta_que_nao_abre_avisa_uma_vez_so` | quando a porta é usada e o aviso de falha |
+| `test_so_a_porta_do_conversor_do_bastao` / `test_sem_conseguir_conferir_nao_abre_porta_nenhuma` | outros aparelhos seriais não são abertos |
+| `TestLeitorBastao` (6 testes) | a mesma leitura pelos dois caminhos vale uma; a situação mostrada com cabo e Bluetooth juntos |
 
 ### `test_estoque.py`: regras dos modos
 | Teste | Confere |
@@ -95,6 +107,8 @@ A suíte tem **117 testes** e leva cerca de 5 segundos.
 | `test_cmd_q_passa_pelo_fechamento_normal` | o comando de sair do macOS (Cmd+Q, Dock) chama o fechamento normal do programa |
 | `test_continuar_a_sessao_anterior` | o botão só aparece sem sessão aberta e reabre a última daquele modo; as leituras novas entram nela |
 | `test_apagar_desfaz_a_leitura` | apagar o último e o selecionado; brinco criado pela leitura sai do cadastro; saída apagada devolve o brinco ao estoque com os dados de antes |
+| `test_leitura_corrompida_avisa_e_nao_grava` | leitura recusada avisa em todas as telas, não grava nada e não abre sessão |
+| `test_barra_lateral_diz_que_e_pelo_cabo` | a barra lateral diz quando a conexão é pelo cabo |
 | `test_leitura_do_bastao_aparece_na_tela` | a leitura do bastão entra na lista sem abrir janela; a repetição imediata é ignorada |
 | `test_tabela_ordena_pelo_titulo_e_mantem_a_ordem` | ordenar pelo título da coluna, inverter, manter após atualizar; números e datas em ordem certa |
 | `test_menu_mais_opcoes` | os itens do menu mudam e salvam a configuração |

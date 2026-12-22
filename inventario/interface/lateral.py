@@ -22,6 +22,7 @@ class Lateral(tk.Frame):
         self.pack_propagate(False)
         self.app = app
         self.itens = {}
+        self._id_aviso = None
         for grupo, itens in GRUPOS:
             tk.Label(self, text=grupo, bg=tema.COR_LATERAL, fg="#8fa198", font=tema.fonte(11, "bold"), anchor="w"
                      ).pack(fill="x", padx=20, pady=(22, 6))
@@ -62,12 +63,28 @@ class Lateral(tk.Frame):
 
     def conexao(self, estado, mensagem):
         """Conectado: só uma linha. Sem conexão: aparece também o botão de procurar."""
+        self._conexao = (estado, mensagem)
         cor = {"conectado": "#7fd99a", "erro": "#ffab9f"}.get(estado, "#f0cf8a")
-        self.lbl_conexao.config(text="●  Bastão conectado" if estado == "conectado" else mensagem, fg=cor)
+        self.lbl_conexao.config(text=self._conectado(mensagem) if estado == "conectado" else mensagem, fg=cor)
         if estado in ("desconectado", "erro"):
             self.lbl_conectar.pack(fill="x", padx=20, pady=(8, 0))
         else:
             self.lbl_conectar.pack_forget()
+
+    @staticmethod
+    def _conectado(mensagem):
+        return "●  Bastão conectado" + (" pelo cabo" if "cabo" in mensagem else "")
+
+    def avisar(self, texto, ms=4000):
+        """Um recado curto no lugar da situação do bastão, visível em qualquer página."""
+        if self._id_aviso:
+            self.after_cancel(self._id_aviso)
+        self.lbl_conexao.config(text=texto, fg="#ffab9f")
+        self._id_aviso = self.after(ms, self._fim_do_aviso)
+
+    def _fim_do_aviso(self):
+        self._id_aviso = None
+        self.conexao(*self._conexao)
 
     def _abrir_menu(self):
         b = self.lbl_mais

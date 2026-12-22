@@ -64,3 +64,9 @@ class ModuloRebanho:
         else:
             self.app.abrir("identificar")
             self.aba_identificar.chip_lido(tag)
+
+    def leitura_recusada(self, texto):
+        """Leitura corrompida: avisa na página, quando ela tem onde mostrar. Quem toca o som é o App."""
+        aba = self.aba_atual()
+        if aba in (self.aba_identificar, self.aba_transferir, self.aba_contagem):
+            aba._mostrar(tema.COR_ERRO, texto)

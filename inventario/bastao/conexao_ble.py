@@ -7,16 +7,16 @@ para a interface:
     ("status", estado, mensagem)     estado: procurando|conectando|conectado|desconectado|erro
     ("bruto", texto)
     ("tag", tag15, tipo_chip, texto_bruto)
+    ("recusada", texto_bruto, motivo)
 """
 
 import asyncio
 import logging
-import re
 import threading
 
 from bleak import BleakClient, BleakScanner
 
-from inventario.bastao.protocolo import UUID_DADOS, extrair_tag, extrair_tipo, parece_bastao
+from inventario.bastao.protocolo import UUID_DADOS, MontadorDeLinhas, eventos_da_linha, parece_bastao
 
 log = logging.getLogger("inventario.bastao")
 
@@ -29,7 +29,7 @@ class LeitorBLE:
         self._thread.start()
         self._tarefa = None
         self.endereco = None
-        self._buffer = ""
+        self._montador = MontadorDeLinhas()
         self._flush = None
 
     # ---------- chamadas feitas pela interface (thread principal) ----------
@@ -37,7 +37,7 @@ class LeitorBLE:
         asyncio.run_coroutine_threadsafe(self._procurar(segundos), self.loop)
 
     # Os métodos públicos só agendam o trabalho na thread do Bluetooth e voltam na hora:
-    # a interface nunca fica esperando. Toda troca de estado (_tarefa, _buffer) acontece lá.
+    # a interface nunca fica esperando. Toda troca de estado (_tarefa, _montador) acontece lá.
     def conectar(self, endereco):
         log.info("Conectar ao bastão %s", endereco)
         self.endereco = endereco
@@ -62,7 +62,7 @@ class LeitorBLE:
                 await anterior          # assim o "desconectado" da antiga sai antes do "conectado" da nova
             except (asyncio.CancelledError, Exception):
                 pass
-        self._buffer = ""
+        self._montador = MontadorDeLinhas()
         if endereco:
             self._tarefa = asyncio.ensure_future(self._manter_conexao(endereco))
 
@@ -140,30 +140,14 @@ class LeitorBLE:
     def _recebeu(self, caract, dados: bytearray):
         log.debug("Bytes recebidos de %s: hex=%s texto=%r", getattr(caract, "uuid", caract),
                   bytes(dados).hex(" "), bytes(dados))
-        self._buffer += bytes(dados).decode("latin-1", errors="replace")
-        partes = re.split(r"[\r\n]+", self._buffer)
-        self._buffer = partes.pop()
-        for linha in partes:
-            self._processar(linha)
+        self._entregar(self._montador.receber(dados))
         # linha sem terminador: processa depois de uma pausa
         if self._flush:
             self._flush.cancel()
-        if self._buffer:
-            self._flush = self.loop.call_later(0.5, self._descarregar)
+        if self._montador.resto:
+            self._flush = self.loop.call_later(0.5, lambda: self._entregar(self._montador.descarregar()))
 
-    def _descarregar(self):
-        log.debug("Linha sem terminador, processando após pausa: %r", self._buffer)
-        linha, self._buffer = self._buffer, ""
-        self._processar(linha)
-
-    def _processar(self, linha):
-        texto = linha.strip()
-        if not texto:
-            return
-        self.fila.put(("bruto", texto))
-        tag = extrair_tag(texto)
-        if tag:
-            log.debug("Linha %r -> brinco %s, chip %s", texto, tag, extrair_tipo(texto) or "?")
-            self.fila.put(("tag", tag, extrair_tipo(texto), texto))
-        else:
-            log.warning("Linha recebida sem número de brinco reconhecível: %r", texto)
+    def _entregar(self, linhas):
+        for linha in linhas:
+            for evento in eventos_da_linha(linha):
+                self.fila.put(evento)

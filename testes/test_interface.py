@@ -185,6 +185,29 @@ class TestInterface(unittest.TestCase):
         self.assertEqual((b["status"], b["descricao"], b["lote"]), ("ativo", "Mimosa", "A"))
         self.assertTrue(app.db.verificar_integridade()["ok"])
 
+    def test_leitura_corrompida_avisa_e_nao_grava(self):
+        app = self.app
+        app.abrir("entrada")
+        app.fila.put(("recusada", "UFDXB    901 025000195697*BBC5", "o código de verificação não confere"))
+        app.cancelar_tarefas()
+        app._processar_fila()
+        self.assertIn("Leitura com erro", app.painel.lbl_tag.cget("text"))
+        self.assertIn("Leitura com erro", app.lateral.lbl_conexao.cget("text"))
+        self.assertEqual(app.db.listar_brincos(), [])
+        self.assertIsNone(app.sessao_id, "leitura recusada não abre sessão")
+        app.lateral._fim_do_aviso()
+        self.assertIn("desconectado", app.lateral.lbl_conexao.cget("text"))
+        for pagina in ("brincos", "identificar", "transferir", "contagem", "animais"):
+            app.abrir(pagina)
+            app.leitura_recusada("teste")
+            self.assertEqual(app.pagina, pagina)
+
+    def test_barra_lateral_diz_que_e_pelo_cabo(self):
+        self.app._tratar_evento(("status", "conectado", "Conectado pelo cabo USB"))
+        self.assertEqual(self.app.lateral.lbl_conexao.cget("text"), "●  Bastão conectado pelo cabo")
+        self.app._tratar_evento(("status", "conectado", "Conectado: RFID_UART"))
+        self.assertEqual(self.app.lateral.lbl_conexao.cget("text"), "●  Bastão conectado")
+
     def test_leitura_do_bastao_aparece_na_tela(self):
         app = self.app
         app.abrir("entrada")

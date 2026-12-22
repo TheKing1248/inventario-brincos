@@ -41,7 +41,7 @@ UFDXB    901 025000195597*BBC5\r
 ```
 
 - A linha termina com `\r` e pode chegar dividida em mais de uma notificação. O programa junta os pedaços até o terminador.
-- O **código de verificação** depois do `*` é um CRC-16 (identificado em 22/12/2026): polinômio `0x1021`, valor inicial `0x1D0F`, sem inversão de bits e sem XOR final (variante CRC-16/AUG-CCITT). Ele cobre a linha do `U` até o `*`, inclusive. A fórmula acertou os três brincos diferentes disponíveis. O programa ainda descarta o código e valida o número pelo formato (15 dígitos); conferir o CRC permitiria recusar uma linha corrompida.
+- O **código de verificação** depois do `*` é um CRC-16 (identificado em 22/12/2026): polinômio `0x1021`, valor inicial `0x1D0F`, sem inversão de bits e sem XOR final (variante CRC-16/AUG-CCITT). Ele cobre a linha do `U` até o `*`, inclusive. A fórmula acertou os três brincos diferentes disponíveis. O programa refaz a conta em cada leitura e recusa a linha se o código não bater, estiver incompleto ou faltar.
 
   ```python
   def crc_bastao(texto):  # crc_bastao("UFDXB    901 025000195597*") == 0xBBC5
@@ -56,6 +56,7 @@ UFDXB    901 025000195597*BBC5\r
 
 ## Como o programa interpreta (`inventario/bastao/protocolo.py`)
 
+- `problema_da_linha(texto)` confere o código de verificação. Uma linha com `*` só vale se o CRC bater. Uma linha que começa como as deste bastão (`UFDX…`, `UHDX…`) e chega sem `*` foi cortada, e também é recusada. Linhas de outros bastões, que não mandam código, passam sem conferência.
 - `extrair_tag(texto)`:
   - corta tudo a partir do `*`;
   - procura `3 dígitos + separador opcional + 12 dígitos`, sem dígitos colados antes ou depois;
@@ -65,7 +66,7 @@ UFDXB    901 025000195597*BBC5\r
 
 ## Conexão por cabo USB
 
-**O bastão também envia as leituras pelo cabo**, testado em 22/12/2026 com o aparelho real. Este programa ainda não usa o cabo; ele lê só por Bluetooth.
+**O bastão também envia as leituras pelo cabo**, testado em 22/12/2026 com o aparelho real. O programa lê pelo cabo e por Bluetooth, ao mesmo tempo (`inventario/bastao/conexao_usb.py`).
 
 O bastão é genérico, sem marca nem modelo. A tela dele mostra algo como "LF RFID Reader", versão 4.55 (texto lido em voz alta, ainda não conferido por foto).
 
@@ -95,5 +96,6 @@ UFDXB    901 025000195597*BBC5\r\r\nERROR\r\n
 
 1. Rode `ferramentas/diagnostico_ble.py scan` e depois `explorar ENDERECO 60` pelo Terminal, lendo alguns brincos.
 2. Veja em `dados/diagnostico.log` qual característica notifica e o formato do texto.
-3. Ajuste `UUID_SERVICO`/`UUID_DADOS` e, se preciso, as expressões de `extrair_tag`. Se o UUID for desconhecido, o programa já tenta todas as características que notificam.
-4. Adicione exemplos reais em `testes/test_protocolo.py`.
+3. Se o bastão usar `*` com outro tipo de código, ajuste `problema_da_linha`; do jeito que está, essas leituras seriam recusadas.
+4. Ajuste `UUID_SERVICO`/`UUID_DADOS` e, se preciso, as expressões de `extrair_tag`. Se o UUID for desconhecido, o programa já tenta todas as características que notificam.
+5. Adicione exemplos reais em `testes/test_protocolo.py`.

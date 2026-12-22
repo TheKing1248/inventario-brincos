@@ -431,3 +431,20 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 ```bash
 .venv/bin/python ferramentas/nova_versao.py grande "Interface refeita: barra lateral por tarefa, digitação na própria tela e menos perguntas"
 ```
+
+## 34. Código verificador e leitura por cabo USB (22/12/2026)
+
+**Pedido:** conferir o código do fim de cada leitura, recusando número corrompido, e aceitar o bastão pelo cabo USB, além do Bluetooth.
+
+**O que foi descoberto antes:** o bastão foi ligado por USB e escutado sem receber nenhum comando. Ele manda as mesmas linhas do Bluetooth por uma porta serial, a 115200. Comparando três brincos, o código foi identificado como um CRC-16 (detalhes em [PROTOCOLO_DO_BASTAO.md](PROTOCOLO_DO_BASTAO.md)).
+
+**O que mudou:**
+- `protocolo.py` confere o código. Antes, um dígito trocado passava, porque só se contavam os 15 dígitos. Agora a leitura é recusada, com aviso em qualquer tela, e nada é gravado;
+- `conexao_usb.py` lê pelo cabo, sem biblioteca nova e sem enviar nada ao bastão;
+- `leitor.py` junta os dois caminhos: a mesma leitura que chega pelos dois vale uma vez só.
+
+**Decisão:** linhas de outros bastões, que não mandam código, continuam aceitas sem conferência.
+
+**Como foi conferido:** 136 testes (2 só rodam no macOS), em Linux, com uma porta serial simulada que manda os mesmos bytes do bastão real.
+
+**Falta conferir:** no Mac, com o bastão real no cabo e por Bluetooth, antes de gerar a versão.

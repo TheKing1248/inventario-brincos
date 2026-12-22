@@ -44,6 +44,10 @@ As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md). O restan
 
 No pé da barra lateral aparece se o bastão está conectado. O programa conecta sozinho ao último bastão usado e tenta de novo se ele desligar. Se não houver conexão, aparece ali o botão **Procurar bastão**.
 
+**Pelo cabo USB:** ligue o bastão ao Mac com um cabo que passe dados (alguns só carregam). Não há nada para escolher: a barra lateral mostra **Bastão conectado pelo cabo**. Se tirar o cabo, o programa segue pelo Bluetooth.
+
+**"Leitura com erro":** cada leitura traz um código que confere o número, como os dois últimos dígitos do CPF. Se o número se corromper no caminho, a conta não bate, o programa avisa em vermelho e **não grava nada**. Passe o bastão de novo no mesmo brinco.
+
 ### Mais opções…
 
 No fim da barra lateral fica o que não é do dia a dia:
@@ -212,7 +216,7 @@ Detalhes técnicos em [Integridade, backup e recuperação](INTEGRIDADE_E_RECUPE
 
 Em **Mais opções… → Avançado → Modo debug**. Abre uma janela que mostra, ao vivo, tudo o que o programa faz:
 
-- **Bluetooth:** busca, conexão, cada pacote recebido do bastão;
+- **Bastão:** busca e conexão por Bluetooth e pelo cabo, cada pacote recebido;
 - **Banco (SQL):** cada comando executado;
 - **Programa:** cada leitura, decisão, troca de modo, backup, relatório.
 
@@ -238,6 +242,8 @@ Tudo fica na pasta `dados/`, ao lado do programa:
 | Problema | O que fazer |
 |---|---|
 | Bastão não conecta | Ligue o bastão, deixe-o perto do Mac e clique em **Procurar bastão**, no pé da barra lateral. Confira se o Bluetooth do Mac está ligado e se o Terminal tem permissão de Bluetooth (Ajustes do Sistema → Privacidade e Segurança → Bluetooth). |
+| Bastão no cabo, mas não aparece "pelo cabo" | Ligue o bastão e troque o cabo por um que também transfira dados. Se você usou **Desconectar o bastão**, clique em **Procurar bastão**. |
+| "Leitura com erro" repetidas vezes | Aproxime o bastão do Mac, ou use o cabo. Em **Mais opções… → Avançado → Monitor do bastão** aparece o motivo de cada recusa. |
 | "O programa já está aberto em outra janela" | Já existe uma cópia aberta. Use essa (só uma pode usar o banco por vez). |
 | Botões precisam de dois cliques | Acontece com Tk 8.6.12 ou mais antigo. Use um Python com Tk 8.6.13 ou mais novo (veja o README). |
 | Aviso "o banco mudou desde o último fechamento" | O programa não foi fechado normalmente, ou o arquivo foi alterado por fora. A integridade é verificada logo em seguida. Se estiver íntegro, pode seguir. |

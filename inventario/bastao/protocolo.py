@@ -6,10 +6,16 @@ característica FFE1, que notifica uma linha de texto por leitura:
     UFDXB    901 025000195597*BBC5\\r
      ^tipo   ^país ^número do animal ^código de verificação
 
+O código de verificação é um CRC-16 da linha até o "*", inclusive. Ele denuncia a leitura que se
+corrompeu no caminho entre o bastão e o computador (ver docs/PROTOCOLO_DO_BASTAO.md).
+
 Para suportar outro bastão, normalmente basta ajustar este arquivo.
 """
 
+import logging
 import re
+
+log = logging.getLogger("inventario.bastao")
 
 UUID_SERVICO = "0000ffe0-0000-1000-8000-00805f9b34fb"
 UUID_DADOS = "0000ffe1-0000-1000-8000-00805f9b34fb"
@@ -21,11 +27,83 @@ _PADRAO_15 = re.compile(r"(?<!\d)(\d{3})[ \-_.:]?(\d{12})(?!\d)")
 # Alguns leitores mandam o país com 4 dígitos (0982 000123456789).
 _PADRAO_16 = re.compile(r"(?<!\d)0(\d{3})[ \-_.:]?(\d{12})(?!\d)")
 _PADRAO_TIPO = re.compile(r"(FDX-?B|FDX-?A|HDX|EM4\d+)", re.I)
+# Começo das linhas do bastão testado, que sempre manda o código: sem ele, a linha chegou cortada.
+_PADRAO_COM_CODIGO = re.compile(r"U(FDX|HDX)")
+_PADRAO_CODIGO = re.compile(r"[0-9A-Fa-f]{4}")
+_FIM_DE_LINHA = re.compile(r"[\r\n]+")
+
+
+class MontadorDeLinhas:
+    """Junta os pedaços que chegam do bastão, por Bluetooth ou por cabo, em linhas inteiras."""
+
+    def __init__(self):
+        self.resto = ""
+
+    def receber(self, dados):
+        """Devolve as linhas que se completaram com estes bytes. O que sobrar fica em `resto`."""
+        *linhas, self.resto = _FIM_DE_LINHA.split(self.resto + bytes(dados).decode("latin-1"))
+        return [l.strip() for l in linhas if l.strip()]
+
+    def descarregar(self):
+        """A linha que ficou sem terminador (chamar depois de uma pausa sem receber nada)."""
+        linha, self.resto = self.resto.strip(), ""
+        return [linha] if linha else []
+
+
+def calcular_codigo(texto):
+    """CRC-16 que o bastão põe depois do "*" (polinômio 0x1021, valor inicial 0x1D0F).
+
+    `texto` é a linha do começo até o "*", inclusive: "UFDXB    901 025000195597*" -> "BBC5"."""
+    crc = 0x1D0F
+    for byte in texto.encode("latin-1", errors="replace"):
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = (crc << 1 ^ 0x1021 if crc & 0x8000 else crc << 1) & 0xFFFF
+    return f"{crc:04X}"
+
+
+def problema_da_linha(texto):
+    """Por que a linha não é confiável, ou None se ela pode ser usada.
+
+    Linhas de outros bastões, que não mandam código nenhum, passam sem conferência."""
+    antes, asterisco, codigo = texto.partition("*")
+    if not asterisco:
+        return "chegou sem o código de verificação" if _PADRAO_COM_CODIGO.match(texto) else None
+    if not _PADRAO_CODIGO.fullmatch(codigo):
+        return "o código de verificação chegou incompleto"
+    esperado = calcular_codigo(antes + "*")
+    if codigo.upper() != esperado:
+        return f"o código de verificação não confere (recebido {codigo.upper()}, calculado {esperado})"
+    return None
+
+
+def eventos_da_linha(linha):
+    """Os eventos que uma linha recebida do bastão gera para a interface:
+
+        ("bruto", linha)                 sempre
+        ("tag", tag15, tipo, linha)      leitura boa
+        ("recusada", linha, motivo)      leitura corrompida: não pode ser gravada
+    """
+    eventos = [("bruto", linha)]
+    if linha == "ERROR":        # pelo cabo, o bastão manda esta linha depois de cada leitura
+        return eventos
+    motivo = problema_da_linha(linha)
+    tag = extrair_tag(linha)
+    if motivo:
+        log.warning("Leitura recusada, %s: %r", motivo, linha)
+        eventos.append(("recusada", linha, motivo))
+    elif tag:
+        tipo = extrair_tipo(linha)
+        log.debug("Linha %r -> brinco %s, chip %s", linha, tag, tipo or "?")
+        eventos.append(("tag", tag, tipo, linha))
+    else:
+        log.warning("Linha recebida sem número de brinco reconhecível: %r", linha)
+    return eventos
 
 
 def extrair_tag(texto):
     """Devolve o número do brinco (15 dígitos, sem espaço) contido no texto, ou None."""
-    texto = texto.split("*")[0]  # descarta o código de verificação do fim da linha
+    texto = texto.split("*")[0]  # o código do fim da linha é conferido em problema_da_linha
     for padrao in (_PADRAO_15, _PADRAO_16):
         m = padrao.search(texto)
         if m:

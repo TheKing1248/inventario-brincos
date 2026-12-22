@@ -106,7 +106,7 @@ def abrir(app, ao_fechar):
             f"Conexão:  {app.estado_conexao}\n"
             f"Sessão:   {sessao}    Modo atual: {app.var_modo.get()}    "
             f"Última tag: {formatar(app.ultima_tag) or '-'}\n"
-            f"Eventos:  fila do Bluetooth={app.fila.qsize()}  registros de log={registro.memoria.contador}"
+            f"Eventos:  fila do bastão={app.fila.qsize()}  registros de log={registro.memoria.contador}"
             f"  threads ativas={threading.active_count()}\n"
             f"Banco:    {app.db.caminho}\n"
             f"Log:      {registro.ARQ_LOG}"))
