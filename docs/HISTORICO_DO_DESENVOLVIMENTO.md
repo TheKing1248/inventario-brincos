@@ -398,3 +398,72 @@ Detalhes em [VERSOES_E_EMPACOTAMENTO.md](VERSOES_E_EMPACOTAMENTO.md).
 - relatório próprio da contagem e uma janela de contagens anteriores.
 
 **Medido:** com um rebanho de 3.000 animais e um lote de 2.000, gravar uma leitura leva menos de 1 ms e recalcular a tela, 44 ms.
+
+## 33. Interface refeita (para a versão 3.0.0)
+
+**Pedido:** refazer toda a interface. A aparência antiga não era o principal: o problema era não ser prática, com muita informação desnecessária. Só as telas; o que o programa faz por trás e os dados ficam como estão.
+
+**O que não mudou:** as regras (`estoque.py`, `rebanho.py`, `contagem.py`), o banco (`armazenamento/`), a comunicação com o bastão e os relatórios. O banco e a configuração da 2.1.0 abrem sem conversão.
+
+**A ideia:** cada tarefa é uma linha numa barra lateral, e tudo o que ela precisa está numa tela só. Saíram a barra de módulos, as abas, a escolha de modo e as linhas de botões. O que não é do dia a dia foi para "Mais opções…". Um botão só aparece quando serve.
+
+**O que mudou no uso:**
+- Entrada, Saída e Conferência digitam brinco sem chip na própria tela. A janela "Digitar brincos" deixou de existir, e a leitura do bastão não abre mais janela;
+- 15 dígitos digitados são reconhecidos como chip, sem alternar com F2;
+- olhar outro modo não encerra a sessão; ela é finalizada na primeira leitura do outro modo;
+- em Brincos e em Sessões anteriores, o bastão só consulta. Antes, a leitura feita ali mudava o estoque;
+- finalizar não pergunta do relatório: há o botão **Ver relatório**. A conferência termina na página Resultado, com um botão para resolver os lidos fora do estoque;
+- "Continuar a anterior" vale para o modo que está na tela, e dois cliques numa sessão antiga só a mostram;
+- em Identificar, os dados que se repetem ficam recolhidos numa linha;
+- a contagem não perde animal lido com uma ficha aberta;
+- o programa abre direto na última tela, e só pergunta algo se caiu no meio de uma sessão ou se o banco tem problema.
+
+**O que deixou de existir:** o cadastro rápido, que cadastrava brincos sem sessão (agora os brincos entram pela tela Entrada), e a opção de fazer backup *antes* de começar (o backup manual e o automático ao fechar continuam).
+
+**Segunda rodada: menos coisa na tela.** Depois de usar, o Athos achou a interface ainda poluída. Regra adotada: à vista, só o que a tarefa pede naquele momento.
+- cada tela tem no máximo um botão principal; o resto foi para o botão **•••**;
+- saíram as frases de explicação, as molduras das tabelas e os rótulos repetidos; o fundo ficou branco e a barra lateral, clara;
+- na lista de leituras, só o que saiu do normal leva texto; coluna sem valor e lista vazia não aparecem;
+- lote e local da Entrada e as outras cores de brinco ficam recolhidos; o que está valendo continua escrito;
+- o resultado da conferência é o próprio título ("Faltam 31 de 65");
+- em Identificar, na primeira vez só se pede a fazenda.
+
+**Itens da auditoria da 2.1.0 atendidos no caminho:** E-01 (a parte da interface), E-02, E-03 (sessões e relatório), E-04 a E-11 e R-01 (contagem). Da B-03, só a parte do redesenho: a cada leitura se redesenha apenas a página que está na tela.
+
+**Como foi conferido:** 118 testes (2 só rodam no macOS); um banco e uma configuração criados pela 2.1.0 e abertos pela interface nova; processo morto com `kill -9` e sessão retomada; todas as telas fotografadas em 1180×760 e no tamanho mínimo.
+
+As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não viraram versão: a seção 34 trocou as telas.
+
+## 34. Painel gigante: telas novas em outra tecnologia (para a versão 3.0.0)
+
+**Pedido:** depois de usar a segunda rodada no Mac, o Athos ainda achou a interface feia e nada moderna, e pediu para rever tudo.
+
+**O diagnóstico:** o limite era a tecnologia. O Tkinter não desenha bem cantos arredondados, ícones, sombras nem letras muito grandes. Mais um ajuste em cima dele não resolveria.
+
+**A escolha:** foram desenhadas três direções bem diferentes para a mesma tela. O Athos escolheu o **Painel gigante**: a tela inteira muda de cor a cada leitura, e o número dá para ler de longe, no curral.
+
+**O que entrou:** a camada de telas foi escrita de novo em HTML, numa janela própria do Mac (biblioteca `pywebview`). Não usa navegador, internet nem servidor, e o aplicativo continua um só.
+
+**O que não mudou:** as regras, o banco, a comunicação com o bastão, os relatórios e onde os dados ficam.
+
+**O que mudou no uso, além da aparência:**
+- o menu foi para o alto; Backup, Relatórios e o resto ficam no botão **•••**;
+- um clique abre, e a caixa à esquerda marca. Não há mais duplo clique;
+- começar a digitar já escreve no campo da tela, sem clicar nele;
+- as fichas e janelinhas abrem dentro da própria tela;
+- fechar o programa não faz pergunta. A exceção é o backup automático que falhou;
+- **Emitir relatórios sozinho** substitui a opção "Só emitir quando eu pedir".
+
+**Decisões:**
+- uma thread só cuida do banco e do estado; a página pede ações pelo nome e recebe a descrição da tela. Assim os testes exercitam as telas sem abrir janela;
+- a fonte (Archivo, licença livre OFL) vai dentro do programa.
+
+**Problema encontrado:** no primeiro teste com a janela de verdade, o pedido do sistema para encerrar (`SIGTERM`) era ignorado. A espera pelos sinais passou a ser feita por uma thread própria (`signal.sigwait`), que não depende da biblioteca da janela.
+
+**Como foi conferido:** 126 testes; todas as telas fotografadas em dois tamanhos com dados de exemplo; o programa aberto de verdade numa janela WebKit, em Linux, e encerrado pelo sistema.
+
+**Falta conferir:** no Mac, a aparência, o aplicativo empacotado e o bastão real, antes de gerar a versão:
+
+```bash
+.venv/bin/python ferramentas/nova_versao.py grande "Interface nova: a tela inteira muda de cor a cada leitura e o número aparece gigante"
+```

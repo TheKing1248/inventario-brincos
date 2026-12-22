@@ -1,5 +1,5 @@
 """Permite iniciar com:  python -m inventario"""
 
-from inventario.interface.janela_principal import main
+from inventario.interface.janela import main
 
 main()

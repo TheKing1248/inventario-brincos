@@ -100,7 +100,7 @@ Em 📁 Banco de dados → **♻️ Restaurar backup…**:
 
 ### Quando o banco nem abre
 
-Se o arquivo estiver tão danificado que o SQLite não consegue abri-lo, a tela inicial mostra o erro e o botão **♻️ Restaurar um backup…**:
+Se o arquivo estiver tão danificado que o SQLite não consegue abri-lo, a abertura mostra o erro e o botão **Restaurar um backup…**:
 
 1. O backup escolhido é verificado. Um arquivo que não é um banco válido é recusado.
 2. O banco atual e os arquivos que o acompanham (`-wal`, `-shm`, selo) **não são apagados**: vão para `dados/banco_com_defeito_<data>/`.
@@ -110,7 +110,7 @@ Se o arquivo estiver tão danificado que o SQLite não consegue abri-lo, a tela 
 
 Fechar a janela do Terminal ou desligar o Mac com o programa aberto não derruba mais o programa "a seco". Ele recebe o pedido (sinais `SIGHUP`/`SIGTERM`) e faz o fechamento completo sem perguntas: backup automático (se ligado), verificação, selo e marca de fechamento normal.
 
-O relatório geral só é emitido nesse caso se a opção "Perguntar antes de emitir" estiver desligada, porque não há ninguém para confirmar.
+O relatório geral só é emitido nesse caso se a opção **Emitir relatórios sozinho** estiver ligada.
 
 Uma queda de energia ou um `kill -9` continuam sendo travamentos de verdade. Para eles vale a recuperação da próxima seção.
 
@@ -124,16 +124,16 @@ Uma queda de energia ou um `kill -9` continuam sendo travamentos de verdade. Par
 
 ### Ao abrir
 
-`recuperacao.interrupcao_anterior` lê o marcador. Se ele existe **sem** a marca de fechamento normal, a última execução foi interrompida. Se a sessão anotada ainda está aberta no banco, a tela inicial mostra o quadro de recuperação, com a sessão, os brincos salvos, a última leitura e as opções em uso. As escolhas são:
+`recuperacao.interrupcao_anterior` lê o marcador. Se ele existe **sem** a marca de fechamento normal, a última execução foi interrompida. Se a sessão anotada ainda está aberta no banco, a abertura mostra o quadro de recuperação, com a sessão, os brincos salvos, a última leitura e as opções em uso. As escolhas são:
 
 - **Retomar:** a sessão volta com o mesmo modo e opções. `sessoes.interrupcoes` aumenta em 1, e o relatório da sessão registra que ela foi retomada.
-- **Finalizar:** a sessão é encerrada normalmente (verificação, selo, relatório se você confirmar, e a conciliação se for conferência).
+- **Finalizar:** a sessão é encerrada normalmente (verificação, selo, relatório se estiver configurado para sair sozinho, e a conciliação se for conferência).
 
-O quadro aparece mesmo que "Mostrar estas opções ao iniciar" esteja desligado.
+Sem uma sessão interrompida nem problema no banco, a tela inicial não pergunta nada e o programa abre direto.
 
 ### Registro de falhas graves
 
-Uma falha de segmentação (por exemplo, dentro do Tk) não pode ser capturada pelo Python. Por isso o programa liga o `faulthandler` no início: se o processo morrer assim, a pilha de chamadas de todas as threads vai para `dados/travamentos.log`, para diagnóstico.
+Uma falha de segmentação (por exemplo, dentro da janela do sistema) não pode ser capturada pelo Python. Por isso o programa liga o `faulthandler` no início: se o processo morrer assim, a pilha de chamadas de todas as threads vai para `dados/travamentos.log`, para diagnóstico.
 
 ### Testado com queda de verdade
 
