@@ -503,8 +503,8 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 - o botão "Mostrar no Finder" virou "Mostrar na pasta";
 - as regras, o banco e a aparência não mudaram.
 
-**Como foi conferido:** o GitHub passou a rodar, a cada alteração, os testes e a janela de verdade nos três sistemas (`ferramentas/conferir_janela.py`).
+**Como foi conferido:** o GitHub passou a rodar, a cada alteração, os testes e a janela de verdade nos três sistemas (`ferramentas/conferir_janela.py`). Passou no Windows e no Linux. No macOS o teste não chegou a rodar em 22/12: o GitHub estava sem máquinas Mac livres.
 
 **Problema encontrado no Windows:** com o banco estragado, "Restaurar um backup…" falhava. O programa ainda segurava o arquivo ruim, e o Windows não deixa trocar um arquivo aberto. Agora o banco que não abre é largado na hora.
 
-**Falta conferir:** o bastão real no Windows e no Linux, por Bluetooth e pelo cabo. No Mac, o cabo com esta versão.
+**Falta conferir:** o bastão real no Windows e no Linux, por Bluetooth e pelo cabo. No Mac, abrir esta versão e usar o cabo.

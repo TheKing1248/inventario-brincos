@@ -70,7 +70,7 @@ O programa é o mesmo nos três sistemas. Escolha o seu:
 
 | | macOS | Windows | Linux |
 |---|---|---|---|
-| Abrir, gravar um brinco e fechar | ✅ | ✅ teste automático (Windows Server, Python 3.10 e 3.14) | ✅ teste automático (Ubuntu 24.04) |
+| Abrir, gravar um brinco e fechar | ✅ em uso num MacBook Air, antes do ajuste para os outros sistemas; falta repetir | ✅ teste automático (Windows Server, Python 3.10 e 3.14) | ✅ teste automático (Ubuntu 24.04) |
 | Bastão por Bluetooth | ✅ com o bastão real | ⚠️ ainda não testado | ⚠️ ainda não testado |
 | Bastão pelo cabo USB | ⚠️ o bastão envia pelo cabo; falta testar dentro do programa | ⚠️ só simulado | ⚠️ só simulado |
 
