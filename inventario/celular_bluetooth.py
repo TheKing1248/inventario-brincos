@@ -198,6 +198,16 @@ class TrocaBluetooth:
         if aparelho is None:
             raise ErroTroca(SEM_CELULAR)
         canal = _Canal()
+        try:
+            await self._conversar(aparelho, codigo, canal)
+        except ErroTroca:
+            raise
+        except Exception:
+            canal.conferir()            # a queda no meio de uma escrita aparece antes como erro do Bluetooth
+            raise
+        self._avisar("pronto")
+
+    async def _conversar(self, aparelho, codigo, canal):
         async with self._cliente(aparelho, timeout=20, disconnected_callback=lambda _c: canal.falhar(CAIU)) as cli:
             await cli.start_notify(CONTROLE, canal.controle)
             await cli.start_notify(DADOS, canal.dados)
@@ -231,7 +241,6 @@ class TrocaBluetooth:
             if (await canal.esperar("recebido", GRAVACAO_S)).get("sha256") != selo(rebanho):
                 raise ErroTroca("O celular não confirmou o rebanho. Tente de novo.")
             canal.encerrar()
-        self._avisar("pronto")
 
 
 async def _espaco(cli):

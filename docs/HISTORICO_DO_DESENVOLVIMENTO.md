@@ -617,3 +617,5 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 194 testes (1 pulado), em Linux, com o bastão simulado, e o aviso em Chromium.
 
 **Falta conferir:** no bastão real. A resposta dele a este comando nunca foi gravada, e o teste espera as leituras guardadas serem copiadas.
+
+**Instalação (22/12/2026, 18h31):** a versão `ca27475`, com esta opção e a sincronização por Bluetooth, substituiu a anterior no MacBook Air. Dados iguais, bastão conectado, hora aceita e bateria lida (88%). A opção de apagar não foi usada.

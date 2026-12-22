@@ -65,6 +65,9 @@ class Celular:
         assert response and len(dados) <= self.mtu_size - 3
         await asyncio.sleep(0)
         if caract == B.DADOS:
+            if self.defeito == "queda_na_escrita":
+                self.caiu(self)
+                raise OSError("desconectado")
             self.recepcao.receber(dados)
             if self.recepcao.completa:
                 self.rebanho = B.abrir(bytes(self.recepcao.dados))
@@ -170,6 +173,10 @@ class TestTroca(unittest.TestCase):
     def test_conexao_em_que_a_mensagem_nao_cabe(self):
         self.assertEqual(self.trocar(Celular(mtu=23))[0], ["achados", "erro"])
         self.assertEqual(self.mensagem, B.PEQUENO)
+
+    def test_queda_durante_a_escrita_diz_que_caiu(self):
+        self.assertEqual(self.trocar(Celular(defeito="queda_na_escrita"))[0][-1], "erro")
+        self.assertEqual(self.mensagem, B.CAIU)
 
     def test_gzip_que_incha_e_recusado(self):
         with mock.patch.object(B, "LIMITE", 1000), self.assertRaises(B.ErroTroca):
