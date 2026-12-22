@@ -380,33 +380,81 @@ def corrigir_animal(banco, animal_id, **novos):
 
 
 def trocar_numero(banco, animal_id, visual):
-    """Troca o brinco numerado do animal. O antigo sai dele e fica fora do estoque, como removido."""
+    """Corrige o brinco numerado do animal. O antigo sai dele e fica fora do estoque, como removido."""
+    if not ID.e_visual(visual):
+        raise ErroRebanho("Número de brinco inválido.")
+    trocar_brinco(banco, animal_id, visual, "Número corrigido")
+
+
+def trocar_brinco(banco, animal_id, novo, motivo, situacao="removido", quando=None):
+    """Põe um brinco no lugar do que o animal tinha, do mesmo tipo: chip por chip, número por número. O antigo
+    continua no histórico dele, com a data e o motivo, e fica fora do estoque, na situação dada.
+    Devolve {antigo, situacao_antiga, origem}, para desfazer, ou None se ele já está com este brinco."""
     a = animal(banco, animal_id)
     if a is None:
         raise ErroRebanho("Animal não encontrado.")
-    if not ID.e_visual(visual):
-        raise ErroRebanho("Número de brinco inválido.")
-    antigo = a["visual"]
-    if visual == antigo:
-        return
-    conferir_brinco(banco, visual)
-    quando = agora()
-    descricao = f"brinco: “{ID.formatar(antigo) if antigo else ''}” → “{ID.formatar(visual)}”"
+    antigo = a["visual" if ID.e_visual(novo) else "chip"] or ""
+    if novo == antigo:
+        return None
+    origem, quando = conferir_brinco(banco, novo), quando or agora()
+    escrito = lambda tag: ID.formatar(tag) if tag else ""
     with banco.transacao():
         if antigo:
-            banco.con.execute("UPDATE animal_brincos SET retirado_em=?, motivo='Número corrigido' "
-                              "WHERE animal_id=? AND tag=? AND retirado_em IS NULL", (quando, animal_id, antigo))
-            banco.salvar_brinco(antigo, pelo_rebanho=True, status="removido")
-        banco.salvar_brinco(visual, pelo_rebanho=True, status=APLICADO_NO_ANIMAL)
+            banco.con.execute("UPDATE animal_brincos SET retirado_em=?, motivo=? WHERE animal_id=? AND tag=? "
+                              "AND retirado_em IS NULL", (quando, motivo, animal_id, antigo))
+            banco.salvar_brinco(antigo, pelo_rebanho=True, status=situacao)
+        banco.salvar_brinco(novo, pelo_rebanho=True, status=APLICADO_NO_ANIMAL)
         banco.con.execute("INSERT INTO animal_brincos (animal_id, tag, colocado_em) VALUES (?,?,?)",
-                          (animal_id, visual, quando))
-        banco.con.execute("UPDATE animais SET atualizado_em=? WHERE id=?", (quando, animal_id))
-        _evento(banco, animal_id, CORRECAO, descricao, quando)
-    log.info("Animal %s corrigido: %s", animal_id, descricao)
+                          (animal_id, novo, quando))
+        banco.con.execute("UPDATE animais SET atualizado_em=? WHERE id=?", (agora(), animal_id))
+        evento_id = _evento(banco, animal_id, CORRECAO, f"brinco: “{escrito(antigo)}” → “{escrito(novo)}” ({motivo.lower()})", quando)
+    log.info("Animal %s: brinco %r trocado por %r (%s)", animal_id, antigo, novo, motivo)
+    return {"antigo": antigo, "origem": origem, "evento": evento_id}
+
+
+def desfazer_troca(banco, animal_id, novo, feito):
+    """Volta ao brinco de antes. Só vale enquanto o novo ainda está no animal."""
+    a = animal(banco, animal_id)
+    if a is None or novo not in (a["chip"], a["visual"]):
+        raise ErroRebanho("O brinco deste animal já foi trocado de novo.")
+    antigo = feito["antigo"]
+    if not antigo and not a["marca_fogo"] and not (a["chip"] and a["visual"]):
+        raise ErroRebanho("O animal ficaria sem nenhuma identificação.")
+    with banco.transacao():
+        banco.con.execute("DELETE FROM animal_brincos WHERE animal_id=? AND tag=? AND retirado_em IS NULL", (animal_id, novo))
+        if feito["origem"] == "novo":
+            banco.con.execute("DELETE FROM brincos WHERE tag=?", (novo,))
+        else:
+            banco.salvar_brinco(novo, pelo_rebanho=True, status="ativo")
+        if antigo:
+            conferir = banco.brinco(antigo)
+            if conferir is not None and conferir["status"] in ("ativo", APLICADO_NO_ANIMAL):
+                raise ErroRebanho(f"{ID.formatar(antigo)} já voltou a ser usado.")
+            banco.con.execute("UPDATE animal_brincos SET retirado_em=NULL, motivo='' WHERE id=(SELECT MAX(id) FROM animal_brincos "
+                              "WHERE animal_id=? AND tag=?)", (animal_id, antigo))
+            banco.salvar_brinco(antigo, pelo_rebanho=True, status=APLICADO_NO_ANIMAL)
+        banco.con.execute("DELETE FROM eventos_animal WHERE id=?", (feito["evento"],))
+        banco.con.execute("UPDATE animais SET atualizado_em=? WHERE id=?", (agora(), animal_id))
+
+
+def mudar_de_lote(banco, animal_id, fazenda_id, lote, quando=None):
+    """Põe o animal num lote da fazenda, transferindo-o se ele está em outra. Devolve o que serve para desfazer."""
+    a = animal(banco, animal_id)
+    with banco.transacao():
+        transferencia = transferir(banco, animal_id, fazenda_id, quando=quando) if a["fazenda_id"] != fazenda_id else None
+        banco.con.execute("UPDATE animais SET lote=?, atualizado_em=? WHERE id=?", (lote, agora(), animal_id))
+    return {"lote": a["lote"] or "", "transferencia": transferencia}
+
+
+def desfazer_lote(banco, animal_id, feito):
+    with banco.transacao():
+        if feito["transferencia"]:
+            desfazer_transferencia(banco, feito["transferencia"])
+        banco.con.execute("UPDATE animais SET lote=?, atualizado_em=? WHERE id=?", (feito["lote"], agora(), animal_id))
 
 
 # ------------------------- transferência entre fazendas -------------------------
-def transferir(banco, animal_id, fazenda_destino_id, pasto=""):
+def transferir(banco, animal_id, fazenda_destino_id, pasto="", quando=None):
     """Leva o animal para outra fazenda (ou outro pasto da mesma). Devolve o id do evento criado,
     ou None se ele já estava nessa fazenda e nesse pasto."""
     a = animal(banco, animal_id)
@@ -420,12 +468,12 @@ def transferir(banco, animal_id, fazenda_destino_id, pasto=""):
     pasto = " ".join((pasto or "").split())
     if a["fazenda_id"] == fazenda_destino_id and (not pasto or pasto == (a["pasto"] or "")):
         return None
-    quando = agora()
+    quando = quando or agora()
     with banco.transacao():
         evento_id = _evento(banco, animal_id, TRANSFERENCIA, "", quando, origem=a["fazenda_id"],
                             destino=fazenda_destino_id, pasto=pasto)
         banco.con.execute("UPDATE animais SET fazenda_id=?, pasto=?, atualizado_em=? WHERE id=?",
-                          (fazenda_destino_id, pasto, quando, animal_id))
+                          (fazenda_destino_id, pasto, agora(), animal_id))
     log.info("Animal %s transferido: fazenda %s -> %s (pasto %r)", animal_id, a["fazenda_id"],
              fazenda_destino_id, pasto)
     return evento_id

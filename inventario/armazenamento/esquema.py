@@ -18,6 +18,8 @@ Módulo Rebanho (regras em inventario/rebanho.py):
     iatf            cada protocolo de IATF: nome, dias das etapas (0,8,10) e a data do D0
     manejos         cada manejo feito num dia: o que foi, o produto, a dose, e a etapa se for de IATF
     manejo_animais  os animais que passaram em cada manejo (regras em inventario/manejo.py)
+    manejo_telas    as listas de manejos usadas em cada trabalho
+    conjuntos       as listas guardadas, para começar um trabalho com elas
     manejos_apagados  as chaves dos que foram apagados aqui, para o celular não os trazer de volta
 
 Troca com o celular:
@@ -153,7 +155,7 @@ CREATE TABLE IF NOT EXISTS iatf (
 CREATE TABLE IF NOT EXISTS manejos (
     id          INTEGER PRIMARY KEY,
     chave       TEXT NOT NULL UNIQUE,
-    tipo        TEXT NOT NULL,                -- iatf, remedio, vacina, cura, outro
+    tipo        TEXT NOT NULL,                -- ver TIPOS em inventario/manejo.py
     nome        TEXT DEFAULT '',              -- só no tipo outro
     iatf_id     INTEGER REFERENCES iatf(id),
     dia         INTEGER,                      -- a etapa da IATF: 0, 8, 10
@@ -176,6 +178,19 @@ CREATE TABLE IF NOT EXISTS manejo_animais (
     perfil_novo  TEXT DEFAULT '',             -- se esta leitura criou o perfil: de onde veio o brinco (estoque, novo)
     evento_id    INTEGER,                     -- o evento na linha do tempo do animal
     UNIQUE (manejo_id, animal_id)
+);
+CREATE TABLE IF NOT EXISTS manejo_telas (
+    lote     TEXT NOT NULL,                   -- o trabalho: ver manejos.lote
+    manejos  TEXT NOT NULL,                   -- os ids dos manejos da lista: 4,5,7
+    usada    INTEGER NOT NULL DEFAULT 0,      -- 1 = algum animal passou com ela
+    PRIMARY KEY (lote, manejos)
+);
+CREATE TABLE IF NOT EXISTS conjuntos (
+    chave      TEXT PRIMARY KEY,              -- a mesma no computador e no celular
+    nome       TEXT NOT NULL DEFAULT '',      -- vazio = aparece pelo que contém
+    itens      TEXT NOT NULL,                 -- os manejos dele, em JSON: ver inventario/conjuntos.py
+    apagado    INTEGER NOT NULL DEFAULT 0,    -- 1 = apagado; a linha fica, para ele não voltar do celular
+    criado_em  TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS manejos_apagados (
     chave TEXT PRIMARY KEY                    -- não volta quando o celular sincronizar de novo
@@ -219,9 +234,12 @@ MIGRACOES = [
     ("manejos", "inseminador", "TEXT DEFAULT ''"),
     ("manejo_animais", "valor", "TEXT DEFAULT ''"),       # o peso em kg, ou Prenha / Vazia
     ("manejo_animais", "fertili_em", "TEXT DEFAULT ''"),  # quando foi lançado no Fertili 360; vazio = ainda não
+    ("manejos", "lote", "TEXT DEFAULT ''"),               # igual nos manejos feitos juntos, no mesmo trabalho
+    ("manejo_animais", "antes", "TEXT DEFAULT ''"),       # no lote e na troca de brinco: como era, em JSON, para desfazer
+    ("manejos", "na_lista", "INTEGER DEFAULT 1"),         # 1 = o próximo animal também recebe
 ]
 
-VERSAO_DO_ESQUEMA = 2       # aumente ao mudar tabelas ou colunas
+VERSAO_DO_ESQUEMA = 3       # aumente ao mudar tabelas ou colunas
 MAIS_NOVO = "este banco foi gravado por uma versão mais nova do programa. Atualize o programa para usá-lo"
 
 

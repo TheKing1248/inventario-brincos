@@ -1,7 +1,13 @@
 """Manejos do rebanho: o que foi feito em cada animal, com a data.
 
-Escolhe-se o manejo uma vez e depois é só passar o bastão nos animais. Cada animal que passa fica
+Escolhe-se o que vai ser feito uma vez e depois é só passar o bastão nos animais. Cada animal que passa fica
 gravado na hora (manejo_animais) e ganha um evento na linha do tempo dele.
+
+Num trabalho podem ser feitos vários manejos de uma vez: são os que têm o mesmo "lote". Cada um continua sendo
+um manejo inteiro, com os animais dele, e um animal fica só nos que foram feitos nele.
+
+    a lista    os manejos que o próximo animal recebe (na_lista). Muda no meio do trabalho, sem mexer em quem passou
+    as telas   as listas já usadas neste trabalho, para voltar a uma delas com um toque
 
     iatf      inseminação em etapas. O protocolo guarda o dia do D0 e as etapas (0, 8 e 10, por exemplo);
               cada etapa é um manejo. Da segunda em diante, os esperados são os animais que passaram no D0.
@@ -10,6 +16,9 @@ gravado na hora (manejo_animais) e ganha um evento na linha do tempo dele.
     cura      o que foi curado (umbigo, bicheira, casco) e, se houver, o produto
     pesagem   o peso de cada animal, em kg
     diagnostico  diagnóstico de gestação: prenha ou vazia
+    lugar     entrada num lote da fazenda do trabalho; o animal de outra fazenda é transferido
+    troca     brinco perdido ou estragado: o animal ganha um brinco novo e continua o mesmo. Pode ser feita em
+              qualquer trabalho, num animal só, e nunca fica na lista
     outro     qualquer outro, com o nome que se quiser
 
 Na pesagem e no diagnóstico, cada animal tem um valor, informado depois de passar o bastão.
@@ -17,9 +26,10 @@ Na pesagem e no diagnóstico, cada animal tem um valor, informado depois de pass
 O número do brinco, o chip e a marca de fogo apontam para um animal só: o perfil. Um chip lido que
 ainda não está em nenhum animal cria o perfil na hora, na fazenda do manejo, para o curral não parar.
 
-Só pode haver um manejo em andamento. A data pode ser anterior, para lançar o que já foi feito.
+Só pode haver um trabalho em andamento. A data pode ser anterior, para lançar o que já foi feito.
 """
 
+import json
 import logging
 import re
 import uuid
@@ -33,13 +43,19 @@ log = logging.getLogger("inventario.rebanho")
 
 IATF, REMEDIO, VACINA, CURA, OUTRO = "iatf", "remedio", "vacina", "cura", "outro"
 PESAGEM, DIAGNOSTICO = "pesagem", "diagnostico"
+LUGAR, TROCA = "lugar", "troca"
 COM_VALOR = (PESAGEM, DIAGNOSTICO)          # cada animal tem o seu valor
 PRENHA, VAZIA = "Prenha", "Vazia"
 SO_FEMEA = (IATF, DIAGNOSTICO)
 TIPOS = {IATF: "IATF", REMEDIO: "Remédio", VACINA: "Vacina", CURA: "Cura", PESAGEM: "Pesagem",
-         DIAGNOSTICO: "Diagnóstico", OUTRO: "Outro"}
+         DIAGNOSTICO: "Diagnóstico", LUGAR: "Lote", OUTRO: "Outro", TROCA: "Troca de brinco"}
+DA_LISTA = tuple(t for t in TIPOS if t != TROCA)
+PERDIDO, ESTRAGADO = "Perdido", "Estragado"
+MOTIVOS_DA_TROCA = {PERDIDO: "perdido", ESTRAGADO: "removido"}      # motivo: situação do brinco antigo no estoque
+CHIP, NUMERO = "chip", "número"
 OBRIGATORIO = {REMEDIO: ("produto", "Informe o remédio."), VACINA: ("produto", "Informe a vacina."),
-               CURA: ("motivo", "Informe o que foi curado."), OUTRO: ("nome", "Informe o nome do manejo.")}
+               CURA: ("motivo", "Informe o que foi curado."), OUTRO: ("nome", "Informe o nome do manejo."),
+               LUGAR: ("nome", "Informe o lote.")}
 CAMPOS = ("nome", "produto", "dose", "motivo", "semen", "inseminador", "observacao")
 DIAS_PADRAO = "0, 8, 10"
 
@@ -100,9 +116,21 @@ def manejo(banco, manejo_id):
     return banco.con.execute(_SELECT + " WHERE m.id=?", (manejo_id,)).fetchone()
 
 
+def abertos(banco):
+    """Os manejos do trabalho em andamento, na ordem em que entraram nele."""
+    return banco.con.execute(_SELECT + " WHERE m.fim IS NULL ORDER BY m.id").fetchall()
+
+
 def aberto(banco):
-    """O manejo em andamento, ou None."""
-    return banco.con.execute(_SELECT + " WHERE m.fim IS NULL ORDER BY m.id DESC LIMIT 1").fetchone()
+    """O primeiro manejo do trabalho em andamento, ou None."""
+    return next(iter(abertos(banco)), None)
+
+
+def do_trabalho(banco, m):
+    """Os manejos feitos junto com este, ele inclusive."""
+    if not m["lote"]:
+        return [m]
+    return banco.con.execute(_SELECT + " WHERE m.lote=? ORDER BY m.id", (m["lote"],)).fetchall()
 
 
 def listar(banco):
@@ -121,7 +149,15 @@ def titulo(m):
         return m["nome"]
     if m["tipo"] in COM_VALOR:
         return TIPOS[m["tipo"]]
+    if m["tipo"] == LUGAR:
+        return f"Lote {m['nome']}"
+    if m["tipo"] == TROCA:
+        return f"Troca de {'brinco' if m['nome'] == NUMERO else 'chip'}"
     return f"{TIPOS[m['tipo']]} {m['motivo'] if m['tipo'] == CURA else m['produto']}"
+
+
+def titulos(manejos):
+    return " + ".join(titulo(m) for m in manejos)
 
 
 def ler_valor(tipo, texto):
@@ -140,13 +176,15 @@ def ler_valor(tipo, texto):
 
 
 def valor_por_extenso(tipo, valor):
+    if tipo == TROCA:
+        return f"novo: {ID.formatar(valor)}" if valor else ""
     return f"{valor} kg" if tipo == PESAGEM and valor else valor
 
 
 def descrever(m, valor=""):
     """O manejo por inteiro, para a linha do tempo. valor: o do animal, na pesagem e no diagnóstico."""
     partes = [titulo(m), valor_por_extenso(m["tipo"], valor), m["protocolo"] if m["tipo"] == IATF else "",
-              m["produto"] if m["tipo"] in (IATF, CURA, OUTRO, *COM_VALOR) else "", m["dose"],
+              m["fazenda"] if m["tipo"] == LUGAR else "", m["produto"] if m["tipo"] in (IATF, CURA, OUTRO, *COM_VALOR) else "", m["dose"],
               m["motivo"] if m["tipo"] != CURA else "", f"sêmen {m['semen']}" if m["semen"] else "",
               f"inseminador {m['inseminador']}" if m["inseminador"] else "", m["observacao"]]
     return " · ".join(p for p in partes if p)
@@ -173,6 +211,23 @@ def itens(banco, manejo_id):
     return banco.con.execute(
         f"""SELECT i.*, {_ANIMAL_DO_ITEM} FROM manejo_animais i JOIN animais a ON a.id=i.animal_id
             WHERE i.manejo_id=? ORDER BY i.id DESC""", (manejo_id,)).fetchall()
+
+
+def animais_do_trabalho(banco, manejos):
+    """Os animais que passaram, o mais recente primeiro: [{animal, itens: {manejo_id: item}}]. Cada animal uma vez."""
+    animais = {}
+    linhas = [i for m in manejos for i in itens(banco, m["id"])]
+    for i in sorted(linhas, key=lambda i: i["id"]):
+        animais.setdefault(i["animal_id"], {"animal": i, "itens": {}})["itens"][i["manejo_id"]] = i
+    return list(animais.values())[::-1]
+
+
+def itens_do_animal(banco, manejos, animal_id):
+    """{manejo_id: item} do que este animal recebeu nestes manejos."""
+    marcas = ",".join("?" * len(manejos))
+    return {i["manejo_id"]: i for i in banco.con.execute(
+        f"SELECT * FROM manejo_animais WHERE animal_id=? AND manejo_id IN ({marcas})",
+        (animal_id, *(m["id"] for m in manejos)))}
 
 
 def na_etapa(banco, iatf_id, dia):
@@ -232,24 +287,62 @@ def iatf_do_animal(banco, animal_id):
 
 
 # ------------------------- começar e finalizar -------------------------
-def iniciar(banco, tipo, fazenda_id, data="", categoria="", iatf_id=None, dia=0, dias=DIAS_PADRAO, **campos):
-    """Começa um manejo. IATF sem iatf_id cria um protocolo novo, e a data vira o D0. Devolve o id."""
+def iniciar(banco, tipo, fazenda_id, data="", categoria="", **item):
+    """Começa um trabalho com um manejo só. Devolve o id dele."""
+    return iniciar_varios(banco, [{"tipo": tipo, **item}], fazenda_id, data, categoria)[0]
+
+
+def iniciar_varios(banco, itens, fazenda_id, data="", categoria=""):
+    """Começa um trabalho com um ou mais manejos. Cada item: tipo, os CAMPOS e, na IATF, iatf_id, dia e dias.
+    IATF sem iatf_id cria um protocolo novo, e a data vira o D0. Devolve os ids."""
     if aberto(banco) is not None:
         raise ErroManejo("Já há um manejo em andamento. Finalize-o antes de começar outro.")
+    if not itens:
+        raise ErroManejo("Escolha o manejo.")
+    data, categoria = ler_data(data), R.conferir_perfil({"categoria": _limpo(categoria)})["categoria"]
+    lote, ids = uuid.uuid4().hex, []
+    with banco.transacao():
+        for item in itens:
+            ids.append(_criar(banco, item, lote, fazenda_id, data, categoria, ids))
+        anotar_tela(banco, lote, ids, usada=False)
+    log.info("Trabalho iniciado em %s: %s", data, titulos(abertos(banco)))
+    return ids
+
+
+def acrescentar(banco, item, na_lista=True):
+    """Põe mais um manejo no trabalho em andamento. Se ele já está lá, é o mesmo. Devolve o id.
+    na_lista: os próximos animais também recebem."""
+    manejos = abertos(banco)
+    if not manejos:
+        raise ErroManejo("Comece um manejo primeiro.")
+    m = manejos[0]
+    with banco.transacao():
+        lote = m["lote"]
+        if not lote:                                # começado por uma versão anterior, que só fazia um por vez
+            lote = uuid.uuid4().hex
+            banco.con.execute("UPDATE manejos SET lote=? WHERE id=?", (lote, m["id"]))
+        manejo_id = _criar(banco, item, lote, m["fazenda_id"], m["data"], m["categoria"], [x["id"] for x in manejos], na_lista)
+        if na_lista:
+            ligar(banco, manejo_id)
+    return manejo_id
+
+
+def _criar(banco, item, lote, fazenda_id, data, categoria, junto, na_lista=True):
+    """Confere e grava um manejo. junto: os ids dos que já estão no trabalho; se este é igual a um deles, devolve o dele."""
+    tipo, iatf_id, dia = item.get("tipo"), item.get("iatf_id"), item.get("dia") or 0
     if tipo not in TIPOS:
         raise ErroManejo("Escolha o manejo.")
     if R.fazenda(banco, fazenda_id) is None:
         raise ErroManejo("Escolha a fazenda.")
-    valores = {c: _limpo(campos.get(c)) for c in CAMPOS}
+    valores = {c: _limpo(item.get(c)) for c in CAMPOS}
     campo, recado = OBRIGATORIO.get(tipo, (None, ""))
     if campo and not valores[campo]:
         raise ErroManejo(recado)
-    data = ler_data(data)
-    categoria = R.conferir_perfil({"categoria": _limpo(categoria)})["categoria"]
+    junto = [manejo(banco, i) for i in junto]
     protocolo_novo = None
     if tipo == IATF:
         if iatf_id is None:
-            protocolo_novo = (valores["nome"] or f"IATF {date.fromisoformat(data):%d/%m/%Y}", ler_dias(dias))
+            protocolo_novo = (valores["nome"] or f"IATF {date.fromisoformat(data):%d/%m/%Y}", ler_dias(item.get("dias", DIAS_PADRAO)))
             dia = 0
         else:
             p = protocolo(banco, iatf_id)
@@ -258,23 +351,76 @@ def iniciar(banco, tipo, fazenda_id, data="", categoria="", iatf_id=None, dia=0,
             if dia and data <= p["d0"]:
                 raise ErroManejo(f"O D{dia} tem de ser depois do D0, que foi em {date.fromisoformat(p['d0']):%d/%m/%Y}.")
         valores["nome"] = ""
+        outra = next((m for m in junto if m["tipo"] == IATF), None)
+        if outra is not None:
+            if iatf_id is not None and (outra["iatf_id"], outra["dia"]) == (iatf_id, dia):
+                return outra["id"]
+            raise ErroManejo("Já há uma IATF neste trabalho.")
     else:
         iatf_id = dia = None
     if tipo != IATF or protocolo_novo or dia != dias_de(p)[-1]:     # só a inseminação tem sêmen e inseminador
         valores["semen"] = valores["inseminador"] = ""
+    igual = next((m for m in junto if m["tipo"] == tipo != IATF and all(
+        m[c].casefold() == valores[c].casefold() for c in CAMPOS if c != "observacao")), None)
+    if igual is not None:
+        return igual["id"]
+    if protocolo_novo:
+        iatf_id = banco.con.execute(
+            "INSERT INTO iatf (chave, nome, dias, d0, criado_em) VALUES (?,?,?,?,?)",
+            (uuid.uuid4().hex, protocolo_novo[0], ",".join(map(str, protocolo_novo[1])), data, agora())).lastrowid
+    elif iatf_id is not None:
+        banco.con.execute("UPDATE iatf SET encerrado_em=NULL WHERE id=?", (iatf_id,))
+    return banco.con.execute(
+        f"INSERT INTO manejos (chave, tipo, {', '.join(CAMPOS)}, iatf_id, dia, fazenda_id, categoria, data, inicio, lote, na_lista) "
+        f"VALUES ({','.join('?' * (len(CAMPOS) + 10))})",
+        (uuid.uuid4().hex, tipo, *valores.values(), iatf_id, dia, fazenda_id, categoria, data, agora(), lote, int(na_lista))).lastrowid
+
+
+# ------------------------- a lista e as telas -------------------------
+def lista(manejos):
+    """Os que o próximo animal recebe."""
+    return [m for m in manejos if m["na_lista"]]
+
+
+def ligar(banco, manejo_id, ligado=True):
+    """Põe ou tira um manejo da lista. Quem já passou fica como está."""
+    _conferir_aberto(banco, manejo_id)
     with banco.transacao():
-        if protocolo_novo:
-            iatf_id = banco.con.execute(
-                "INSERT INTO iatf (chave, nome, dias, d0, criado_em) VALUES (?,?,?,?,?)",
-                (uuid.uuid4().hex, protocolo_novo[0], ",".join(map(str, protocolo_novo[1])), data, agora())).lastrowid
-        elif iatf_id is not None:
-            banco.con.execute("UPDATE iatf SET encerrado_em=NULL WHERE id=?", (iatf_id,))
-        manejo_id = banco.con.execute(
-            f"INSERT INTO manejos (chave, tipo, {', '.join(CAMPOS)}, iatf_id, dia, fazenda_id, categoria, data, inicio) "
-            f"VALUES ({','.join('?' * (len(CAMPOS) + 8))})",
-            (uuid.uuid4().hex, tipo, *valores.values(), iatf_id, dia, fazenda_id, categoria, data, agora())).lastrowid
-    log.info("Manejo %s iniciado: %s em %s", manejo_id, titulo(manejo(banco, manejo_id)), data)
-    return manejo_id
+        banco.con.execute("UPDATE manejos SET na_lista=? WHERE id=?", (int(bool(ligado)), manejo_id))
+
+
+def usar_tela(banco, ids):
+    """Troca a lista inteira pela de uma tela."""
+    manejos = abertos(banco)
+    if not ids or not set(ids) <= {m["id"] for m in manejos}:
+        raise ErroManejo("Essa tela não é deste trabalho.")
+    with banco.transacao():
+        for m in manejos:
+            banco.con.execute("UPDATE manejos SET na_lista=? WHERE id=?", (int(m["id"] in ids), m["id"]))
+
+
+def anotar_tela(banco, lote, ids, usada=True):
+    """Guarda a lista entre as telas do trabalho. usada: algum animal passou com ela."""
+    if lote and ids:
+        banco.con.execute(
+            "INSERT INTO manejo_telas (lote, manejos, usada) VALUES (?,?,?) ON CONFLICT(lote, manejos) DO UPDATE SET "
+            "usada=MAX(usada, excluded.usada)", (lote, ",".join(map(str, sorted(ids))), int(usada)))
+
+
+def telas(banco, manejos, usadas=False):
+    """As listas deste trabalho, na ordem em que surgiram: [[manejo, ...]]. Sempre inclui a de agora.
+    usadas: só aquelas com que algum animal passou."""
+    por_id, achadas = {m["id"]: m for m in manejos if m["tipo"] != TROCA}, []
+    linhas = banco.con.execute("SELECT manejos FROM manejo_telas WHERE lote=? AND usada>=? ORDER BY rowid",
+                               (manejos[0]["lote"], int(usadas))).fetchall() if manejos else []
+    listas = [[int(i) for i in l["manejos"].split(",")] for l in linhas]
+    if not usadas:
+        listas.append([m["id"] for m in lista(manejos)])
+    for ids in listas:
+        tela = [por_id[i] for i in ids if i in por_id]
+        if tela and tela not in achadas:
+            achadas.append(tela)
+    return achadas
 
 
 def _conferir_aberto(banco, manejo_id):
@@ -285,18 +431,22 @@ def _conferir_aberto(banco, manejo_id):
 
 
 def finalizar(banco, manejo_id):
-    """Fecha o manejo. Sem nenhum animal, ele é apagado. A última etapa completa encerra a IATF.
+    """Fecha o trabalho deste manejo. O manejo sem nenhum animal é apagado. A última etapa completa encerra a IATF.
     Devolve quantos animais passaram."""
-    m = _conferir_aberto(banco, manejo_id)
+    from inventario import conjuntos            # ele usa as regras daqui
+    manejos = do_trabalho(banco, _conferir_aberto(banco, manejo_id))
+    total = len(animais_do_trabalho(banco, manejos))
     with banco.transacao():
-        if m["animais"]:
-            banco.con.execute("UPDATE manejos SET fim=? WHERE id=?", (agora(), manejo_id))
-            if m["tipo"] == IATF and m["dia"] == dias_de(protocolo(banco, m["iatf_id"]))[-1] and not faltando(banco, manejo_id):
+        conjuntos.guardar_usados(banco, telas(banco, manejos, usadas=True))
+        for m in manejos:
+            if not m["animais"]:
+                apagar_vazio(banco, m)
+                continue
+            banco.con.execute("UPDATE manejos SET fim=? WHERE id=?", (agora(), m["id"]))
+            if m["tipo"] == IATF and m["dia"] == dias_de(protocolo(banco, m["iatf_id"]))[-1] and not faltando(banco, m["id"]):
                 encerrar_iatf(banco, m["iatf_id"])
-        else:
-            apagar_vazio(banco, m)
-    log.info("Manejo %s finalizado com %d animal(is)", manejo_id, m["animais"])
-    return m["animais"]
+    log.info("Trabalho finalizado com %d animal(is): %s", total, titulos(manejos))
+    return total
 
 
 def apagar_vazio(banco, m):
@@ -314,12 +464,12 @@ def encerrar_iatf(banco, iatf_id):
 
 
 def reabrir(banco, manejo_id):
-    """Continua um manejo já finalizado: os próximos animais entram nele."""
-    andando = aberto(banco)
-    if andando is not None and andando["id"] != manejo_id:
+    """Continua um trabalho já finalizado: os próximos animais entram nele."""
+    juntos = [m["id"] for m in do_trabalho(banco, manejo(banco, manejo_id))]
+    if any(m["id"] not in juntos for m in abertos(banco)):
         raise ErroManejo("Já há um manejo em andamento. Finalize-o antes de continuar outro.")
     with banco.transacao():
-        banco.con.execute("UPDATE manejos SET fim=NULL WHERE id=?", (manejo_id,))
+        banco.con.executemany("UPDATE manejos SET fim=NULL WHERE id=?", [(i,) for i in juntos])
 
 
 # ------------------------- os animais -------------------------
@@ -341,7 +491,8 @@ def registrar_animal(banco, manejo_id, animal, tag="", perfil_novo="", valor="")
     valor: o peso ou o resultado, obrigatório na pesagem e no diagnóstico."""
     m = _conferir_aberto(banco, manejo_id)
     conferir_animal(m, animal)
-    valor = ler_valor(m["tipo"], valor) if m["tipo"] in COM_VALOR else ""
+    if m["tipo"] != TROCA:
+        valor = ler_valor(m["tipo"], valor) if m["tipo"] in COM_VALOR else ""
     resposta = PERFIL_NOVO if perfil_novo else FEITO
     if m["tipo"] == IATF:
         if animal["id"] in na_etapa(banco, m["iatf_id"], m["dia"]):
@@ -359,18 +510,116 @@ def registrar_animal(banco, manejo_id, animal, tag="", perfil_novo="", valor="")
 def gravar_animal(banco, m, animal_id, tag, quando, perfil_novo="", valor=""):
     """Grava, sem conferir nada, que o animal passou no manejo, com o evento na linha do tempo. Devolve o id."""
     with banco.transacao():
+        antes = ""
+        if m["tipo"] == LUGAR:
+            antes = R.mudar_de_lote(banco, animal_id, m["fazenda_id"], m["nome"], quando)
+        elif m["tipo"] == TROCA:
+            antes = R.trocar_brinco(banco, animal_id, valor, m["motivo"], MOTIVOS_DA_TROCA.get(m["motivo"], "removido"), quando)
+            if antes is None:
+                raise ErroManejo("O animal já está com este brinco.")
         evento_id = banco.con.execute(
             "INSERT INTO eventos_animal (animal_id, data, tipo, descricao, manejo_id, criado_em) VALUES (?,?,?,?,?,?)",
             (animal_id, quando, R.MANEJO, descrever(m, valor), m["id"], agora())).lastrowid
         item_id = banco.con.execute(
-            "INSERT INTO manejo_animais (manejo_id, animal_id, tag, feito_em, perfil_novo, evento_id, valor) "
-            "VALUES (?,?,?,?,?,?,?)",
-            (m["id"], animal_id, tag, quando, perfil_novo, evento_id, valor)).lastrowid
+            "INSERT INTO manejo_animais (manejo_id, animal_id, tag, feito_em, perfil_novo, evento_id, valor, antes) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (m["id"], animal_id, tag, quando, perfil_novo, evento_id, valor, json.dumps(antes) if antes else "")).lastrowid
     log.info("Manejo %s: animal %s", m["id"], animal_id)
     return item_id
 
 
-def registrar_chip(banco, manejo_id, tag, valor=""):
+def passar(banco, animal=None, tag=""):
+    """Um animal passou: recebe de uma vez a lista inteira, menos os que pedem um valor. Sem animal, o chip lido
+    cria o perfil. Quem já passou neste trabalho não recebe de novo: o que mudou nele foi de propósito.
+
+    Devolve {animal_id, respostas: {manejo_id: resposta}, recusas: [(manejo, motivo)], pedem: [manejo], repetido}.
+    animal_id é None enquanto o perfil espera o primeiro valor. Levanta ErroManejo se nada pôde ser feito."""
+    manejos = abertos(banco)
+    da_lista = lista(manejos)
+    if not da_lista:
+        raise ErroManejo("Nenhum manejo está ligado. Toque em Mudar.")
+    animal = animal or R.animal_do_brinco(banco, tag)
+    passou = {"animal_id": animal["id"] if animal else None, "respostas": {}, "recusas": [], "pedem": [], "repetido": False}
+    # a troca de brinco vem antes de passar o animal: ela não conta
+    ja_tem = itens_do_animal(banco, [m for m in manejos if m["tipo"] != TROCA], animal["id"]) if animal else {}
+    passou["repetido"] = bool(ja_tem)
+    with banco.transacao():
+        for m in da_lista:
+            if animal is not None:
+                try:
+                    conferir_animal(m, animal)
+                except ErroManejo as e:
+                    if not ja_tem:
+                        passou["recusas"].append((m, str(e)))
+                    continue
+            if m["tipo"] in COM_VALOR:
+                if m["id"] not in ja_tem:
+                    passou["pedem"].append(m)
+                continue
+            if ja_tem:
+                passou["respostas"][m["id"]] = JA_FEITO
+                continue
+            if animal is None:                      # o perfil e os manejos entram juntos, ou nenhum deles
+                sexo = "F" if any(x["tipo"] in SO_FEMEA for x in da_lista) else ""
+                resposta, _item = registrar_chip(banco, m["id"], tag, sexo=sexo)
+                animal = R.animal_do_brinco(banco, tag)
+                passou["animal_id"] = animal["id"]
+            else:
+                resposta, _item = registrar_animal(banco, m["id"], animal, tag)
+            passou["respostas"][m["id"]] = resposta
+        if passou["recusas"] and not passou["respostas"] and not passou["pedem"]:
+            raise ErroManejo(passou["recusas"][0][1])
+        if not ja_tem:
+            anotar_tela(banco, manejos[0]["lote"], [m["id"] for m in da_lista])
+    return passou
+
+
+def mudar_animal(banco, manejo_id, animal, ligado, valor="", tag=""):
+    """Põe ou tira um manejo de um animal só. A lista que ele passou a ter vira uma tela, para os próximos.
+    Devolve True se o perfil dele saiu junto."""
+    manejos, sumiu = do_trabalho(banco, _conferir_aberto(banco, manejo_id)), False
+    with banco.transacao():
+        if ligado:
+            registrar_animal(banco, manejo_id, animal, tag, valor=valor)
+        else:
+            item = itens_do_animal(banco, manejos, animal["id"]).get(manejo_id)
+            sumiu = desfazer(banco, item["id"]) if item else False
+        anotar_tela(banco, manejos[0]["lote"], list(itens_do_animal(banco, manejos, animal["id"])))
+    return sumiu
+
+
+def tirar_animal(banco, manejos, animal_id):
+    """Tira o animal de tudo o que foi feito nele neste trabalho. Devolve True se o perfil dele saiu junto."""
+    # do último para o primeiro, para a troca de brinco e o lote voltarem ao que eram
+    feitos = sorted((i["id"] for i in itens_do_animal(banco, manejos, animal_id).values()), reverse=True)
+    with banco.transacao():
+        return any([desfazer(banco, i) for i in feitos])
+
+
+def trocar_brinco(banco, animal, novo, motivo):
+    """Troca o brinco do animal no meio do trabalho. Devolve o id do item. Ele ainda não passou: isso é com passar()."""
+    if motivo not in MOTIVOS_DA_TROCA:
+        raise ErroManejo("Diga se o brinco foi perdido ou está estragado.")
+    qual = NUMERO if ID.e_visual(novo) else CHIP
+    with banco.transacao():
+        manejo_id = acrescentar(banco, {"tipo": TROCA, "nome": qual, "motivo": motivo}, na_lista=False)
+        if any(i["animal_id"] == animal["id"] for m in abertos(banco) if m["tipo"] == TROCA and m["nome"] == qual
+               for i in itens(banco, m["id"])):
+            raise ErroManejo(f"O {qual} deste animal já foi trocado neste trabalho. Para corrigir, tire a troca antes.")
+        return registrar_animal(banco, manejo_id, animal, animal["visual" if qual == NUMERO else "chip"] or "", valor=novo)[1]
+
+
+def criar_animal(banco, visual=None, marca_fogo=""):
+    """Cria o perfil de um animal sem chip, achado pelo brinco numerado ou pela marca de fogo, na fazenda do trabalho."""
+    m = aberto(banco)
+    if m is None:
+        raise ErroManejo("Comece um manejo primeiro.")
+    sexo = "F" if any(x["tipo"] in SO_FEMEA for x in lista(abertos(banco))) else ""
+    feito = R.identificar_animal(banco, m["fazenda_id"], visual=visual, marca_fogo=marca_fogo, categoria=m["categoria"], sexo=sexo)
+    return R.animal(banco, feito["animal_id"])
+
+
+def registrar_chip(banco, manejo_id, tag, valor="", sexo=""):
     """Um chip lido no manejo. Sem animal com ele, cria o perfil na fazenda do manejo."""
     m = _conferir_aberto(banco, manejo_id)
     animal = R.animal_do_brinco(banco, tag)
@@ -378,7 +627,7 @@ def registrar_chip(banco, manejo_id, tag, valor=""):
         return registrar_animal(banco, manejo_id, animal, tag, valor=valor)
     with banco.transacao():                         # o perfil e o manejo entram juntos, ou nenhum dos dois
         feito = R.identificar_animal(banco, m["fazenda_id"], chip=tag, categoria=m["categoria"],
-                                     sexo="F" if m["tipo"] in SO_FEMEA else "")
+                                     sexo="F" if m["tipo"] in SO_FEMEA else sexo)
         return registrar_animal(banco, manejo_id, R.animal(banco, feito["animal_id"]), tag, feito["brincos"][0][1], valor)
 
 
@@ -389,6 +638,11 @@ def desfazer(banco, item_id):
     if i is None:
         return False
     with banco.transacao():
+        tipo = manejo(banco, i["manejo_id"])["tipo"]
+        if i["antes"] and tipo == LUGAR:
+            R.desfazer_lote(banco, i["animal_id"], json.loads(i["antes"]))
+        elif i["antes"] and tipo == TROCA:
+            R.desfazer_troca(banco, i["animal_id"], i["valor"], json.loads(i["antes"]))
         banco.con.execute("DELETE FROM manejo_animais WHERE id=?", (item_id,))
         banco.con.execute("DELETE FROM eventos_animal WHERE id=?", (i["evento_id"],))
         # só os dois eventos da criação: o perfil não foi completado nem usado em outro lugar
@@ -397,6 +651,9 @@ def desfazer(banco, item_id):
         some = bool(i["perfil_novo"]) and not faltou and sorted(eventos) == sorted((R.ENTRADA, R.IDENTIFICACAO))
         if some:
             R.desfazer_identificacao(banco, {"animal_id": i["animal_id"], "brincos": [(i["tag"], i["perfil_novo"])]})
+        elif i["perfil_novo"]:                      # o animal ainda está noutro manejo: é com ele que o perfil sai
+            banco.con.execute("UPDATE manejo_animais SET perfil_novo=? WHERE id=(SELECT MIN(id) FROM manejo_animais "
+                              "WHERE animal_id=?)", (i["perfil_novo"], i["animal_id"]))
         m = manejo(banco, i["manejo_id"])
         if m["fim"] and not m["animais"]:
             banco.con.execute("INSERT OR IGNORE INTO manejos_apagados VALUES (?)", (m["chave"],))

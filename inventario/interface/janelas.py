@@ -537,15 +537,19 @@ class AnimaisDoManejo(Janela):
     """Quem passou num manejo e, numa etapa de IATF, quem falta."""
     tipo = "animais_do_manejo"
 
-    def __init__(self, app, manejo_id, lista="feitos"):
+    def __init__(self, app, manejo_id, lista="feitos", do_trabalho=False):
+        """do_trabalho: junta os animais de todos os manejos feitos com este, cada um uma vez."""
         super().__init__(app)
         self.manejo_id = manejo_id
+        self.do_trabalho = do_trabalho
         self.lista = lista
 
     def dados(self):
         m = M.manejo(self.db, self.manejo_id)
         if m is None:                           # o último animal foi apagado, e o manejo foi junto
             return {"titulo": "Manejo apagado", "lista": "feitos", "listas": [], "tabela": tabela(("",), [])}
+        if self.do_trabalho:
+            return self._do_trabalho(M.do_trabalho(self.db, m))
         feitos, faltam = M.itens(self.db, m["id"]), M.faltando(self.db, m["id"])
         listas = [("feitos", "Feitos", len(feitos))]
         if m["tipo"] == M.IATF and m["dia"]:
@@ -556,20 +560,28 @@ class AnimaisDoManejo(Janela):
                     (id_, (textos.partes_do_animal(a), a["categoria"], a["lote"], ID.formatar(a["chip"]) if a["chip"] else ""),
                      "") for id_, a in linhas])}
 
+    def _do_trabalho(self, manejos):
+        linhas = [(a["animal"]["animal_id"], (
+            textos.partes_do_animal(a["animal"]),
+            " + ".join(M.valor_por_extenso(m["tipo"], a["itens"][m["id"]]["valor"]) or M.titulo(m) for m in manejos if m["id"] in a["itens"]),
+            a["animal"]["categoria"]), "") for a in M.animais_do_trabalho(self.db, manejos)]
+        return {"titulo": textos.plural(len(linhas), "animal", "animais"), "lista": "feitos", "listas": [],
+                "tabela": tabela(("Animal", "O que recebeu", "Categoria"), linhas)}
+
     @acao
     def ver(self, lista):
         self.lista = lista
 
     @acao
     def ficha(self, linha):
-        if self.lista == "feitos":
+        if self.lista == "feitos" and not self.do_trabalho:
             linha = next((i["animal_id"] for i in M.itens(self.db, self.manejo_id) if i["id"] == linha), None)
         if linha:
             self.app.abrir_ficha(linha)
 
     @acao
     def apagar(self, linha):
-        self.app.paginas["manejo"].apagar(linha)
+        self.app.paginas["manejo"].apagar(**{"animal_id" if self.do_trabalho else "item_id": linha})
 
 
 class ConfrontoComFertili(Janela):

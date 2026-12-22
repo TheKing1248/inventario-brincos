@@ -32,7 +32,7 @@ const ICONES = {
   bluetooth: '<path d="m7 7 10 10-5 5V2l5 5L7 17"/>', busca: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   volta: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>', lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   atencao: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>', sobe: '<path d="m18 15-6-6-6 6"/>', desce: '<path d="m6 9 6 6 6-6"/>',
-  esquerda: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', novo: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  esquerda: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', novo: '<path d="M5 12h14"/><path d="M12 5v14"/>', lapis: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
 };
 function icone(nome, tamanho = 20, traco = 2) {
   const caixa = document.createElement("template");

@@ -5,13 +5,13 @@ const pagina = (nome, dados, opcoes) => acao("pagina." + nome, dados, opcoes);
 
 // ---------- o palco: frase, número gigante e placar ----------
 function palco() {
-  const frase = h("div.frase"), prefixo = h("div.prefixo"), gigante = h("div.gigante"), detalhe = h("div.detalhe"), placar = h("div.placar"), extra = h("div");
+  const frase = h("div.frase"), prefixo = h("div.prefixo"), gigante = h("div.gigante"), detalhe = h("div.detalhe"), placar = h("div.placar"), extra = h("div", { style: "display:flow-root" });
   const el = h("section.palco", { "aria-live": "polite" }, frase, prefixo, gigante, detalhe, extra, placar);
   let ultimo = null, maximo = 256;
   /** O maior tamanho que cabe na largura e na altura da janela. */
   function ajustar() {
     const estilo = getComputedStyle(el), largura = el.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight);
-    const sobra = el.clientHeight - (gigante.offsetTop) - (detalhe.textContent ? detalhe.offsetHeight + 6 : 6) - extra.offsetHeight;
+    const sobra = el.clientHeight - (gigante.offsetTop) - (detalhe.textContent || extra.firstChild ? detalhe.offsetHeight + 6 : 6) - extra.offsetHeight;
     const alto = Math.min(maximo, Math.max(72, sobra / 0.94));
     gigante.style.fontSize = "100px";
     const pedida = gigante.firstChild ? medir(gigante) : 1;
@@ -23,11 +23,12 @@ function palco() {
     return r.getBoundingClientRect().width / (alvo.getBoundingClientRect().width / alvo.offsetWidth || 1) + 4;
   }
   el.mostrar = (p, contador, opcoes = {}) => {
-    maximo = p.titulo ? 150 : opcoes.maximo || 256;
+    maximo = p.titulo ? (contador ? 116 : 150) : opcoes.maximo || 256;
     if (ultimo !== p.n) {
       const chegou = ultimo !== null;
       ultimo = p.n;
       frase.replaceChildren(...[p.cor === "ok" || p.cor === "saida" ? icone("certo", 36, 3.2) : p.cor === "erro" || p.cor === "repetido" || p.cor === "novo" ? icone("atencao", 34, 2.6) : null, p.frase].filter(Boolean));
+      frase.classList.toggle("longa", p.frase.length > 34);
       prefixo.replaceChildren(...[p.cor_brinco && bolinha(p.cor_brinco), p.prefixo].filter(Boolean));
       prefixo.hidden = !p.prefixo;
       gigante.textContent = p.titulo || p.numero;
@@ -448,88 +449,220 @@ TELAS.contagem = () => {
 // ======================= Manejo =======================
 TELAS.manejo = () => {
   const cena = palco(), ultimos = fita(), pe = h("footer.pe");
-  const texto = campoDigitar("Brinco, chip ou marca", async (t) => (await pagina("digitar", { texto: t })).valor), fim = h("div.fim", { style: "display:flex;gap:10px" });
+  const texto = campoDigitar("Brinco, chip ou marca", digitou), fim = h("div.fim", { style: "display:flex;gap:10px" });
   const peso = campoDigitar("Peso em kg", async (t) => (await pagina("responder", { valor: t })).valor);
   const resultado = h("div", { style: "display:flex;gap:10px;flex:1" }, ["Prenha", "Vazia"].map((v) => h("button.botao.forte", { style: "flex:1", onclick: () => pagina("responder", { valor: v }) }, v)));
-  pe.append(texto, peso, resultado, fim);
+  const trocar_ = h("button.botao", { onclick: () => trocarBrinco() }, "Trocar brinco");
+  pe.append(texto, peso, resultado, trocar_, fim);
+  const inteira = { classe: ".inteira" };
   let d;
+
   async function finalizar() {
     if (d.faltando && !(await confirmar(d.faltando === 1 ? "Falta 1 animal" : `Faltam ${d.faltando} animais`, "Passaram no D0 e ainda não nesta etapa. Finalizar assim mesmo? Dá para continuar depois.", "Finalizar"))) return;
     pagina("finalizar");
   }
-  /** O que o manejo pede. iatf: a que está em andamento, para lançar mais uma etapa. */
-  function comecar(tipo, nome, iatf) {
-    if (!d.fazendas.length) return novaFazenda();
-    abrirLocal(iatf ? iatf.nome : nome, (fechar) => {
-      let dia = iatf?.proxima;
-      const erro = h("div.erro", { hidden: true, role: "alert" }), previsao = h("p");
-      // a última etapa é a inseminação
-      const daInseminacao = iatf ? [campo("Sêmen ou touro", "semen", "", { sugestoes: d.semens }), campo("Inseminador", "inseminador", "", { sugestoes: d.inseminadores })] : [];
-      const etapas = iatf && trilho([], null, (e) => { dia = e; mostrarEtapa(); });
-      function mostrarEtapa() {
-        etapas.mudar(iatf.etapas.map((e) => [e.dia, `D${e.dia}`]), dia);
-        const e = iatf.etapas.find((x) => x.dia === dia);
-        for (const c of daInseminacao) c.hidden = dia !== iatf.etapas.at(-1).dia;
-        previsao.textContent = e.feita ? `Feito em ${e.feita}: ${e.animais}${dia ? ` de ${e.esperados}` : ""}. O que passar agora soma.` : `Previsto para ${e.prevista}.`;
-      }
-      if (iatf) mostrarEtapa();
-      const produto = (r) => campo(r, "produto", "", { sugestoes: d.produtos[tipo] }), dose = campo("Dose (opcional)", "dose", "", { sugestoes: d.doses }), inteira = { classe: ".inteira" };
-      const campos = {
-        iatf: () => iatf ? [daInseminacao, produto("Produto (opcional)"), dose] : [campo("Dias das etapas", "dias", d.dias), campo("Dia do D0", "data", d.hoje), produto("Produto (opcional)"), dose],
-        remedio: () => [produto("Remédio"), dose, campo("Para quê (opcional)", "motivo", "", { ...inteira, sugestoes: d.motivos })],
-        vacina: () => [produto("Vacina"), dose],
-        cura: () => [campo("O que foi curado", "motivo", "", { sugestoes: d.motivos, dica: "umbigo, bicheira…" }), produto("Produto (opcional)")],
-        pesagem: () => [],
-        diagnostico: () => [],
-        outro: () => [campo("Qual manejo", "nome", "", { sugestoes: d.nomes, dica: "castração, desmama…" }), produto("Produto (opcional)")],
-      }[tipo]();
-      // o que quase nunca se usa fica escondido até pedir
-      const extras = [tipo === "iatf" && !iatf && campo("Nome da IATF", "nome", "", { ...inteira, dica: `IATF ${d.hoje}` }), campo("Observação", "observacao", "", inteira)].filter(Boolean);
-      const maisOpcoes = h("button.ligacao", { type: "button", onclick: () => { for (const c of extras) c.hidden = false; maisOpcoes.remove(); extras[0].entrada.focus(); } }, extras.length > 1 ? "Nome e observação" : "Observação");
-      for (const c of extras) c.hidden = true;
-      const fazenda = d.fazendas.some((f) => f.id === d.fazenda_id) ? d.fazenda_id : d.fazendas.length === 1 ? d.fazendas[0].id : "";
+
+  // ---------- os formulários ----------
+  /** Um formulário numa janela: enviar(valores) devolve a resposta da ação; sem erro, ela fecha. */
+  function formaLocal(titulo, montar, rotulo, enviar, ligacoes = () => [], classe) {
+    abrirLocal(titulo, (fechar) => {
+      const erro = h("div.erro", { hidden: true, role: "alert" });
       const forma = h("form", { onsubmit: async (e) => {
         e.preventDefault();
-        const v = valores(forma), r = await pagina("iniciar", { ...v, tipo, fazenda_id: Number(v.fazenda_id) || null, ...(iatf ? { iatf_id: iatf.id, dia } : {}) }, { quieto: true });
-        if (r.erro === null) return fechar();
+        const r = await enviar(valores(forma), fechar);
+        if (r?.erro == null) return fechar();
         erro.hidden = false;
         erro.textContent = r.erro;
-      } }, iatf && [etapas, previsao],
-      h("div.forma", { style: "margin-top:18px" }, campos,
-        (tipo !== "iatf" || iatf) && campo("Data", "data", d.hoje), campo("Categoria dos sem perfil", "categoria", tipo === "iatf" ? "Vaca" : "", { sugestoes: tipo === "iatf" ? ["Vaca", "Novilha"] : d.categorias, classe: tipo === "iatf" && !iatf ? ".inteira" : "" }),
-        d.fazendas.length > 1 && campo("Fazenda", "fazenda_id", fazenda, { ...inteira, opcoes: [...(fazenda ? [] : [["", "Escolha"]]), ...d.fazendas.map((f) => [f.id, f.nome])] }),
-        extras),
-      d.fazendas.length === 1 && h("input", { type: "hidden", name: "fazenda_id", value: String(fazenda) }), erro,
-      h("div.botoes", { style: "column-gap:22px" }, maisOpcoes, iatf && h("button.ligacao", { type: "button", onclick: async () => { if (await confirmar("Encerrar esta IATF?", "Ela sai desta tela. As datas já lançadas continuam no perfil de cada animal.", "Encerrar")) { fechar(); pagina("encerrar_iatf", { iatf_id: iatf.id }); } } }, "Encerrar esta IATF"),
-        h("button.botao.forte.fim", { type: "submit" }, "Começar")));
+      } }, montar(), erro, h("div.botoes", { style: "column-gap:22px" }, ligacoes(fechar), h("button.botao.forte.fim", { type: "submit" }, rotulo)));
       return forma;
+    }, classe);
+  }
+  /** Quando e onde: só ao começar. */
+  function quandoOnde(tipo, comData = true) {
+    const fazenda = d.fazendas.some((f) => f.id === d.fazenda_id) ? d.fazenda_id : d.fazendas.length === 1 ? d.fazendas[0].id : "";
+    return [comData && campo("Data", "data", d.hoje),
+      campo("Categoria dos sem perfil", "categoria", tipo === "iatf" ? "Vaca" : "", { sugestoes: tipo === "iatf" ? ["Vaca", "Novilha"] : d.categorias, classe: comData ? "" : ".inteira" }),
+      d.fazendas.length > 1 ? campo("Fazenda", "fazenda_id", fazenda, { ...inteira, opcoes: [...(fazenda ? [] : [["", "Escolha"]]), ...d.fazendas.map((f) => [f.id, f.nome])] })
+        : h("input", { type: "hidden", name: "fazenda_id", value: String(fazenda) })];
+  }
+  const comFazenda = (v) => ({ ...v, fazenda_id: Number(v.fazenda_id) || null });
+  const daInseminacao = () => [campo("Sêmen ou touro", "semen", "", { sugestoes: d.semens }), campo("Inseminador", "inseminador", "", { sugestoes: d.inseminadores })];
+  /** O que cada manejo pede. */
+  function camposDe(tipo) {
+    const produto = (r) => campo(r, "produto", "", { sugestoes: d.produtos[tipo] }), dose = campo("Dose (opcional)", "dose", "", { sugestoes: d.doses });
+    return {
+      iatf: () => [produto("Produto (opcional)"), dose],
+      remedio: () => [produto("Remédio"), dose, campo("Para quê (opcional)", "motivo", "", { ...inteira, sugestoes: d.motivos_do_remedio })],
+      vacina: () => [produto("Vacina"), dose],
+      cura: () => [campo("O que foi curado", "motivo", "", { sugestoes: d.motivos, dica: "umbigo, bicheira…" }), produto("Produto (opcional)")],
+      pesagem: () => [],
+      diagnostico: () => [],
+      lugar: () => [campo("Lote", "nome", "", { ...inteira, sugestoes: d.lotes, dica: "compra de dezembro…" })],
+      outro: () => [campo("Qual manejo", "nome", "", { sugestoes: d.nomes, dica: "brinco de mosca, castração…" }), produto("Produto (opcional)")],
+    }[tipo]();
+  }
+  /** Um manejo: para começar um trabalho (para = "comecar"), para entrar no que está andando, ou para uma lista guardada
+      (para = "lista"). iatf: a que está em andamento, para lançar mais uma etapa. */
+  function manejo(tipo, nome, iatf, para, rotulo, enviar) {
+    if (para === "comecar" && !d.fazendas.length) return novaFazenda();
+    const comecando = para === "comecar", nova = tipo === "iatf" && !iatf;
+    let dia = iatf?.proxima ?? 0;
+    const previsao = h("p"), inseminacao = iatf ? daInseminacao() : [];
+    const etapas = tipo === "iatf" && (iatf || para === "lista") && trilho([], null, (e) => { dia = e; mostrarEtapa(); });
+    const dias = nova && campo("Dias das etapas", "dias", d.dias, para === "andamento" ? inteira : {});
+    function mostrarEtapa() {
+      const lista = iatf ? iatf.etapas.map((e) => e.dia) : [...new Set((dias.entrada.value.match(/\d+/g) || []).map(Number))].sort((a, b) => a - b);
+      if (!lista.includes(dia)) dia = lista[0] ?? 0;
+      etapas.mudar(lista.map((e) => [e, `D${e}`]), dia);
+      if (!iatf) return;
+      const e = iatf.etapas.find((x) => x.dia === dia);
+      for (const c of inseminacao) c.hidden = dia !== lista.at(-1);
+      previsao.textContent = e.feita ? `Feito em ${e.feita}: ${e.animais}${dia ? ` de ${e.esperados}` : ""}. O que passar agora soma.` : `Previsto para ${e.prevista}.`;
+    }
+    if (etapas) mostrarEtapa();
+    if (para === "lista" && dias) dias.entrada.addEventListener("input", mostrarEtapa);
+    // o que quase nunca se usa fica escondido até pedir
+    const extras = para === "lista" ? [] : [nova && campo("Nome da IATF", "nome", "", { ...inteira, dica: `IATF ${d.hoje}` }), campo("Observação", "observacao", "", inteira)].filter(Boolean);
+    const maisOpcoes = extras.length > 0 && h("button.ligacao", { type: "button", onclick: () => { for (const c of extras) c.hidden = false; maisOpcoes.remove(); extras[0].entrada.focus(); } }, extras.length > 1 ? "Nome e observação" : "Observação");
+    for (const c of extras) c.hidden = true;
+    const campos = [inseminacao, dias, nova && comecando && campo("Dia do D0", "data", d.hoje), camposDe(tipo), comecando && quandoOnde(tipo, !nova), extras];
+    const vazio = !comecando && !etapas && !camposDe(tipo).length;
+    const dados = (v) => ({ ...v, tipo, ...(iatf ? { iatf_id: iatf.id, dia } : etapas ? { dia } : {}) });
+    if (vazio) return enviar(dados({}));            // a pesagem e o diagnóstico não pedem nada
+    formaLocal(iatf ? iatf.nome : nome, () => [etapas, iatf && previsao, h("div.forma", { style: "margin-top:18px" }, campos)], rotulo, (v) => enviar(dados(v)),
+      (fechar) => [maisOpcoes, comecando && iatf && h("button.ligacao", { type: "button", onclick: async () => { if (await confirmar("Encerrar esta IATF?", "Ela sai desta tela. As datas já lançadas continuam no perfil de cada animal.", "Encerrar")) { fechar(); pagina("encerrar_iatf", { iatf_id: iatf.id }); } } }, "Encerrar esta IATF")]);
+  }
+  const comecar = (tipo, nome, iatf) => manejo(tipo, nome, iatf, "comecar", "Começar", (v) => pagina("iniciar", comFazenda(v), quieto));
+
+  // ---------- as listas guardadas ----------
+  /** Pede só o que muda a cada vez. andando: troca a lista do trabalho, em vez de começar outro. */
+  function usarLista(c, andando) {
+    if (!andando && !d.fazendas.length) return novaFazenda();
+    const e = c.etapa, servem = e?.dia ? d.iatfs.filter((i) => i.etapas.some((x) => x.dia === e.dia)) : [];
+    const escolheIatf = e?.dia > 0 && servem.length > 0 && !(andando && d.manejos.some((m) => m.titulo.startsWith("IATF ")));
+    const enviar = (v) => pagina(andando ? "usar_conjunto" : "iniciar_conjunto", { ...(andando ? v : comFazenda(v)), chave: c.chave, ...(v.iatf_id ? { iatf_id: Number(v.iatf_id) } : {}) }, quieto);
+    if (andando && !escolheIatf && !e?.ultima) return pagina("usar_conjunto", { chave: c.chave });
+    const certa = servem.find((i) => i.proxima === e.dia) || servem[0];
+    formaLocal(c.nome, () => [c.nome !== c.titulos.join(" + ") && h("p", c.titulos.join(" + ")), h("div.forma", { style: "margin-top:18px" },
+      escolheIatf && campo("IATF", "iatf_id", certa.id, { ...inteira, opcoes: servem.map((i) => [i.id, i.nome]) }), e?.ultima && daInseminacao(), !andando && quandoOnde(e ? "iatf" : ""))],
+    andando ? "Usar" : "Começar", enviar, (fechar) => andando ? [] : [h("button.ligacao", { type: "button", onclick: () => { fechar(); montarLista(c); } }, "Alterar"),
+      h("button.ligacao", { type: "button", onclick: async () => { if (await confirmar("Apagar esta lista?", "Os manejos já feitos com ela continuam.", "Apagar", true)) { fechar(); pagina("apagar_conjunto", { chave: c.chave }); } } }, "Apagar")]);
+  }
+  /** Monta uma lista antes do trabalho. c: a que está sendo alterada. */
+  function montarLista(c) {
+    let itens = c ? c.itens.map((i, n) => [i, c.titulos[n]]) : [];
+    const nome = campo("Nome da lista", "nome", c && c.nome !== c.titulos.join(" + ") ? c.nome : "", { dica: "compra de gado" }), linhas = h("div");
+    const desenhar = () => linhas.replaceChildren(...itens.map((i) => h("div.opcao", i[1], h("button.ligacao", { type: "button", style: "margin-left:auto", onclick: () => { itens = itens.filter((x) => x !== i); desenhar(); } }, "Tirar"))));
+    const mais = h("button.botao", { type: "button", style: "margin-top:14px", onclick: () => abrirMenu(mais, d.tipos.map(([t, r]) => [r, () => manejo(t, r, null, "lista", "Pôr na lista", async (v) => {
+      const titulo = await pagina("conferir_item", { item: v }, quieto);
+      if (titulo.erro === null) { itens.push([v, titulo.valor]); desenhar(); }
+      return titulo;
+    })])) }, "Acrescentar manejo");
+    desenhar();
+    formaLocal(c ? "Alterar lista" : "Nova lista", () => [nome, linhas, mais], "Guardar", async (v, fechar) => {
+      const r = await pagina("guardar_conjunto", { itens: itens.map((i) => i[0]), nome: v.nome, ...(c ? { no_lugar_de: c.chave } : {}) }, quieto);
+      if (r.erro === null) { fechar(); if (!d.andando) usarLista(d.conjuntos.find((x) => x.chave === r.valor)); }
+      return r;
     });
   }
+
+  // ---------- no meio do trabalho ----------
+  /** O que os próximos recebem ou, com animal_id, o que um animal só recebeu. */
+  function mudar(animal_id) {
+    const animal = () => [d.atual, ...d.ultimos].find((a) => a?.animal_id === animal_id);
+    const so = animal_id != null && { animal_id };
+    abrirLocal(so ? `Só o ${animal().prefixo} ${animal().numero}`.replace(/\s+/g, " ") : "Próximos animais", (fechar) => {
+      const chaves = h("div");
+      const desenhar = () => {
+        const lista = so ? animal()?.manejos : d.manejos;
+        if (!lista || so && d.pede) return fechar();         // saiu do trabalho, ou a tela está perguntando o peso
+        chaves.replaceChildren(...lista.map((m) => chave(m.titulo, so ? m.feito : m.ligado, async () => {
+          await (so ? pagina("mudar_animal", { ...so, manejo_id: m.id, feito: !m.feito }) : pagina("ligar", { manejo_id: m.id, ligado: !m.ligado }));
+          desenhar();
+        })));
+      };
+      desenhar();
+      const por = (tipo, nome, iatf) => manejo(tipo, nome, iatf, "andamento", "Acrescentar", async (v) => { const r = await pagina("acrescentar", { ...v, ...so }, quieto); desenhar(); return r; });
+      const temIatf = d.manejos.some((m) => m.titulo.startsWith("IATF "));
+      const mais = h("button.botao", { onclick: () => abrirMenu(mais, [...(temIatf ? [] : d.iatfs.map((i) => [`${i.nome}: D${i.proxima}`, () => por("iatf", "IATF", i)])),
+        ...d.tipos.filter(([t]) => t !== "iatf" || !temIatf).map(([t, r]) => [t === "iatf" ? "IATF nova" : r, () => por(t, r)])]) }, "Acrescentar");
+      const guardadas = h("button.botao", { onclick: () => abrirMenu(guardadas, d.conjuntos.map((c) => [c.nome, () => { fechar(); usarLista(c, true); }])) }, "Listas");
+      return [h("p", so ? "Muda o que ficou gravado neste animal. Os próximos continuam com a lista." : "Vale para quem passar daqui em diante. Quem já passou não muda."), chaves,
+        h("div.botoes", mais, !so && d.conjuntos.length > 0 && guardadas, h("button.botao.forte.fim", { onclick: fechar }, "Pronto"))];
+    }, "estreito");
+  }
+  /** Escolher entre animais com o mesmo número. */
+  const escolher = (achados, aoEscolher) => abrirLocal("Qual deles?", (fechar) => achados.map((a) => h("button.opcao", { onclick: () => { fechar(); aoEscolher(a); } }, a.texto, h("small", a.detalhe))), "estreito");
+  async function digitou(t) {
+    const r = (await pagina("digitar", { texto: t })).valor;
+    if (!r) return false;
+    if (r.achados.length) escolher(r.achados, (a) => { texto.value = ""; pagina("escolher", { animal_id: a.animal_id }); });
+    if (r.criar && !d.trocando) criar(t);
+    return r.limpar;
+  }
+  /** Campos do brinco sem chip: a cor e o número. */
+  const corDoBrinco = () => campo("Cor", "cor", d.cores[0], { opcoes: d.cores.map((c) => [c, c]) });
+  function criar(numero) {
+    let marca = true;
+    const cor = corDoBrinco(), qual = trilho([], null, (v) => { marca = v; arrumar(); });
+    const arrumar = () => { qual.mudar([[true, "Marca de fogo"], [false, "Brinco numérico"]], marca); cor.hidden = marca; };
+    arrumar();
+    formaLocal(`Nenhum animal com ${numero}`, () => [h("p", "Criar o perfil com este número e gravar o manejo?"), h("div", { style: "margin:16px 0" }, qual), cor], "Criar e gravar", async (v) => {
+      const r = await pagina("criar", { numero, cor: marca ? "" : v.cor }, quieto);
+      if (r.erro === null) texto.value = "";
+      return r;
+    }, undefined, "estreito");
+  }
+  function trocarBrinco() {
+    const seguir = (a) => {
+      let motivo = d.motivos_da_troca[0], chip = true;
+      const cor = corDoBrinco(), numero = campo("Número do brinco novo", "numero", ""), botao = () => forma.closest(".cartao").querySelector(".botao.forte");
+      const porque = trilho([], null, (v) => { motivo = v; arrumar(); }), qual = trilho([], null, (v) => { chip = v; arrumar(); }), forma = h("div.forma", { style: "margin-top:14px" }, cor, numero);
+      const arrumar = () => { porque.mudar(d.motivos_da_troca.map((m) => [m, m]), motivo); qual.mudar([[true, "Com chip"], [false, "Só número"]], chip); forma.hidden = chip; if (forma.isConnected) botao().textContent = chip ? "Ler o brinco novo" : "Trocar"; };
+      arrumar();
+      formaLocal("Trocar brinco", () => [h("p", { style: "font-size:18.5px;margin:0" }, h("b", a.texto)), h("h3", "O antigo"), porque, h("h3", "O novo"), qual, forma], "Ler o brinco novo",
+        (v) => pagina("trocar_brinco", { animal_id: a.animal_id, motivo, ...(chip ? {} : { numero: v.numero || "?", cor: v.cor }) }, quieto), undefined, "estreito");
+    };
+    const numero = campo("Marca de fogo, brinco ou chip antigo", "texto", ""), atual = d.atual;
+    formaLocal("Trocar brinco de qual animal?", () => [numero, atual && h("button.opcao", { type: "button", onclick: (e) => { e.target.closest(".cartao").querySelector(".x").click(); seguir({ animal_id: atual.animal_id, texto: `${atual.prefixo} ${atual.numero}` }); } }, `${atual.prefixo} ${atual.numero}`, h("small", "o da tela"))], "Continuar", async (v, fechar) => {
+      const achados = (await pagina("achar", { texto: v.texto }, quieto)).valor || [];
+      if (!achados.length) return { erro: "Nenhum animal com esse número." };
+      fechar();
+      achados.length === 1 ? seguir(achados[0]) : escolher(achados, seguir);
+      return { erro: null };
+    }, undefined, "estreito");
+  }
+
   return {
     el: [cena, ultimos, pe],
     atualizar(dados, estado) {
       d = dados;
-      const escolhendo = !d.andando && !d.finalizado;
-      trocar(cena.extra, [escolhendo, d.tipos, d.iatfs, d.fazendas], () => escolhendo && [
-        h("div.escolhas", d.tipos.map(([t, nome]) => h("button", { onclick: () => comecar(t, nome) }, nome))),
-        d.iatfs.length > 0 && h("div.escolhas.menor", { style: "margin-top:20px" }, d.iatfs.map((i) => h("button", { onclick: () => comecar("iatf", "IATF", i) }, `${i.nome}  ·  D${i.proxima} ${i.quando === "hoje" ? "é hoje" : `em ${i.quando}`}`)))]);
-      cena.mostrar(estado.painel, d.andando ? [d.animais, d.na_etapa ? `de ${d.animais + d.faltando}` : d.animais === 1 ? "animal" : "animais"] : null, { maximo: 240 });
+      const escolhendo = !d.andando && !d.finalizado, ocupado = !!d.pede || d.trocando;
+      trocar(cena.extra, escolhendo ? ["escolha", d.tipos, d.iatfs, d.fazendas, d.conjuntos] : ["lista", d.telas, ocupado], () => escolhendo ? [
+        (d.conjuntos.length > 0 || d.iatfs.length > 0) && h("div.escolhas.listas", d.iatfs.map((i) => h("button", { onclick: () => comecar("iatf", "IATF", i) }, `${i.nome}  ·  D${i.proxima} ${i.quando === "hoje" ? "é hoje" : `em ${i.quando}`}`)),
+          d.conjuntos.map((c) => h("button", { onclick: () => usarLista(c) }, c.nome))),
+        h("div.escolhas" + (d.conjuntos.length || d.iatfs.length ? ".menor" : ""), d.tipos.map(([t, nome]) => h("button", { onclick: () => comecar(t, nome) }, nome)), h("button.nova", { onclick: () => montarLista() }, "Nova lista…"))]
+        : d.andando && !ocupado && h("div.escolhas.menor.telas", d.telas.map((t) => h("button" + (t.atual ? ".on" : ""), { "aria-pressed": String(t.atual), onclick: () => pagina("usar_tela", { ids: t.ids }) }, t.titulo)),
+          h("button.nova", { onclick: () => mudar() }, "Mudar…")));
+      cena.extra.querySelector(".telas .on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      cena.mostrar(estado.painel, d.andando ? [d.na_etapa ?? d.animais, d.na_etapa != null ? `de ${d.na_etapa + d.faltando}` : d.animais === 1 ? "animal" : "animais"] : null, { maximo: 240 });
       pe.hidden = escolhendo;
       texto.hidden = !d.andando || !!d.pede;
+      trocar_.hidden = !d.andando || ocupado;
       peso.hidden = d.pede !== "pesagem";
       resultado.hidden = d.pede !== "diagnostico";
       if (peso.dono !== estado.painel.n) { peso.dono = estado.painel.n; peso.value = ""; }       // o que se digitou era do animal anterior
       if (!peso.hidden) peso.focus();
       ultimos.hidden = !d.andando;
-      ultimos.mostrar(d.ultimos || [], (p) => [["Abrir o perfil", () => pagina("ficha", { animal_id: p.animal_id })], ["Tirar deste manejo", () => pagina("apagar", { item_id: p.id }), { perigo: true }]],
-        [d.pode_apagar && ["Apagar último", "volta", () => pagina("apagar")], d.animais > (d.ultimos || []).length && [`Ver todos (${d.animais})`, "lista", () => pagina("ver_animais")]]);
-      trocar(fim, [d.andando, d.finalizado, d.faltando, d.pede], () => d.pede ? h("button.botao", { onclick: () => pagina("pular") }, "Pular") : d.andando ? [
+      ultimos.mostrar(d.ultimos || [], (p) => [["Mudar só este…", () => mudar(p.animal_id)], ["Abrir o perfil", () => pagina("ficha", { animal_id: p.animal_id })], ["Tirar deste trabalho", () => pagina("apagar", { animal_id: p.animal_id }), { perigo: true }]],
+        [d.atual && ["Mudar só este", "lapis", () => mudar(d.atual.animal_id)], d.pode_apagar && ["Apagar último", "volta", () => pagina("apagar")], d.animais > (d.ultimos || []).length && [`Ver todos (${d.animais})`, "lista", () => pagina("ver_animais")]]);
+      trocar(fim, [d.andando, d.finalizado, d.faltando, ocupado], () => ocupado ? h("button.botao", { onclick: () => pagina("pular") }, d.trocando ? "Cancelar" : "Pular") : d.andando ? [
         d.faltando > 0 && h("button.botao", { onclick: () => pagina("ver_animais", { lista: "faltando" }) }, `Faltando ${d.faltando}`), h("button.botao.forte", { onclick: finalizar }, "Finalizar")]
         : d.finalizado ? h("button.botao.forte", { onclick: () => pagina("outro") }, "Outro manejo") : null);
     },
     foco: () => { for (const c of [texto, peso]) if (!c.hidden) c.focus(); },
     desfazer: () => pagina("apagar"),
-    menu: () => [["Manejos feitos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
+    menu: () => [["Nova lista…", () => montarLista()], ["Manejos feitos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
   };
 };
 
