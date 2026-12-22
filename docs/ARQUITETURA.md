@@ -43,6 +43,7 @@ inventario/
 ├── contagem.py            REGRAS da contagem do rebanho (balanço): esperados, contados, faltando, de fora
 ├── relatorios.py          monta os relatórios HTML (independe da interface)
 ├── recuperacao.py         marcador de sessão em andamento e registro de travamentos
+├── celular_bluetooth.py   troca direta com o aplicativo Android: procura, conecta e passa os arquivos
 ├── bastao/
 │   ├── protocolo.py       como interpretar o texto do bastão (UUIDs, regex, código de verificação)
 │   ├── leitor.py          LeitorBastao: junta Bluetooth e cabo USB para a interface
@@ -52,6 +53,7 @@ inventario/
 │   ├── esquema.py         tabelas, índices e migrações
 │   ├── banco.py           Banco: consultas, transações, backup, restauração, selo
 │   ├── integridade.py     integrity_check, consistência, hash SHA-256, selo
+│   ├── celular.py         trocar dados com o aplicativo Android
 │   └── planilhas.py       exportar/importar CSV
 └── interface/
     ├── janela.py          main(): cria a janela, trava de instância única, fechamento e sinais do sistema
@@ -61,7 +63,7 @@ inventario/
     ├── acoes.py           @acao marca o que a página pode pedir; Recado é o erro que vira aviso
     ├── paginas/           o que cada página mostra (dados) e o que cada botão faz: estoque (Entrada, Saída e
     │                      Conferência), brincos, resultado, sessoes, monitor, identificar, transferir, contagem,
-    │                      animais, fazendas
+    │                      animais, fazendas, celular
     ├── janelas.py         o mesmo para as fichas e janelinhas: brinco, lote, animal, backup, relatórios, debug…
     ├── textos.py          cor, som e frase de cada resultado; o número em partes, para destacar o final
     ├── emissao.py         quando e onde salvar os relatórios

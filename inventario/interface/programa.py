@@ -16,10 +16,11 @@ from datetime import datetime
 from inventario import VERSAO, estoque, recuperacao, registro
 from inventario.bastao.leitor import LeitorBastao
 from inventario.interface import acoes, backup, emissao, janelas, textos
-from inventario.interface.acoes import acao
+from inventario.interface.acoes import Recado, acao
 from inventario.interface.inicio import preparar_sem_tela
 from inventario.interface.paginas.animais import Animais
 from inventario.interface.paginas.brincos import Brincos
+from inventario.interface.paginas.celular import Celular
 from inventario.interface.paginas.contagem import Contagem
 from inventario.interface.paginas.estoque import Estoque
 from inventario.interface.paginas.fazendas import Fazendas
@@ -80,7 +81,8 @@ class Programa:
         self.paginas = {**{modo: self.estoque for modo in estoque.MODOS},
                         "brincos": Brincos(self), "resultado": Resultado(self), "sessoes": Sessoes(self),
                         "monitor": Monitor(self), "identificar": Identificar(self), "transferir": Transferir(self),
-                        "contagem": Contagem(self), "animais": Animais(self), "fazendas": Fazendas(self)}
+                        "contagem": Contagem(self), "animais": Animais(self), "fazendas": Fazendas(self),
+                        "celular": Celular(self)}
         self._comecar(prep)
 
     def _comecar(self, prep):
@@ -228,6 +230,16 @@ class Programa:
         self.abrir_janela(janelas.Relatorios(self))
 
     @acao
+    def levar_para_o_celular(self, caminho):
+        """Grava as fazendas e os animais para o aplicativo Android contar e consultar no campo."""
+        self.paginas["celular"].levar(caminho)
+
+    @acao
+    def trazer_do_celular(self, caminho):
+        """Importa as leituras e as contagens feitas no aplicativo Android."""
+        return self.paginas["celular"].trazer(caminho)
+
+    @acao
     def editar_brinco(self, tag=None):
         """tag=None abre em branco para cadastrar."""
         return self.abrir_janela(janelas.FichaDoBrinco(self, tag))
@@ -365,6 +377,9 @@ class Programa:
             self.leitura_do_bastao(ev[1], ev[2], ev[3])
         elif ev[0] == "recusada":
             self.leitura_recusada(ev[2])
+        elif ev[0] == "celular":
+            self.paginas["celular"].evento_bluetooth(*ev[1:])
+            self.mudou()
 
     # ======================= leituras =======================
     def leitura_do_bastao(self, tag, tipo, bruto):
@@ -637,7 +652,7 @@ class Programa:
         except Exception:
             log.exception("Erro durante o fechamento; fechando assim mesmo")
         # nada daqui para baixo pode impedir a janela de fechar
-        for passo in ((lambda: self.bastao and self.bastao.encerrar()), self.db.fechar, recuperacao.marcar_fechamento_normal):
+        for passo in ((lambda: self.bastao and self.bastao.encerrar()), self.paginas["celular"].encerrar, self.db.fechar, recuperacao.marcar_fechamento_normal):
             try:
                 passo()
             except Exception:

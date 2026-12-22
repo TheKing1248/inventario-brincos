@@ -48,6 +48,14 @@ No alto, à direita, aparece se o bastão está conectado. O programa conecta so
 
 **"Leitura com erro":** cada leitura traz um código que confere o número, como os dois últimos dígitos do CPF. Se o número se corromper no caminho, a conta não bate, o programa avisa em vermelho e **não grava nada**. Passe o bastão de novo no mesmo brinco.
 
+### O celular
+
+O **ícone do celular**, no alto à direita, abre a troca com o aplicativo Android.
+
+**Sincronizar** faz tudo por Bluetooth, sem arquivo. No celular, toque em **••• → Sincronizar por Bluetooth**. Confira se os 4 números são os mesmos nas duas telas, clique em **É este** e toque em **Permitir** no celular. O programa traz o que foi feito no campo e depois leva o rebanho atualizado. Verde: os dois lados conferiram e gravaram. Amarelo com "Entrou, mas o rebanho não foi": a conexão caiu no meio; sincronize de novo, que nada se repete. O bastão pode continuar conectado.
+
+**Por arquivo:** **Levar arquivo** grava o arquivo para o celular, com os animais e os brincos, e **Trazer arquivo** recebe as entradas, saídas, conferências e contagens feitas no campo. Se um brinco mudou aqui depois da leitura no campo, vale o que está aqui: a tela fica amarela e diz quantas leituras não mudaram nada. O programa confere o arquivo inteiro antes de usar. Se ele se corrompeu no caminho, a tela fica vermelha e nada muda: envie de novo. Ver [INTEGRACAO_COM_O_CELULAR.md](INTEGRACAO_COM_O_CELULAR.md).
+
 ### O botão •••
 
 No canto direito. Os primeiros itens são os da tela aberta (vários em sequência, planilha, continuar a anterior…). Os outros são sempre os mesmos:
@@ -178,6 +186,7 @@ No botão **•••** da tela Brincos:
 - **Importar:** aceita CSV separado por `;`, `,` ou tabulação. As colunas são reconhecidas pelo nome no cabeçalho: brinco, número, descrição, lote, local, situação, cor, tipo, observação. Sem cabeçalho, a primeira coluna é tratada como o número do brinco.
   - Uma linha sem chip, mas com número e cor da lista, vira brinco visual.
   - A importação é "tudo ou nada": se der erro no meio, nada é gravado.
+- **Do celular:** o arquivo do aplicativo Android entra pela tela **Celular**, e não por aqui.
 
 ### Sessões anteriores
 

@@ -484,3 +484,97 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 146 testes (1 pulado aqui, por só valer onde há instaladores), em Linux, com uma porta serial simulada que manda os mesmos bytes do bastão real.
 
 **Falta conferir:** no Mac, com o bastão real no cabo e por Bluetooth, antes de gerar a versão.
+
+## 36. Importar as leituras do celular (22/12/2026)
+
+**Pedido:** passar para este programa tudo o que o aplicativo Android guarda: chips, informações extras e leituras.
+
+**O que mudou:** `armazenamento/celular.py` importa o arquivo gerado pelo aplicativo. O caminho na tela é o mesmo de antes, **Importar de uma planilha…**: `planilhas.py` reconhece o arquivo pelas colunas. Nenhuma tela nem tabela mudou.
+
+**Decisões:**
+- arquivo, e não conexão direta: funciona sem internet, vai por Bluetooth ou WhatsApp e serve de cópia;
+- campo vazio no celular não apaga o cadastro. Na importação de planilha comum, que não mudou, apaga;
+- a leitura é reconhecida por chip, data e linha original, para o celular poder mandar tudo sempre;
+- o código de verificação é conferido de novo aqui.
+
+**Como foi conferido:** 155 testes (1 pulado), em Linux, e um arquivo gerado pelo próprio aplicativo, em simulação, importado duas vezes.
+
+**Falta conferir:** no Mac, com um arquivo vindo de um celular de verdade.
+
+## 37. Contagem no celular: ida e volta do rebanho (22/12/2026)
+
+**Pedido:** levar para o aplicativo Android funções deste programa, como a contagem, para ele ser a extensão de campo.
+
+**O que mudou:** no **•••**, dois itens novos: **Levar o rebanho para o celular…** e **Trazer do celular…**. `celular.py` gera o arquivo de ida e importa leituras e contagens do arquivo de volta. Nenhuma tabela mudou, e as regras da contagem deste programa são as mesmas.
+
+**Decisões:**
+- o resultado da contagem é o do dia em que foi feita, e não é recalculado aqui;
+- o animal é achado pelo brinco ou pela marca de fogo, porque o número interno muda de um computador para outro;
+- contagem de fazenda que não existe aqui recusa o arquivo inteiro, para não importar pela metade;
+- o arquivo passou de CSV a JSON, para caber mais de uma tabela. O CSV anterior continua aceito.
+
+**Como foi conferido:** 163 testes (1 pulado), em Linux, e a ida e volta com o aplicativo em simulação: rebanho gerado aqui, contagem feita lá e importada duas vezes.
+
+**Falta conferir:** no Mac, com um celular de verdade.
+
+## 38. Verificação em toda troca com o celular (22/12/2026)
+
+**Pedido:** conferir os dados em toda troca, com dígito verificador ou hash, e manter os dois programas atualizados juntos.
+
+**O que mudou:** os arquivos trocados com o celular passaram à versão 2, com um SHA-256 do conteúdo. O arquivo que não confere é recusado inteiro. A planilha do aplicativo deixou de ser aceita aqui.
+
+**Decisões:**
+- SHA-256, e não um dígito verificador: confere o arquivo inteiro, e não número por número, e já vem pronto nos dois sistemas;
+- o código do bastão (CRC-16) continua em cada leitura, porque protege outro trecho: do bastão ao celular;
+- arquivo sem verificação é recusado, mesmo sendo de uma versão que já existiu.
+
+**Como foi conferido:** 166 testes (1 pulado), em Linux. Um deles troca cada byte de um arquivo, um por vez, e confere que todos são recusados.
+
+## 39. Tela Celular (22/12/2026)
+
+**Pedido:** opções de integração agradáveis de usar, com foco em UI e UX, e os dois programas parecidos.
+
+**O que mudou:** os dois itens do **•••** viraram uma tela, aberta pelo ícone do celular no alto. Ela segue o "Painel gigante": dois botões grandes, um para cada direção, e a cor da tela inteira é a resposta. Fica em `interface/paginas/celular.py` e em `TELAS.celular`. O formato do arquivo não mudou.
+
+**Decisões:**
+- ícone, e não mais uma palavra no menu, que já tem oito;
+- a recusa fica na tela até a próxima ação, em vez de um aviso que some;
+- depois de trazer, há atalhos para ver as leituras e as contagens que chegaram.
+
+**Como foi conferido:** 168 testes (1 pulado), em Linux, e a tela em Chromium, nos tamanhos 1280×800 e 1000×660, com arquivo bom e arquivo corrompido.
+
+**Falta conferir:** no Mac, com um celular de verdade.
+
+## 40. O celular faz as mesmas tarefas, e este banco decide (22/12/2026)
+
+**Pedido:** o aplicativo como um espelho deste programa (Entrada, Saída, Conferência e ver os brincos), com a contagem podendo começar no celular, e o computador sempre como o principal, com todas as verificações.
+
+**O que mudou:** os arquivos trocados passaram à versão 3. A ida leva também os brincos e a lista do que já chegou. A volta traz sessões de Entrada, Saída e Conferência, e contagens que podem criar fazenda e animais. As regras do estoque saíram de `registrar_leitura` para `estoque.mudar_estoque`, sem mudar, para a leitura daqui e a do celular passarem pelo mesmo lugar. Nenhuma tabela mudou.
+
+**Decisões:**
+- o celular manda o que foi lido, e não o estado final: quem calcula a situação do brinco é este programa;
+- se o brinco mudou aqui depois da leitura no campo, vale o que está aqui, e a tela conta essas leituras em amarelo;
+- a mudança feita no campo fica com a data do campo, e uma data no futuro vira a da importação;
+- sessão enviada não pode ser continuada no celular. Por isso o modo e o início bastam para reconhecê-la;
+- como o arquivo agora dá baixa em brincos, o banco é copiado antes de cada importação;
+- um animal novo que não pode ser cadastrado fica de fora sozinho, sem derrubar o arquivo.
+
+**Como foi conferido:** 179 testes (1 pulado), em Linux, e o ciclo completo com o aplicativo em simulação: celular vazio, importação duas vezes, volta do estoque e um segundo envio.
+
+**Falta conferir:** no Mac, com um celular de verdade.
+
+## 41. Sincronizar com o celular por Bluetooth (22/12/2026)
+
+**Pedido:** uma opção de trocar os dados por Bluetooth, mais prática que o arquivo, sempre com verificação.
+
+**O que mudou:** botão **Sincronizar** na tela Celular. Um toque traz o que foi feito no campo e leva o rebanho atualizado. A troca por arquivo continua.
+
+**Decisões:**
+- Bluetooth LE, com o celular no papel de servidor: usa o `bleak`, que o programa já tem, e convive com o bastão;
+- o mesmo arquivo da troca manual, para haver uma regra só de verificação e de importação;
+- trazer primeiro e levar depois: o celular recebe o rebanho já com o que mandou;
+- cada lado só confirma depois de gravar.
+
+**Como foi conferido:** 190 testes (1 pulado), em Linux, com um celular simulado, e a tela em Chromium, nos tamanhos 1280×800 e 1000×660.
+
+**Falta conferir:** com um celular de verdade, e com o bastão conectado ao mesmo tempo.

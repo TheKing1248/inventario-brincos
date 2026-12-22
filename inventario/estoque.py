@@ -70,10 +70,16 @@ def processar_leitura(banco, sessao_id, tag, modo="conferencia", tipo_chip="", b
 
 def _aplicar_leitura(banco, sessao_id, tag, modo, tipo_chip, bruto, motivo_saida, lote, local):
     repetida = banco.ja_lido_na_sessao(sessao_id, tag)
+    resultado = JA_LIDO if repetida else mudar_estoque(banco, tag, modo, motivo_saida, lote, local)
+    log.info("Leitura %s (sessão %s, modo %s) -> %s", tag, sessao_id, modo, resultado)
+    banco.inserir_leitura(sessao_id, tag, tipo_chip, bruto, repetida, resultado)
+    return resultado
+
+
+def mudar_estoque(banco, tag, modo, motivo_saida="removido", lote="", local=""):
+    """O que um brinco lido faz no estoque, conforme o modo. Muda o cadastro, mas não grava a leitura."""
     b = banco.brinco(tag)
-    if repetida:
-        resultado = JA_LIDO
-    elif b is not None and b["status"] == APLICADO_NO_ANIMAL and modo != "conferencia":
+    if b is not None and b["status"] == APLICADO_NO_ANIMAL and modo != "conferencia":
         resultado = NO_ANIMAL       # entrada ou saída não desfazem o vínculo com o animal
     elif modo == "entrada":
         if b is None:
@@ -100,8 +106,6 @@ def _aplicar_leitura(banco, sessao_id, tag, modo, tipo_chip, bruto, motivo_saida
             resultado = INATIVO
         else:
             resultado = ENCONTRADO
-    log.info("Leitura %s (sessão %s, modo %s) -> %s", tag, sessao_id, modo, resultado)
-    banco.inserir_leitura(sessao_id, tag, tipo_chip, bruto, repetida, resultado)
     return resultado
 
 
