@@ -207,7 +207,7 @@ class App:
                     "Ela é finalizada quando você ler o primeiro brinco aqui.")
         if self.sessao_id:
             return "Continue de onde parou."
-        return "Passe o bastão nos brincos em sequência. Nada para confirmar."
+        return ""
 
     # ======================= utilidades usadas por abas e diálogos =======================
     def atualizar_tudo(self):
@@ -532,8 +532,7 @@ class App:
             self.aba_conferencia.mostrar_sessao(sid)
             self.abrir("resultado")
             return
-        # o detalhe da verificação, entre parênteses, fica na janela Banco de dados
-        self.painel.aguardando(self.ultima_verificacao.split("  (")[0],
+        self.painel.aguardando("" if ok else self.ultima_verificacao.split("  (")[0],
                                f"{tema.MODOS[modo][1]} finalizada: {feitos} {tema.MODOS[modo][2]}")
         self.atualizar_tudo()
 

@@ -16,15 +16,17 @@ COR_SAIDA = "#6a1b9a"
 COR_ERRO = "#c5221f"
 
 # cores da janela
-FUNDO = "#f3f5f4"
+FUNDO = "#ffffff"
 PAPEL = "#ffffff"            # tabelas e campos
 TEXTO = "#1c2521"
 COR_DISCRETA = "#66716b"     # texto de apoio
-LINHA = "#d5dbd8"
-COR_ESPERA = "#e3e9e6"       # faixa de resultado enquanto não há nada a dizer
-COR_LATERAL = "#1f2d27"
-COR_LATERAL_ATIVA = "#3a5147"
-COR_LATERAL_TEXTO = "#c9d4ce"
+LINHA = "#dfe4e1"
+COR_SUAVE = "#eff2f0"        # botões secundários e o que está sob o ponteiro
+COR_FORTE = "#1f2d27"        # o botão principal de cada tela
+COR_FORTE_ATIVA = "#3a5147"
+COR_LATERAL = "#f6f8f7"
+COR_LATERAL_ATIVA = "#e2e9e5"
+COR_LATERAL_TEXTO = "#4c5852"
 COR_SELECAO = "#cfe0d7"      # linha selecionada
 
 # sons do macOS (/System/Library/Sounds)
@@ -36,7 +38,7 @@ MODOS = {  # modo: (rótulo do botão, nome da sessão, palavra do contador)
     "conferencia": ("Conferência", "Conferência", "conferidos"),
 }
 
-ESPACO = 24          # margem entre a borda da área de trabalho e o conteúdo
+ESPACO = 32          # margem entre a borda da área de trabalho e o conteúdo
 
 # resultado da leitura: (cor do painel, som, texto, estilo da linha na tabela)
 RESULTADOS = {
@@ -67,7 +69,7 @@ def _caixinhas(root, st):
     lado, imagens = 18, []
     for marcada in (False, True):
         img = tk.PhotoImage(master=root, width=lado + 6, height=lado)
-        img.put(COR_LATERAL_ATIVA if marcada else "#9aa39e", to=(0, 0, lado, lado))
+        img.put(COR_FORTE_ATIVA if marcada else "#9aa39e", to=(0, 0, lado, lado))
         if marcada:
             for x, y in ((4, 8), (5, 9), (6, 10), (7, 11), (8, 10), (9, 9), (10, 8), (11, 7), (12, 6), (13, 5)):
                 img.put("white", to=(x, y, x + 1, y + 3))
@@ -93,7 +95,7 @@ def aplicar_estilos(root):
             root.tk.call("::tk::unsupported::MacWindowStyle", "appearance", root._w, "aqua")
         except tk.TclError:
             pass
-    root.tk_setPalette(background=FUNDO, foreground=TEXTO, activeBackground=COR_ESPERA, activeForeground=TEXTO,
+    root.tk_setPalette(background=FUNDO, foreground=TEXTO, activeBackground=COR_SUAVE, activeForeground=TEXTO,
                        highlightBackground=FUNDO, highlightColor=TEXTO, selectBackground=COR_SELECAO,
                        selectForeground=TEXTO, insertBackground=TEXTO, disabledForeground="#9aa39e")
     root.option_add("*Label.font", fonte())
@@ -105,32 +107,39 @@ def aplicar_estilos(root):
     st = ttk.Style(root)
     st.theme_use("clam")
     st.configure(".", background=FUNDO, foreground=TEXTO, font=fonte(), bordercolor=LINHA, lightcolor=FUNDO,
-                 darkcolor=FUNDO, troughcolor=FUNDO, focuscolor=COR_LATERAL_ATIVA, selectbackground=COR_SELECAO,
+                 darkcolor=FUNDO, troughcolor=FUNDO, focuscolor=COR_FORTE_ATIVA, selectbackground=COR_SELECAO,
                  selectforeground=TEXTO, insertcolor=TEXTO, fieldbackground=PAPEL)
-    st.configure("TButton", background=PAPEL, padding=(12, 6), relief="flat", lightcolor=PAPEL, darkcolor=PAPEL,
-                 anchor="center")
-    st.map("TButton", background=[("disabled", FUNDO), ("pressed", COR_SELECAO), ("active", COR_ESPERA)],
-           foreground=[("disabled", "#9aa39e")], lightcolor=[("active", COR_ESPERA)], darkcolor=[("active", COR_ESPERA)])
-    st.configure("Principal.TButton", background=COR_LATERAL, foreground="white", bordercolor=COR_LATERAL,
-                 lightcolor=COR_LATERAL, darkcolor=COR_LATERAL, font=fonte(14, "bold"), padding=(18, 8))
-    st.map("Principal.TButton", background=[("disabled", "#a9b3ae"), ("active", COR_LATERAL_ATIVA)],
+    st.configure("TButton", background=COR_SUAVE, bordercolor=COR_SUAVE, padding=(12, 6), relief="flat",
+                 lightcolor=COR_SUAVE, darkcolor=COR_SUAVE, anchor="center")
+    st.map("TButton", background=[("disabled", FUNDO), ("pressed", COR_SELECAO), ("active", LINHA)],
+           foreground=[("disabled", "#9aa39e")], lightcolor=[("active", LINHA)], darkcolor=[("active", LINHA)])
+    st.configure("Principal.TButton", background=COR_FORTE, foreground="white", bordercolor=COR_FORTE,
+                 lightcolor=COR_FORTE, darkcolor=COR_FORTE, font=fonte(14, "bold"), padding=(18, 8))
+    st.map("Principal.TButton", background=[("disabled", "#a9b3ae"), ("active", COR_FORTE_ATIVA)],
            foreground=[("disabled", "white")], bordercolor=[("disabled", "#a9b3ae")],
-           lightcolor=[("disabled", "#a9b3ae"), ("active", COR_LATERAL_ATIVA)],
-           darkcolor=[("disabled", "#a9b3ae"), ("active", COR_LATERAL_ATIVA)])
-    st.configure("Link.TButton", background=FUNDO, bordercolor=FUNDO, foreground=COR_NOVO, padding=(4, 4))
-    st.map("Link.TButton", background=[("active", COR_ESPERA)], bordercolor=[("active", COR_ESPERA)])
-    st.configure("Segmento.Toolbutton", background=PAPEL, padding=(14, 6), relief="flat", anchor="center")
-    st.map("Segmento.Toolbutton", background=[("selected", COR_LATERAL_ATIVA), ("active", COR_ESPERA)],
-           foreground=[("selected", "white")], lightcolor=[("selected", COR_LATERAL_ATIVA)],
-           darkcolor=[("selected", COR_LATERAL_ATIVA)])
+           lightcolor=[("disabled", "#a9b3ae"), ("active", COR_FORTE_ATIVA)],
+           darkcolor=[("disabled", "#a9b3ae"), ("active", COR_FORTE_ATIVA)])
+    st.configure("Link.TButton", background=FUNDO, bordercolor=FUNDO, lightcolor=FUNDO, darkcolor=FUNDO,
+                 foreground=COR_DISCRETA, padding=(2, 4))
+    st.map("Link.TButton", background=[("active", COR_SUAVE)], bordercolor=[("active", COR_SUAVE)])
+    st.configure("Segmento.Toolbutton", background=FUNDO, bordercolor=FUNDO, foreground=COR_DISCRETA,
+                 padding=(12, 6), relief="flat", anchor="center")
+    st.map("Segmento.Toolbutton", background=[("selected", COR_LATERAL_ATIVA), ("active", COR_SUAVE)],
+           foreground=[("selected", TEXTO)], bordercolor=[("selected", COR_LATERAL_ATIVA)],
+           lightcolor=[("selected", COR_LATERAL_ATIVA)], darkcolor=[("selected", COR_LATERAL_ATIVA)])
+    st.configure("Mais.TMenubutton", background=FUNDO, foreground=COR_DISCRETA, bordercolor=FUNDO, padding=(8, 6),
+                 width=3, anchor="center", relief="flat", font=fonte(15, "bold"))
+    st.map("Mais.TMenubutton", background=[("active", COR_SUAVE)])
+    st.layout("Mais.TMenubutton", [("Menubutton.border", {"sticky": "nswe", "children": [
+        ("Menubutton.padding", {"sticky": "nswe", "children": [("Menubutton.label", {"sticky": ""})]})]})])
     st.configure("TMenubutton", background=PAPEL, padding=(12, 6), relief="flat", arrowcolor=COR_DISCRETA)
     st.configure("TEntry", padding=6)
     st.configure("TCombobox", padding=5, arrowcolor=COR_DISCRETA, background=PAPEL)
     st.map("TCombobox", fieldbackground=[("disabled", FUNDO), ("readonly", PAPEL)],
-           background=[("active", COR_ESPERA)], foreground=[("disabled", COR_DISCRETA)],
+           background=[("active", COR_SUAVE)], foreground=[("disabled", COR_DISCRETA)],
            selectbackground=[("readonly", PAPEL)], selectforeground=[("readonly", TEXTO)])
     for nome in ("TCheckbutton", "TRadiobutton"):
-        st.configure(nome, indicatorbackground=PAPEL, indicatorforeground=COR_LATERAL, padding=(2, 3))
+        st.configure(nome, indicatorbackground=PAPEL, indicatorforeground=COR_FORTE, padding=(2, 3))
         st.map(nome, background=[("active", FUNDO)])
     _caixinhas(root, st)
     st.configure("Titulo.TLabel", font=fonte(26, "bold"))
@@ -140,24 +149,29 @@ def aplicar_estilos(root):
     st.configure("TNotebook.Tab", padding=(12, 6), background=FUNDO)
     st.map("TNotebook.Tab", background=[("selected", PAPEL)])
     st.configure("Treeview", rowheight=32, background=PAPEL, fieldbackground=PAPEL, borderwidth=0, relief="flat")
+    st.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])      # sem moldura em volta
     st.configure("Treeview.Heading", background=FUNDO, foreground=COR_DISCRETA, font=fonte(12), relief="flat",
                  padding=(4, 6))
-    st.map("Treeview.Heading", background=[("active", COR_ESPERA)])
+    st.map("Treeview.Heading", background=[("active", COR_SUAVE)])
     # linha selecionada bem visível, com a tabela em foco ou não
     st.map("Treeview", background=[("selected", COR_SELECAO)], foreground=[("selected", TEXTO)])
     st.configure("Vertical.TScrollbar", background=LINHA, troughcolor=FUNDO, bordercolor=FUNDO, lightcolor=LINHA,
                  darkcolor=LINHA, arrowcolor=COR_DISCRETA)
 
 
-def criar_tabela(pai, colunas, larguras, selecao="browse"):
+def criar_tabela(pai, colunas, larguras, selecao="browse", titulos=True, so_com_linhas=False):
     """Tabela (Treeview) com barra de rolagem e os estilos de linha padrão.
 
     Clicar no título de uma coluna ordena por ela (clicar de novo inverte).
     selecao="extended" permite marcar várias linhas (Shift+clique, Cmd+clique, Cmd+A).
+    titulos=False esconde os títulos; so_com_linhas=True só põe a tabela na tela quando há o que mostrar.
+    Coluna sem nenhum valor não aparece (ver arrumar), nem as que estiverem em tv.ocultas.
     """
     quadro = ttk.Frame(pai)
     quadro.pack(fill="both", expand=True)
-    tv = ttk.Treeview(quadro, columns=colunas, show="headings", selectmode=selecao)
+    tv = ttk.Treeview(quadro, columns=colunas, show="headings" if titulos else "", selectmode=selecao)
+    tv.ocultas = ()
+    tv._so_com_linhas = so_com_linhas
     tv._ordem = None                     # (coluna, invertido) escolhida pelo usuário
     for c, w in zip(colunas, larguras):
         tv.heading(c, text=c, anchor="w", command=lambda c=c: ordenar(tv, c))
@@ -182,7 +196,25 @@ def criar_tabela(pai, colunas, larguras, selecao="browse"):
     for estilo, cor in (("novo", COR_NOVO), ("falta", COR_ERRO), ("ok", TEXTO),
                         ("aviso", COR_REPETIDO), ("saida", COR_SAIDA), ("apagado", COR_DISCRETA)):
         tv.tag_configure(estilo, foreground=cor)
+    arrumar(tv)
     return tv
+
+
+def arrumar(tv):
+    """Tira da tela o que não diz nada: colunas em que todas as linhas estão vazias e a tabela sem linhas."""
+    itens = tv.get_children()
+    colunas = tv["columns"]
+    if itens:
+        cheias = [any(v) for v in zip(*(map(str, tv.item(i, "values")) for i in itens))]
+        visiveis = tuple(c for n, (c, cheia) in enumerate(zip(colunas, cheias))
+                         if n == 0 or (cheia and c not in tv.ocultas))
+        if tuple(tv["displaycolumns"]) != visiveis:
+            tv["displaycolumns"] = visiveis
+    if tv._so_com_linhas:
+        if itens and not tv.master.winfo_manager():
+            tv.master.pack(fill="both", expand=True)
+        elif not itens:
+            tv.master.pack_forget()
 
 
 def cabecalhos(tv):
@@ -209,6 +241,7 @@ def preencher(tv, linhas):
     tv.delete(*tv.get_children())
     for iid, valores, estilos in linhas:
         tv.insert("", "end", iid=iid, values=valores, tags=estilos)
+    arrumar(tv)
     if tv._ordem:
         _aplicar_ordem(tv)
     manter = [i for i in tv.get_children() if i in selecionadas]

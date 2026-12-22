@@ -34,22 +34,83 @@ def ligar_desfazer(widget, acao):
         widget.bind(tecla, lambda e: (acao(), "break")[1])
 
 
+def dica(campo, var, texto):
+    """Texto apagado dentro do campo vazio, no lugar de um rótulo ao lado."""
+    lbl = tk.Label(campo, text=texto, bg=tema.PAPEL, fg="#98a29d", font=tema.fonte(15), cursor="xterm")
+    lbl.bind("<Button-1>", lambda e: campo.focus_set())
+
+    def ajustar(*_):
+        if var.get():
+            lbl.place_forget()
+        else:
+            lbl.place(x=14, rely=0.5, anchor="w")       # à direita do cursor, que continua visível
+    var.trace_add("write", ajustar)
+    ajustar()
+    return lbl
+
+
 class Cabecalho(ttk.Frame):
-    """Alto da página: o nome da tarefa, uma frase e, à direita, os botões da tarefa."""
+    """Alto da página: o nome da tarefa e, à direita, no máximo o botão principal. O resto fica em "•••"."""
 
     def __init__(self, pai, titulo, frase=""):
         super().__init__(pai)
-        self.pack(fill="x", pady=(0, 14))
+        self.pack(fill="x", pady=(0, 18))
+        self.mais = MenuMais(self)
         self.acoes = Acoes(self)
         self.acoes.pack(side="right", anchor="n")
         self.lbl_titulo = ttk.Label(self, text=titulo, style="Titulo.TLabel")
         self.lbl_titulo.pack(anchor="w")
-        self.lbl_frase = ttk.Label(self, text=frase, style="Discreto.TLabel")
-        self.lbl_frase.pack(anchor="w", pady=(2, 0))
+        self.lbl_frase = ttk.Label(self, style="Discreto.TLabel")
+        self.mudar(titulo, frase)
 
-    def mudar(self, titulo, frase):
+    def mudar(self, titulo, frase=""):
         self.lbl_titulo.config(text=titulo)
         self.lbl_frase.config(text=frase)
+        if frase:
+            self.lbl_frase.pack(anchor="w", pady=(2, 0))
+        else:
+            self.lbl_frase.pack_forget()
+
+
+class ItemDoMenu:
+    """Uma linha do menu "•••": aparece só enquanto visivel for verdadeiro."""
+
+    def __init__(self, menu, texto, comando, visivel):
+        self._menu, self.texto, self.comando, self.visivel = menu, texto, comando, visivel
+
+    def mudar(self, texto=None, visivel=None):
+        self.texto = self.texto if texto is None else texto
+        self.visivel = self.visivel if visivel is None else bool(visivel)
+        self._menu.montar()
+
+    def invoke(self):
+        return self.comando()
+
+
+class MenuMais(ttk.Menubutton):
+    """O botão "•••" de cada página: o que é útil de vez em quando, fora da vista no resto do tempo."""
+
+    def __init__(self, cabecalho):
+        super().__init__(cabecalho, text="•••", style="Mais.TMenubutton", takefocus=0)
+        self.menu = tk.Menu(self, tearoff=False)
+        self["menu"] = self.menu
+        self.itens = []
+
+    def item(self, texto, comando, visivel=True):
+        novo = ItemDoMenu(self, texto, comando, visivel)
+        self.itens.append(novo)
+        self.montar()
+        return novo
+
+    def montar(self):
+        self.menu.delete(0, "end")
+        for i in self.itens:
+            if i.visivel:
+                self.menu.add_command(label=i.texto, command=i.comando)
+        if any(i.visivel for i in self.itens):
+            self.pack(side="right", anchor="n", padx=(8, 0), before=self.master.acoes)
+        else:
+            self.pack_forget()
 
 
 class Acoes(ttk.Frame):
@@ -65,12 +126,6 @@ class Acoes(ttk.Frame):
         self._botoes.append(b)
         self.mostrar(b, visivel)
         return b
-
-    def juntar(self, widget):
-        """Põe na fila um widget que já foi criado com esta fila como pai."""
-        self._botoes.append(widget)
-        self.mostrar(widget, True)
-        return widget
 
     def mostrar(self, widget, visivel):
         if getattr(widget, "_visivel", None) == bool(visivel):
@@ -109,30 +164,43 @@ class Segmentos(ttk.Frame):
 
 
 class SeletorDeCor(ttk.Frame):
-    """As cores de brinco em quadradinhos; a escolhida tem contorno e o nome escrito ao lado."""
+    """A cor do brinco: só a escolhida fica à vista. Um clique mostra as outras; as setas também trocam."""
 
     def __init__(self, pai, cor, ao_mudar=None):
         super().__init__(pai)
         self.ao_mudar = ao_mudar
         self.cor = cor if cor in ID.CORES_BRINCO else ID.CORES_BRINCO[0]
+        self.aberto = False
         self.amostras = {}
         for nome in ID.CORES_BRINCO:
             borda = tk.Frame(self, bg=tema.FUNDO, padx=3, pady=3, cursor="hand2")
-            borda.pack(side="left", padx=1)
             miolo = tk.Frame(borda, bg=CORES_TELA[nome][0], width=24, height=24, highlightthickness=1,
                              highlightbackground="#8a9099" if nome == "Branco" else CORES_TELA[nome][0])
             miolo.pack()
             for w in (borda, miolo):
-                w.bind("<Button-1>", lambda e, c=nome: self.definir(c))
+                w.bind("<Button-1>", lambda e, c=nome: self.clicar(c))
             self.amostras[nome] = borda
-        self.lbl = ttk.Label(self, style="Secao.TLabel", width=9)
-        self.lbl.pack(side="left", padx=(8, 0))
+        self.lbl = ttk.Label(self, width=9, cursor="hand2")
+        self.lbl.bind("<Button-1>", lambda e: self.clicar(self.cor))
         self._pintar()
 
+    def clicar(self, cor):
+        """Fechado: mostra todas as cores. Aberto: escolhe esta e volta a mostrar só ela."""
+        self.aberto = not self.aberto
+        if self.aberto:
+            self._pintar()
+        else:
+            self.definir(cor)
+
     def _pintar(self):
+        for w in (*self.amostras.values(), self.lbl):
+            w.pack_forget()
         for nome, borda in self.amostras.items():
-            borda.config(bg=tema.TEXTO if nome == self.cor else tema.FUNDO)
+            borda.config(bg=tema.TEXTO if self.aberto and nome == self.cor else tema.FUNDO)
+            if self.aberto or nome == self.cor:
+                borda.pack(side="left", padx=1)
         self.lbl.config(text=self.cor)
+        self.lbl.pack(side="left", padx=(6, 0))
 
     def definir(self, cor):
         self.cor = cor
@@ -152,19 +220,22 @@ class SeletorDeCor(ttk.Frame):
 
 
 class Resultado(tk.Label):
-    """Faixa de uma linha com a resposta da última ação, na cor do resultado."""
+    """A resposta da última ação, numa faixa na cor do resultado. Sem nada a dizer, é só um texto apagado."""
 
     def __init__(self, pai):
-        super().__init__(pai, anchor="w", justify="left", padx=16, pady=14, font=tema.fonte(17, "bold"))
+        super().__init__(pai, anchor="w", justify="left", padx=0, pady=14, font=tema.fonte(17, "bold"))
         self.bind("<Configure>", lambda e: self.config(wraplength=max(200, e.width - 40)))
 
     def mostrar(self, cor, texto):
         neutra = cor == tema.COR_NEUTRA
-        self.config(text=texto, bg=tema.COR_ESPERA if neutra else cor, fg=tema.TEXTO if neutra else "white")
+        self.config(text=texto, bg=tema.FUNDO if neutra else cor, fg=tema.COR_DISCRETA if neutra else "white",
+                    padx=0 if neutra else 16)
 
 
 class PainelLeitura(tk.Frame):
-    """Faixa grande do Estoque: à esquerda o último brinco e o que aconteceu; à direita, o contador."""
+    """Faixa grande do Estoque: à esquerda o último brinco e o que aconteceu; à direita, o contador.
+
+    Só ganha cor quando há um resultado. À espera de uma leitura, é só o texto sobre o fundo da página."""
     cor_ok = tema.COR_OK
 
     def __init__(self, pai):
@@ -185,7 +256,8 @@ class PainelLeitura(tk.Frame):
 
     def mostrar(self, cor, titulo, info):
         neutra = cor == tema.COR_NEUTRA
-        fundo, texto = (tema.COR_ESPERA, tema.TEXTO) if neutra else (cor, "white")
+        fundo, texto = (tema.FUNDO, tema.TEXTO) if neutra else (cor, "white")
+        self.config(padx=0 if neutra else 20)
         for w in self._partes:
             w.config(bg=fundo)
             if isinstance(w, tk.Label):
@@ -197,5 +269,6 @@ class PainelLeitura(tk.Frame):
         self.mostrar(tema.COR_NEUTRA, titulo, info)
 
     def contador(self, n, palavra):
-        self.lbl_contador.config(text=str(n))
-        self.lbl_contador_txt.config(text=palavra)
+        """Com zero não mostra nada: o contador aparece na primeira leitura que valer."""
+        self.lbl_contador.config(text=str(n) if n else "")
+        self.lbl_contador_txt.config(text=palavra if n else "")

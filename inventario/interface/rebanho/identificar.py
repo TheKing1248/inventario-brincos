@@ -31,22 +31,25 @@ class AbaIdentificar(ttk.Frame):
         cfg = app.config
         self.feitos = []                    # [{iid, feito}] dos animais gravados agora, o mais novo primeiro
         self._ids_fazendas = {}
-        cab = Cabecalho(self, "Identificar", "Leia o chip, digite o número do brinco e aperte Enter.")
-        cab.acoes.botao("Limpar", self.limpar_campos)
+        cab = Cabecalho(self, "Identificar")
+        cab.mais.item("Limpar os campos  (Esc)", self.limpar_campos)
         cab.acoes.botao("Gravar", self.gravar, "Principal.TButton")
 
         # ---- o que se repete de um animal para o outro: uma linha de resumo; os campos só aparecem ao alterar ----
         linha = ttk.Frame(self)
         linha.pack(fill="x")
-        self.lbl_fixos = ttk.Label(linha, style="Secao.TLabel", wraplength=640, justify="left")
+        self.lbl_fixos = ttk.Label(linha, wraplength=640, justify="left")
         self.lbl_fixos.pack(side="left")
         self.bt_fixos = ttk.Button(linha, text="Alterar", style="Link.TButton", takefocus=0,
                                    command=self.alternar_fixos)
         self.bt_fixos.pack(side="left", padx=(10, 0))
         fixos = self.quadro_fixos = ttk.Frame(self)
+        self._extras = []                   # os campos que não são obrigatórios: tudo menos a fazenda
         self.cb_fazenda = self._campo(fixos, 0, 0, "Fazenda", ttk.Combobox(fixos, width=18, state="readonly"))
         ttk.Button(fixos, text="Nova fazenda…", style="Link.TButton", command=self.nova_fazenda, takefocus=0
                    ).grid(row=4, column=0, sticky="w")
+        self.bt_extras = ttk.Button(fixos, text="Pôr também pasto, lote, raça…", style="Link.TButton", takefocus=0,
+                                    command=self._mostrar_extras)
         self.cb_pasto = self._combo(fixos, 0, 1, "Pasto", "rebanho_pasto")
         self.cb_lote = self._combo(fixos, 0, 2, "Lote", "rebanho_lote")
         self.cb_nascimento = self._combo(fixos, 0, 3, "Nascimento", "rebanho_nascimento")
@@ -60,8 +63,10 @@ class AbaIdentificar(ttk.Frame):
                             takefocus=0).pack(side="left")
         self._campo(fixos, 2, 3, "Sexo", sexo)
         self.var_pedir_marca = tk.BooleanVar(value=cfg.get("rebanho_pedir_marca", True))
-        ttk.Checkbutton(fixos, text="Os animais têm marca de fogo", variable=self.var_pedir_marca,
-                        command=self._mostrar_marca).grid(row=4, column=1, columnspan=3, sticky="w", pady=(6, 0))
+        marca = ttk.Checkbutton(fixos, text="Os animais têm marca de fogo", variable=self.var_pedir_marca,
+                                command=self._mostrar_marca)
+        marca.grid(row=4, column=1, columnspan=3, sticky="w", pady=(6, 0))
+        self._extras = [w for w in fixos.grid_slaves() if int(w.grid_info()["column"]) or int(w.grid_info()["row"]) in (2, 3)]
 
         # ---- a identificação de cada animal ----
         self.lbl_resultado = Resultado(self)
@@ -73,7 +78,7 @@ class AbaIdentificar(ttk.Frame):
         self.var_chip, self.var_numero, self.var_marca = tk.StringVar(), tk.StringVar(), tk.StringVar()
         em_maiusculas(self.var_numero)
         em_maiusculas(self.var_marca)
-        self.ent_chip = self._campo_grande(0, "Chip (leia com o bastão)", self.var_chip)
+        self.ent_chip = self._campo_grande(0, "Chip", self.var_chip)
         self.ent_numero = self._campo_grande(1, "Número do brinco", self.var_numero)
         self.ent_marca = self._campo_grande(2, "Marca de fogo", self.var_marca)
         self.lbl_estado_chip = ttk.Label(ident, text="", style="Discreto.TLabel")
@@ -84,13 +89,14 @@ class AbaIdentificar(ttk.Frame):
         # ---- os animais gravados agora ----
         cab = ttk.Frame(self)
         cab.pack(fill="x", pady=(18, 6))
-        self.lbl_contador = ttk.Label(cab, style="Secao.TLabel")
+        self.lbl_contador = ttk.Label(cab, style="Discreto.TLabel")
         self.lbl_contador.pack(side="left")
         self.acoes = Acoes(cab)
         self.acoes.pack(side="right")
-        self.bt_ficha = self.acoes.botao("Abrir ficha", self.abrir_ficha, visivel=False)
-        self.bt_apagar = self.acoes.botao("Apagar último", self.apagar, visivel=False)
-        self.tv = tema.criar_tabela(self, ("Nº", "Chip", "Brinco numerado", "Marca de fogo"), (60, 260, 260, 200))
+        self.bt_ficha = self.acoes.botao("Abrir ficha", self.abrir_ficha, "Link.TButton", visivel=False)
+        self.bt_apagar = self.acoes.botao("Apagar último", self.apagar, "Link.TButton", visivel=False)
+        self.tv = tema.criar_tabela(self, ("Nº", "Chip", "Brinco numerado", "Marca de fogo"), (60, 260, 260, 200),
+                                    so_com_linhas=True)
         self.tv.bind("<<TreeviewSelect>>", lambda e: self._contar())
         self.tv.bind("<Double-1>", lambda e: self.abrir_ficha())
 
@@ -137,11 +143,20 @@ class AbaIdentificar(ttk.Frame):
         abrir = not self.quadro_fixos.winfo_manager() if abrir is None else abrir
         if abrir:
             self.quadro_fixos.pack(fill="x", before=self.lbl_resultado)
+            self._mostrar_extras(bool(self.cb_fazenda.get()))       # na primeira vez, só a fazenda
         else:
             self.quadro_fixos.pack_forget()
             self.ent_numero.focus_set()
         self.bt_fixos.config(text="Pronto" if abrir else "Alterar")
         self._resumir_fixos()
+
+    def _mostrar_extras(self, mostrar=True):
+        for w in self._extras:
+            w.grid() if mostrar else w.grid_remove()
+        if mostrar:
+            self.bt_extras.grid_remove()
+        else:
+            self.bt_extras.grid(row=1, column=1, sticky="w")
 
     def _resumir_fixos(self):
         d = self.dados_fixos()
@@ -150,8 +165,12 @@ class AbaIdentificar(ttk.Frame):
                   R.SEXOS.get(d["sexo"], ""), d["raca"], d["categoria"], d["origem"],
                   d["nascimento"] and f"nascimento {d['nascimento']}"]
         aberto = bool(self.quadro_fixos.winfo_manager())
-        self.lbl_fixos.config(text="Valem para todos os próximos animais:" if aberto
+        self.lbl_fixos.config(text="Valem para todos os próximos animais" if aberto and fazenda
                               else "  ·  ".join(p for p in partes if p) if fazenda else "Escolha a fazenda para começar")
+        if fazenda or not aberto:
+            self.bt_fixos.pack(side="left", padx=(10, 0))
+        else:
+            self.bt_fixos.pack_forget()
 
     def _combo(self, pai, linha, coluna, rotulo, chave, valores=()):
         cb = self._campo(pai, linha, coluna, rotulo, ttk.Combobox(pai, width=16, values=list(valores)))
@@ -179,9 +198,9 @@ class AbaIdentificar(ttk.Frame):
         self.ent_numero.focus_set()
 
     def _contar(self):
-        no_rebanho, _total = R.contar(self.app.db)
         sel = self.tv.selection()
-        self.lbl_contador.config(text=f"Gravados agora: {len(self.feitos)}  ·  {no_rebanho} no rebanho")
+        self.lbl_contador.config(text=f"{len(self.feitos)} gravado(s) agora" if self.feitos else "")
+        tema.arrumar(self.tv)
         self.bt_apagar.config(text="Apagar selecionado" if sel else "Apagar último")
         self.acoes.mostrar(self.bt_ficha, bool(sel))
         self.acoes.mostrar(self.bt_apagar, bool(self.feitos))
@@ -225,9 +244,9 @@ class AbaIdentificar(ttk.Frame):
             self._mostrar(tema.COR_ERRO, str(e), "erro")
             return
         self.var_chip.set(ID.formatar(tag))
-        self.lbl_estado_chip.config(text="está no estoque" if origem == "estoque"
+        self.lbl_estado_chip.config(text="" if origem == "estoque"
                                     else "não está no estoque: será cadastrado ao gravar")
-        self._mostrar(tema.COR_NOVO, "Chip lido. Agora digite o número do brinco, ou só aperte Enter.",
+        self._mostrar(tema.COR_NOVO, "Chip lido. Digite o número do brinco.",
                       "novo")
         self.ent_numero.focus_set()
 

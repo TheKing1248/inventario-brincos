@@ -11,7 +11,7 @@ from tkinter import ttk
 
 from inventario import rebanho as R
 from inventario.interface import tema
-from inventario.interface.componentes import (Acoes, Cabecalho, Resultado, em_maiusculas, ligar_desfazer,
+from inventario.interface.componentes import (Acoes, Cabecalho, Resultado, em_maiusculas, dica, ligar_desfazer,
                                               ligar_enter)
 from inventario.interface.rebanho.fazendas import nomes_e_ids
 
@@ -26,36 +26,35 @@ class AbaTransferir(ttk.Frame):
         self.app = app
         self.feitos = []                    # [{iid, evento_id, animal_id}], o mais novo primeiro
         self._ids_fazendas = {}
-        Cabecalho(self, "Transferir", "Escolha o destino e passe o bastão nos animais.")
+        Cabecalho(self, "Transferir")
         destino = ttk.Frame(self)
         destino.pack(fill="x")
-        ttk.Label(destino, text="Levar para", style="Secao.TLabel").pack(side="left", padx=(0, 8))
+        ttk.Label(destino, text="Levar para").pack(side="left", padx=(0, 8))
         self.cb_fazenda = ttk.Combobox(destino, width=26, state="readonly", font=tema.fonte(15))
         self.cb_fazenda.pack(side="left", padx=(0, 20))
         self.cb_fazenda.bind("<<ComboboxSelected>>", lambda e: self._destino_escolhido())
-        ttk.Label(destino, text="Pasto").pack(side="left", padx=(0, 6))
-        self.cb_pasto = ttk.Combobox(destino, width=16)
-        self.cb_pasto.pack(side="left", padx=(0, 8))
-        ttk.Label(destino, text="opcional", style="Discreto.TLabel").pack(side="left")
+        self.quadro_pasto = ttk.Frame(destino)          # o pasto e o campo só aparecem com o destino escolhido
+        ttk.Label(self.quadro_pasto, text="Pasto").pack(side="left", padx=(0, 6))
+        self.cb_pasto = ttk.Combobox(self.quadro_pasto, width=16)
+        self.cb_pasto.pack(side="left")
 
         self.lbl_resultado = Resultado(self)
         self.lbl_resultado.pack(fill="x", pady=(16, 14))
-        linha = ttk.Frame(self)
-        linha.pack(fill="x")
-        ttk.Label(linha, text="Sem bastão, digite o chip, o brinco ou a marca de fogo:").pack(side="left", padx=(0, 10))
+        linha = self.quadro_digitar = ttk.Frame(self)
         self.var_texto = tk.StringVar()
         em_maiusculas(self.var_texto)
-        self.ent = ttk.Entry(linha, textvariable=self.var_texto, font=tema.fonte(18, "bold"), width=18)
+        self.ent = ttk.Entry(linha, textvariable=self.var_texto, font=tema.fonte(18, "bold"), width=24)
+        dica(self.ent, self.var_texto, "Digitar brinco, chip ou marca")
         self.ent.pack(side="left")
 
         cab = ttk.Frame(self)
         cab.pack(fill="x", pady=(18, 6))
-        self.lbl_contador = ttk.Label(cab, style="Secao.TLabel")
+        self.lbl_contador = ttk.Label(cab, style="Discreto.TLabel")
         self.lbl_contador.pack(side="left")
         self.acoes = Acoes(cab)
         self.acoes.pack(side="right")
-        self.bt_apagar = self.acoes.botao("Desfazer última", self.desfazer, visivel=False)
-        self.tv = tema.criar_tabela(self, ("Animal", "Saiu de", "Foi para"), (380, 200, 260))
+        self.bt_apagar = self.acoes.botao("Desfazer última", self.desfazer, "Link.TButton", visivel=False)
+        self.tv = tema.criar_tabela(self, ("Animal", "Saiu de", "Foi para"), (380, 200, 260), so_com_linhas=True)
         self.tv.bind("<<TreeviewSelect>>", lambda e: self._contar())
         ligar_enter(self.ent, self.digitado)
         for campo in (self.ent, self.tv):
@@ -64,8 +63,18 @@ class AbaTransferir(ttk.Frame):
         self._contar()
 
     def _destino_escolhido(self):
-        self._mostrar(tema.COR_NEUTRA, f"Pode ler os animais. Todos vão para {self.cb_fazenda.get()}.")
+        self._mostrar(tema.COR_NEUTRA, "Pode ler os animais.")
+        self._montar_estado()
         self.ent.focus_set()
+
+    def _montar_estado(self):
+        """Uma coisa de cada vez: primeiro o destino; depois, o pasto e o campo de digitar."""
+        if self.cb_fazenda.get():
+            self.quadro_pasto.pack(side="left")
+            self.quadro_digitar.pack(fill="x", after=self.lbl_resultado)
+        else:
+            self.quadro_pasto.pack_forget()
+            self.quadro_digitar.pack_forget()
 
     def atualizar(self):
         self._ids_fazendas, nomes = nomes_e_ids(self.app)
@@ -73,9 +82,10 @@ class AbaTransferir(ttk.Frame):
         if self.cb_fazenda.get() not in self._ids_fazendas:
             self.cb_fazenda.set("")
         self.cb_pasto["values"] = R.valores_usados(self.app.db, "pasto")
+        self._montar_estado()
 
     def focar(self):
-        self.ent.focus_set()
+        (self.ent if self.cb_fazenda.get() else self.cb_fazenda).focus_set()
 
     def _mostrar(self, cor, texto, som=None):
         self.lbl_resultado.mostrar(cor, texto)
@@ -83,7 +93,8 @@ class AbaTransferir(ttk.Frame):
             self.app.som(som)
 
     def _contar(self):
-        self.lbl_contador.config(text=f"Transferidos agora: {len(self.feitos)}")
+        self.lbl_contador.config(text=f"{len(self.feitos)} transferido(s) agora" if self.feitos else "")
+        tema.arrumar(self.tv)
         self.bt_apagar.config(text="Desfazer selecionada" if self.tv.selection() else "Desfazer última")
         self.acoes.mostrar(self.bt_apagar, bool(self.feitos))
 

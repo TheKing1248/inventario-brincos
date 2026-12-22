@@ -97,7 +97,7 @@ class TestInterfaceRebanho(unittest.TestCase):
         tela.cb_raca.set("Nelore")
         tela.var_sexo.set("F")
         self.bastao(CHIP)
-        self.assertIn("está no estoque", tela.lbl_estado_chip.cget("text"))
+        self.assertEqual("", tela.lbl_estado_chip.cget("text"))
         tela.var_numero.set("r08")
         self.assertEqual(tela.var_numero.get(), "R08")
         tela._enter("numero")                       # com marca de fogo ligada, o Enter passa para ela
@@ -112,7 +112,7 @@ class TestInterfaceRebanho(unittest.TestCase):
         self.assertIn("GRAVADO", tela.lbl_resultado.cget("text"))
         self.assertEqual((tela.var_chip.get(), tela.var_numero.get(), tela.var_marca.get()), ("", "", ""))
         self.assertEqual(len(tela.tv.get_children()), 1)
-        self.assertIn("Gravados agora: 1  ·  1 no rebanho", tela.lbl_contador.cget("text"))
+        self.assertIn("1 gravado(s) agora", tela.lbl_contador.cget("text"))
         self.assertEqual(self.app.config["rebanho_raca"], "Nelore", "os campos fixos ficam guardados")
 
         # sem marca de fogo, o Enter no número já grava; a seta troca a cor; brinco novo é cadastrado
@@ -239,7 +239,7 @@ class TestInterfaceRebanho(unittest.TestCase):
         aba.ent_responsavel.insert(0, "Zé")
         aba.ent_obs.insert(0, "curral novo")
         cid = aba.iniciar_ou_finalizar()
-        self.assertEqual(aba.lbl_placar.cget("text"), "0 de 2   ·   faltam 2")
+        self.assertEqual(aba.lbl_placar.cget("text"), "0 de 2")
         self.assertFalse(aba.quadro_inicio.winfo_manager(), "com a contagem andando, a fazenda não muda")
 
         self.bastao("901025000000011")
@@ -252,9 +252,9 @@ class TestInterfaceRebanho(unittest.TestCase):
         self.assertIn("DE OUTRA FAZENDA", aba.lbl_resultado.cget("text"))
         self.bastao("901025000000099")
         self.assertIn("CHIP SEM ANIMAL", aba.lbl_resultado.cget("text"))
-        self.assertEqual(aba.lbl_placar.cget("text"), "1 de 2   ·   faltam 1   ·   2 de fora   ·   1 sem animal")
+        self.assertEqual(aba.lbl_placar.cget("text"), "1 de 2")
         self.assertEqual([aba.listas.rotulo(c) for c in ("contados", "faltando", "fora")],
-                         ["Contados (1)", "Faltando (1)", "Fora do esperado (3)"])
+                         ["Contados (1)", "Faltando (1)", "De fora (3)"])
         self.assertEqual(len(aba.tv_faltando.get_children()), 1)
 
         aba.apagar(ultimo=True)                     # Cmd+Z tira o chip sem animal
@@ -273,7 +273,7 @@ class TestInterfaceRebanho(unittest.TestCase):
         with mock.patch("inventario.interface.rebanho.contagem.messagebox.askyesno", return_value=True):
             self.assertEqual(aba.trazer_de_fora(), 2)
         self.assertEqual(R.animal(self.db, 4)["fazenda"], "Boa Vista")
-        self.assertEqual(aba.lbl_placar.cget("text"), "4 de 4   ·   faltam 0")
+        self.assertEqual(aba.lbl_placar.cget("text"), "4 de 4")
         aba.ent_obs.delete(0, "end")
         aba.ent_obs.insert(0, "tudo certo")
         with mock.patch("inventario.interface.rebanho.contagem.relatorios.gerar_contagem") as gerar:

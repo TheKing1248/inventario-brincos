@@ -54,7 +54,7 @@ def abrir(app, animal_id):
         campos[chave] = w
     lbl_aviso = tk.Label(dados, text="", anchor="w", justify="left", wraplength=280)
     lbl_aviso.grid(row=len(CAMPOS), column=0, columnspan=2, sticky="we", pady=(6, 0))
-    ttk.Label(dados, text="A fazenda só muda em Transferir.\nCada correção fica anotada no histórico.",
+    ttk.Label(dados, text="Para mudar a fazenda, use Transferir.",
               style="Discreto.TLabel", justify="left").grid(row=len(CAMPOS) + 2, column=0, columnspan=2, sticky="w",
                                                             pady=(6, 0))
 
@@ -72,7 +72,7 @@ def abrir(app, animal_id):
         sel = tv_tempo.selection()
         valores = tv_tempo.item(sel[0], "values") if sel else None
         lbl_detalhe.config(text=f"{valores[1]} · {valores[0]}\n{valores[2]}" if valores
-                           else "Clique num evento para ver o texto inteiro.")
+                           else "")
     tv_tempo.bind("<<TreeviewSelect>>", mostrar_detalhe)
     mostrar_detalhe()
     tv_fazendas = tema.criar_tabela(q_fazendas, ("Fazenda", "Pasto", "Desde", "Até"), (220, 140, 130, 130))

@@ -38,7 +38,9 @@ As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md). O restan
 
 **A leitura do bastão vai para a tela que está aberta.** Em Entrada, o brinco entra; em Saída, ele sai; em Brincos, o programa só mostra o brinco e não muda nada.
 
-**Os botões só aparecem quando servem.** Por exemplo, **Apagar último** só aparece depois de uma leitura, e **Editar cadastro**, depois de clicar num brinco da lista.
+**Cada tela mostra só o que serve agora.** Os botões aparecem quando têm uso: **Apagar último**, depois de uma leitura; **Editar cadastro**, depois de clicar num brinco da lista. Coluna sem nenhum valor não aparece na tabela.
+
+**O botão •••**, no alto à direita, guarda o que se usa de vez em quando naquela tela: relatório, planilha, vários em sequência, continuar a anterior.
 
 ### O bastão
 
@@ -65,7 +67,7 @@ No fim da barra lateral fica o que não é do dia a dia:
 
 ## 3. Entrada, Saída e Conferência
 
-As três telas são iguais: passe o bastão nos brincos em sequência, sem confirmar nada, e clique em **Finalizar** no fim. A faixa grande mostra o último brinco, o resultado e, à direita, o contador. A cor e o som mudam conforme o resultado, para dar para trabalhar sem olhar a tela de perto:
+As três telas são iguais: passe o bastão nos brincos em sequência, sem confirmar nada, e clique em **Finalizar** no fim. A faixa grande mostra o último brinco, o resultado e, à direita, o contador. Na lista, só leva texto o que saiu do normal, como um brinco repetido. A cor e o som mudam conforme o resultado, para dar para trabalhar sem olhar a tela de perto:
 
 | Cor | Som | Significa |
 |---|---|---|
@@ -77,7 +79,7 @@ As três telas são iguais: passe o bastão nos brincos em sequência, sem confi
 
 ### Entrada
 
-Para brincos que chegaram. **Lote** e **Local** são opcionais e valem para os brincos novos lidos em seguida.
+Para brincos que chegaram. Para dar **lote** e **local** aos brincos novos, clique em **Pôr lote e local**. É opcional. O que você escolher fica escrito ali e vale para as próximas leituras.
 
 - **Brinco novo:** é cadastrado e entra no estoque.
 - **Brinco que estava fora** (vendido, removido…): volta ao estoque.
@@ -93,7 +95,7 @@ Escolha antes o **motivo**: removido, vendido, morto ou perdido.
 
 ### Conferência
 
-Para contar o estoque. Leia todos os brincos e clique em **Finalizar**. O programa abre a página **Resultado**:
+Para contar o estoque. Leia todos os brincos e clique em **Finalizar**. O programa mostra quantos faltam:
 
 ![Resultado da conferência](imagens/resultado.png)
 
@@ -101,24 +103,24 @@ Para contar o estoque. Leia todos os brincos e clique em **Finalizar**. O progra
 - **Encontrados:** no estoque e lidos;
 - **Lidos fora do estoque:** lidos, mas desconhecidos ou cadastrados como vendido, perdido etc.
 
-**Filtrar por lote…** restringe a conferência a um lote, local ou tipo de brinco. **Exportar planilha** e **Ver relatório** guardam o resultado. **Continuar lendo** volta para a mesma conferência, se faltou passar algum brinco.
+No botão **•••**: **Continuar lendo** volta para a mesma conferência, se faltou passar algum brinco; **Ver relatório** e **Exportar para planilha…** guardam o resultado; **Filtrar por lote…** restringe a um lote, local ou tipo de brinco.
 
-Se algum brinco lido não estiver no estoque, aparece o botão **Resolver N fora do estoque…**. Os brincos já vêm todos selecionados, e você escolhe **Pôr no estoque**, **Marcar como perdidos**, **Editar um…** ou **Deixar como está**.
+Se algum brinco lido não estiver no estoque, a lista **Lidos fora do estoque** traz o botão **Resolver N fora do estoque…**. Os brincos já vêm todos selecionados, e você escolhe **Pôr no estoque**, **Marcar como perdidos**, **Editar um…** ou **Deixar como está**.
 
 ### Sessões
 
 Cada sequência de leituras é uma **sessão**, que começa sozinha na primeira leitura e termina em **Finalizar**.
 
 - **Olhar outra tela não encerra a sessão.** Você pode abrir Brincos ou Saída no meio de uma Entrada e voltar. A Entrada só é finalizada se você ler um brinco em Saída ou em Conferência.
-- **Continuar a anterior:** aparece quando não há sessão aberta. Reabre a última sessão daquele modo, e as próximas leituras entram nela. Use quando finalizou sem querer.
+- **Continuar a anterior** (no botão •••): aparece quando não há sessão aberta. Reabre a última sessão daquele modo, e as próximas leituras entram nela. Use quando finalizou sem querer.
 - **Ver relatório:** aparece depois de finalizar.
 
 ## 4. Brincos sem chip: digitar
 
-Os brincos numerados a laser não são lidos pelo bastão. Em Entrada, Saída e Conferência, o cursor já fica no campo **Sem bastão, digite**: não é preciso clicar em nada.
+Os brincos numerados a laser não são lidos pelo bastão. Em Entrada, Saída e Conferência, o cursor já fica no campo **Digitar número**: não é preciso clicar em nada.
 
 1. Digite o **número** e aperte **Enter**. O brinco é registrado e o campo fica pronto para o próximo.
-2. Para trocar a **cor**, clique nela ou use as **setas**. A cor vale para os próximos brincos.
+2. Para trocar a **cor**, use as **setas**, ou clique na cor para ver todas. A cor vale para os próximos brincos.
 
 | Tecla | O que faz |
 |---|---|
@@ -135,7 +137,7 @@ O brinco digitado vale o mesmo que um brinco lido pelo bastão, e os dois aparec
 
 ### Vários em sequência
 
-Para uma sequência de brincos da mesma cor, como do 0001 ao 0100, clique em **Vários em sequência…** ou aperte **F4**. Digite o primeiro número, o último e a cor. A faixa mostra quantos brincos serão inseridos. Aperte **Enter**.
+Para uma sequência de brincos da mesma cor, como do 0001 ao 0100, aperte **F4** ou use **••• → Inserir vários em sequência…**. Digite o primeiro número, o último e a cor. A faixa mostra quantos brincos serão inseridos. Aperte **Enter**.
 
 - Os zeros à esquerda são mantidos: de 0098 a 0102 saem 0098, 0099, 0100, 0101 e 0102.
 - As letras da frente são mantidas: de **R08** a **R50** saem 43 brincos. No último número, a letra pode ser omitida.
@@ -158,13 +160,13 @@ Todos os brincos cadastrados. A busca acha por número, descrição, lote, local
 
 - **Consultar com o bastão:** com esta tela aberta, passe o bastão num brinco para vê-lo na lista. O estoque não muda.
 - **Editar:** dois cliques no brinco.
-- **Adicionar brincos:** leva para a tela Entrada, onde os brincos são lidos ou digitados.
+- **Adicionar brincos:** use a tela Entrada.
 - **Selecionar vários:** **Shift**+clique para os seguidos, **Cmd**+clique para os salteados, **Cmd+A** para todos os da lista.
 - **Excluir:** apaga os selecionados, depois de mostrar a lista e pedir confirmação. As leituras antigas deles continuam guardadas. Um brinco que está num animal não pode ser excluído.
 
 ### Planilhas
 
-No botão **Planilha** da tela Brincos:
+No botão **•••** da tela Brincos:
 
 - **Exportar:** gera um CSV separado por `;`, com acentos corretos, que abre direto no Excel.
 - **Importar:** aceita CSV separado por `;`, `,` ou tabulação. As colunas são reconhecidas pelo nome no cabeçalho: brinco, número, descrição, lote, local, situação, cor, tipo, observação. Sem cabeçalho, a primeira coluna é tratada como o número do brinco.
@@ -173,7 +175,7 @@ No botão **Planilha** da tela Brincos:
 
 ### Sessões anteriores
 
-Em **Mais opções… → Sessões anteriores**. Clique numa sessão para **Continuar esta sessão**, **Ver relatório** ou, se for conferência, **Ver o que faltou**. Dois cliques só mostram a sessão, sem reabri-la.
+Em **Mais opções… → Sessões anteriores**. Dois cliques (ou **Ver**) mostram o relatório da sessão; na conferência, mostram o que faltou. Para voltar a ler numa sessão antiga, clique nela e use **••• → Continuar esta sessão**.
 
 ## 6. Relatórios
 
