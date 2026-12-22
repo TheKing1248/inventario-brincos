@@ -4,9 +4,11 @@ O aplicativo Android ([app-bastao](https://github.com/TheKing1248/app-bastao)) �
 
 ## Como usar
 
-**Levar o rebanho:** clique no **ícone do celular**, no alto à direita, e em **Levar o rebanho**. **Mostrar o arquivo** abre a pasta dele. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **••• → Receber do computador**. Vão as fazendas, os animais e o estoque de brincos.
+**Sincronizar por Bluetooth:** no celular, toque em **••• → Sincronizar por Bluetooth**. Aqui, clique no **ícone do celular**, no alto à direita, e em **Sincronizar**. Confira se os 4 números são iguais nas duas telas, clique em **É este** e toque em **Permitir** no celular. Vem o que foi feito no campo e vai o rebanho já atualizado. O bastão pode continuar conectado.
 
-**Trazer do celular:** lá, toque em **Enviar** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, clique no **ícone do celular** e em **Trazer do celular**.
+**Levar por arquivo:** clique no **ícone do celular**, no alto à direita, e em **Levar arquivo**. **Mostrar o arquivo** abre a pasta dele. Mande o arquivo por WhatsApp, e-mail ou Drive. No celular, toque em **••• → Receber arquivo do computador**. Vão as fazendas, os animais e o estoque de brincos.
+
+**Trazer por arquivo:** lá, toque em **••• → Enviar arquivo ao computador** e mande por Bluetooth, WhatsApp, e-mail ou Drive. Aqui, clique no **ícone do celular** e em **Trazer arquivo**.
 
 **A cor da tela é a resposta:** verde, o arquivo foi conferido e entrou; amarelo, entrou, mas alguma leitura não mudou o que está aqui ou tinha erro; vermelho, o arquivo foi recusado e nada mudou.
 
@@ -60,6 +62,29 @@ Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
 - A conta detecta erro, e não falsificação: quem alterar o arquivo de propósito pode refazê-la.
 
 Os testes dos dois programas usam o mesmo exemplo: formato `teste`, versão 2 e conteúdo `{"nome":"São João"}` dão `0eda766d4c5dc8d2ce0b37d520dc82d2820b419c65c1559107637ba0842a7fff`.
+
+### Bluetooth
+
+Passa o mesmo arquivo, com o mesmo envelope e a mesma conferência, comprimido em gzip. O celular anuncia e serve (GATT); o computador procura e conecta, em `inventario/celular_bluetooth.py`.
+
+| O quê | UUID |
+|---|---|
+| Serviço | `7b1e0001-5c3a-4f0e-9d52-6a1f0c8e2b10` |
+| Controle: um JSON por mensagem, até 180 bytes | `7b1e0002-…` |
+| Dados: posição (uint32, big-endian) e conteúdo, até 512 bytes no total | `7b1e0003-…` |
+
+As duas características aceitam escrita com resposta e avisam (notify). O anúncio leva, em *service data*, os 4 números que aparecem no celular.
+
+1. Computador: `{"op":"ola","protocolo":1,"versao":3,"codigo":"4821"}`. Celular, depois do toque: `{"op":"permitido"}`.
+2. Computador: `{"op":"trazer"}`. Celular: `{"op":"inicio","bytes":N}` e os dados.
+3. O computador grava e só então responde `{"op":"recebido","sha256":"…"}`, com o SHA-256 do envelope.
+4. Computador: `{"op":"inicio","bytes":N}` e os dados do rebanho. O celular grava e responde `recebido`, com o SHA-256 dele.
+
+A qualquer momento, `{"op":"recusado","motivo":"…"}` encerra a troca; o motivo já vem pronto para a tela.
+
+- Pedaço fora de ordem, sobra, queda ou 20 segundos sem dados: a troca para, e o que estava chegando não é gravado. A espera por Permitir é de 2 minutos, e a da gravação no celular, de 1 minuto.
+- Se cair depois do passo 3, o que veio do campo já entrou. Sincronizar de novo não duplica.
+- Os 4 números evitam ligar no celular errado. **Não são senha**: vão abertos no anúncio. O programa também não cifra o conteúdo.
 
 O [documento técnico do app](https://github.com/TheKing1248/app-bastao/blob/main/docs/DOCUMENTO_TECNICO.md) tem um exemplo de cada um, campo por campo. Mudou um campo? Aumente a `versao` e mude juntos os dois programas e os dois documentos.
 

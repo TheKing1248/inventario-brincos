@@ -563,7 +563,23 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Falta conferir:** no Mac, com um celular de verdade.
 
-## 41. Hora do bastão, bateria e temperatura (22/12/2026)
+## 41. Sincronizar com o celular por Bluetooth (22/12/2026)
+
+**Pedido:** uma opção de trocar os dados por Bluetooth, mais prática que o arquivo, sempre com verificação.
+
+**O que mudou:** botão **Sincronizar** na tela Celular. Um toque traz o que foi feito no campo e leva o rebanho atualizado. A troca por arquivo continua.
+
+**Decisões:**
+- Bluetooth LE, com o celular no papel de servidor: usa o `bleak`, que o programa já tem, e convive com o bastão;
+- o mesmo arquivo da troca manual, para haver uma regra só de verificação e de importação;
+- trazer primeiro e levar depois: o celular recebe o rebanho já com o que mandou;
+- cada lado só confirma depois de gravar.
+
+**Como foi conferido:** 190 testes (1 pulado), em Linux, com um celular simulado, e a tela em Chromium, nos tamanhos 1280×800 e 1000×660.
+
+**Falta conferir:** com um celular de verdade, e com o bastão conectado ao mesmo tempo.
+
+## 42. Hora do bastão, bateria e temperatura (22/12/2026)
 
 **Pedido:** acertar a hora do bastão sozinho e mostrar a bateria e a temperatura, neste programa e no aplicativo Android.
 
@@ -576,7 +592,7 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Decisões:**
 - só o `RFID_UART` recebe pedidos, porque foi o único conferido. Pelo cabo, o programa continua sem enviar nada;
 - sem resposta a um pedido, o programa não pede mais nada naquela conexão e continua recebendo as leituras;
-- os comandos que apagam a memória e que mudam a configuração do bastão não existem no programa (o de apagar entrou depois, na seção 42);
+- os comandos que apagam a memória e que mudam a configuração do bastão não existem no programa (o de apagar entrou depois, na seção 43);
 - nenhuma tabela que já existia mudou.
 
 **Como foi conferido:** 182 testes (1 pulado), em Linux, com um bastão simulado que responde como na gravação.
@@ -585,7 +601,7 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Falta conferir:** a hora no visor do bastão; uma leitura nesta versão; e se a temperatura é medida de verdade, comparando com um termômetro.
 
-## 42. Apagar as leituras guardadas no bastão (22/12/2026)
+## 43. Apagar as leituras guardadas no bastão (22/12/2026)
 
 **Pedido:** ter também a opção de apagar as leituras do bastão, que tinha ficado de fora por segurança, com um aviso de confirmação ao clicar em apagar.
 
