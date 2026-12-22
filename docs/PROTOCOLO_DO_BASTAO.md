@@ -4,6 +4,7 @@
 
 | Item | Valor |
 |---|---|
+| Marca e modelo | PecFort CT, informado pelo dono; o fabricante parece ser a Cronos-Tech, modelo CT-002 (ver abaixo) |
 | Aparência | bastão pequeno, branco com azul |
 | Nome no Bluetooth | `RFID_UART` |
 | Módulo Bluetooth | MUYU MY-BT102 (firmware 109a, software 2.0.7) |
@@ -13,6 +14,18 @@
 | Padrão dos brincos | ISO 11784/11785, 134,2 kHz (FDX-B e HDX) |
 
 O módulo funciona como uma "porta serial sem fio" (UART sobre BLE): o que o leitor mandaria por cabo serial chega como notificações na característica FFE1.
+
+### Marca e modelo
+
+Todos os testes com bastão de verdade foram feitos em um só aparelho, azul e branco. O dono o chama de **PecFort CT** (dito por voz em 22/12/2026; a grafia veio da pesquisa abaixo).
+
+| O que se sabe | De onde vem |
+|---|---|
+| A PecFort tem bastões "CT" e "CT002" | [lista de leitores do Fertili](https://fertili.com.br/docs/leitor-de-brinco) |
+| O CT Data Helper, usado com este bastão, é da Cronos-Tech e cita os leitores CT-002 e CT-003 | [Google Play](https://play.google.com/store/apps/details?id=com.junfeng.wandevice.wandevice) |
+| O CT-002 é um bastão e aparece no Bluetooth como "RFID Uart"; este aparece como `RFID_UART` | [manual do CT-002](https://manuals.plus/cronos-tech/ct-002-low-frequency-microchips-stick-reader-manual) |
+
+**Ainda não confirmado:** que o aparelho seja exatamente o CT-002. O manual fala em 19200 bps no cabo, e este bastão respondeu a 115200. Falta uma foto da etiqueta.
 
 ### Modos de Bluetooth do bastão
 
@@ -68,7 +81,7 @@ UFDXB    901 025000195597*BBC5\r
 
 **O bastão também envia as leituras pelo cabo**, testado em 22/12/2026 com o aparelho real. O programa lê pelo cabo e por Bluetooth, ao mesmo tempo (`inventario/bastao/conexao_usb.py`).
 
-O bastão é genérico, sem marca nem modelo. A tela dele mostra algo como "LF RFID Reader", versão 4.55 (texto lido em voz alta, ainda não conferido por foto).
+A tela do bastão mostra algo como "LF RFID Reader", versão 4.55 (texto lido em voz alta, ainda não conferido por foto).
 
 | Item | Valor |
 |---|---|

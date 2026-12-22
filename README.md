@@ -3,7 +3,7 @@ Totalmente vibecodado, no modelo mais top da Claude, aproveite
 
 Programa para Mac que faz o inventário de brincos de identificação de gado. Ele é feito em Python, com interface gráfica e banco de dados local, e trabalha com dois tipos de brinco:
 
-- **Brincos eletrônicos (com chip):** lidos com um bastão RFID, por Bluetooth LE ou pelo cabo USB. O número do chip aparece na tela no momento da leitura.
+- **Brincos eletrônicos (com chip):** lidos com um bastão RFID, por Bluetooth LE ou pelo cabo USB. O número do chip aparece na tela no momento da leitura. Testado com o **bastão PecFort CT**, azul e branco ([detalhes](docs/PROTOCOLO_DO_BASTAO.md)).
 - **Brincos visuais (sem chip):** numerados a laser e de várias cores, digitados com cor e número.
 
 ![Tela de Entrada](docs/imagens/entrada.png)
@@ -62,7 +62,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 **Requisitos:**
 - macOS;
 - Python 3.10 ou mais novo;
-- um bastão leitor BLE. O cabo USB é opcional e não exige instalar nada (testado com o bastão descrito em [docs/PROTOCOLO_DO_BASTAO.md](docs/PROTOCOLO_DO_BASTAO.md)).
+- um bastão leitor BLE. O cabo USB é opcional e não exige instalar nada (testado com o PecFort CT, descrito em [docs/PROTOCOLO_DO_BASTAO.md](docs/PROTOCOLO_DO_BASTAO.md)).
 
 1. Baixe o projeto.
 2. Dê dois cliques em **`Iniciar Inventário.command`**. Na primeira vez ele cria o ambiente (`.venv`) e instala as dependências.
