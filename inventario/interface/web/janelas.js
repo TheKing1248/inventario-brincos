@@ -168,13 +168,15 @@ JANELAS.animal = (d, j) => {
   const titulo = h("h2"), direita = h("div"), s = d.sugestoes, c = d.campos;
   let aba = "tempo";
   const rotulos = [["marca_fogo", "Marca de fogo"], ["nome", "Nome"], ["sexo", "Sexo", { opcoes: [["", ""], ...d.sexos] }], ["categoria", "Categoria", { sugestoes: s.categoria }], ["raca", "Raça", { sugestoes: s.raca }], ["pelagem", "Pelagem"],
-    ["nascimento", "Nascimento"], ["origem", "Origem", { sugestoes: s.origem }], ["pasto", "Pasto", { sugestoes: s.pasto }], ["lote", "Lote", { sugestoes: s.lote }], ["observacao", "Observação", { classe: ".inteira" }]];
-  const abas = trilho([["tempo", "Linha do tempo"], ["fazendas", "Fazendas"], ["brincos", "Brincos"]], aba, (a) => { aba = a; desenhar(); });
+    ["nascimento", "Nascimento ou idade", { dica: "03/2025 ou 8 meses" }], ["origem", "Origem", { sugestoes: s.origem }], ["pasto", "Pasto", { sugestoes: s.pasto }], ["lote", "Lote", { sugestoes: s.lote }], ["observacao", "Observação", { classe: ".inteira" }]];
+  const ABAS = [["tempo", "Linha do tempo"], ["manejos", "Manejos"], ["fazendas", "Fazendas"], ["brincos", "Brincos"]];
+  const abas = trilho(ABAS, aba, (a) => { aba = a; desenhar(); });
   const corpo = h("div", { style: "margin-top:20px" });
   const item = (titulo, quando, texto) => h("li", h("b", titulo), h("small", quando), texto && h("div", texto));
   function desenhar() {
-    abas.mudar([["tempo", "Linha do tempo"], ["fazendas", "Fazendas"], ["brincos", "Brincos"]], aba);
+    abas.mudar(ABAS, aba);
     corpo.replaceChildren(h("ul.tempo", aba === "tempo" ? d.eventos.map((e) => item(e.nome, e.data, e.texto))
+      : aba === "manejos" ? (d.iatf.length || d.manejos.length ? [d.iatf.map((i) => item(i.nome, "", i.etapas.map(([e, q]) => `${e} ${q || "não feito"}`).join("  ·  "))), d.manejos.map((m) => item(m.nome, m.data, m.texto))] : h("p", "Nenhum manejo ainda."))
       : aba === "fazendas" ? d.fazendas.map((f) => item(f.nome, f.ate ? `${f.desde} a ${f.ate}` : `desde ${f.desde}`, f.pasto && `Pasto ${f.pasto}`))
         : d.brincos.map((b) => item(brinco(b), b.ate ? `até ${b.ate}` : `desde ${b.desde}`, b.motivo))));
   }
@@ -183,8 +185,28 @@ JANELAS.animal = (d, j) => {
   direita.append(abas, corpo);
   return { classe: "largo", el: [titulo, h("div.ficha", forma, direita)], atualizar(novo) {
     d = novo;
-    titulo.replaceChildren(brinco(d.partes), h("small", [`nº ${d.id}`, d.fazenda, d.pasto && `pasto ${d.pasto}`, d.situacao].filter(Boolean).join("  ·  ")));
+    titulo.replaceChildren(brinco(d.partes), h("small", [`nº ${d.id}`, d.categoria, d.idade, d.fazenda, d.pasto && `pasto ${d.pasto}`, d.situacao].filter(Boolean).join("  ·  ")));
     desenhar();
+  } };
+};
+
+JANELAS.completar = (d, j) => ({ classe: "estreito", el: [h("h2", d.total === 1 ? "Completar 1 perfil" : `Completar ${d.total} perfis`), formulario([h("p", "O que ficar vazio não muda."), h("div.forma", { style: "margin-top:16px" },
+  campo("Categoria", "categoria", "", { sugestoes: d.categorias }), campo("Sexo", "sexo", "", { opcoes: [["", "Não mudar"], ...d.sexos] }), campo("Nascimento ou idade", "nascimento", "", { dica: "8 meses" }), campo("Raça", "raca", "", { sugestoes: d.racas }))],
+"Salvar", (v) => j("salvar", v, quieto))] });
+
+JANELAS.manejos = (d, j) => {
+  const tabela = criarTabela({ aoAbrir: (id, l, linha) => abrirMenu(linha, [["Ver os animais", () => j("ver", { manejo_id: id })], ["Continuar este manejo", () => j("continuar", { manejo_id: id })]]), vazio: () => "Nenhum manejo ainda." });
+  return { classe: "largo", el: [h("h2", "Manejos feitos"), h("div.miolo.cheio", tabela)], atualizar(novo) { tabela.atualizar(novo.tabela); } };
+};
+
+JANELAS.animais_do_manejo = (d, j) => {
+  const titulo = h("h2"), abas = trilho([], null, (lista) => j("ver", { lista }));
+  const tabela = criarTabela({ vazio: () => d.lista === "faltando" ? "Não falta nenhum." : "Nenhum animal ainda.", aoAbrir: (id, l, linha) => d.lista === "faltando" ? j("ficha", { linha: id }) : abrirMenu(linha, [["Abrir o perfil", () => j("ficha", { linha: id })], ["Tirar deste manejo", () => j("apagar", { linha: id }), { perigo: true }]]) });
+  return { classe: "largo", el: [titulo, h("div", { style: "margin-top:16px" }, abas), h("div.miolo.cheio", tabela)], atualizar(novo) {
+    d = novo;
+    titulo.textContent = d.titulo;
+    abas.mudar(d.listas.map(([k, nome, n]) => [k, `${nome}  ${n}`]), d.lista);
+    tabela.atualizar(d.tabela);
   } };
 };
 

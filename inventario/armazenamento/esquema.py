@@ -14,6 +14,9 @@ Módulo Rebanho (regras em inventario/rebanho.py):
     contagens       cada contagem do rebanho (balanço): fazenda, lote, quem contou, observações e totais
     contagem_itens  o que foi lido em cada contagem e, ao finalizar, a lista de quem faltou
                     (regras em inventario/contagem.py)
+    iatf            cada protocolo de IATF: nome, dias das etapas (0,8,10) e a data do D0
+    manejos         cada manejo feito num dia: o que foi, o produto, a dose, e a etapa se for de IATF
+    manejo_animais  os animais que passaram em cada manejo (regras em inventario/manejo.py)
 """
 
 ESQUEMA = """
@@ -124,6 +127,43 @@ CREATE TABLE IF NOT EXISTS contagem_itens (
     evento_id    INTEGER                      -- o evento que esta leitura pôs na linha do tempo do animal
 );
 CREATE INDEX IF NOT EXISTS ix_contagem_itens ON contagem_itens(contagem_id, animal_id);
+CREATE TABLE IF NOT EXISTS iatf (
+    id            INTEGER PRIMARY KEY,
+    chave         TEXT NOT NULL UNIQUE,       -- a mesma em qualquer computador ou celular
+    nome          TEXT NOT NULL,
+    dias          TEXT NOT NULL,              -- as etapas, em dias a partir do D0: 0,8,10
+    d0            TEXT NOT NULL,              -- AAAA-MM-DD
+    encerrado_em  TEXT,                       -- vazio = em andamento
+    criado_em     TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS manejos (
+    id          INTEGER PRIMARY KEY,
+    chave       TEXT NOT NULL UNIQUE,
+    tipo        TEXT NOT NULL,                -- iatf, remedio, vacina, cura, outro
+    nome        TEXT DEFAULT '',              -- só no tipo outro
+    iatf_id     INTEGER REFERENCES iatf(id),
+    dia         INTEGER,                      -- a etapa da IATF: 0, 8, 10
+    produto     TEXT DEFAULT '',
+    dose        TEXT DEFAULT '',
+    motivo      TEXT DEFAULT '',              -- do que o animal foi tratado ou curado
+    observacao  TEXT DEFAULT '',
+    fazenda_id  INTEGER REFERENCES fazendas(id),   -- onde entram os animais sem perfil
+    categoria   TEXT DEFAULT '',              -- a categoria dos animais sem perfil
+    data        TEXT NOT NULL,                -- AAAA-MM-DD: o dia em que foi feito
+    inicio      TEXT NOT NULL,
+    fim         TEXT                          -- vazio = em andamento
+);
+CREATE TABLE IF NOT EXISTS manejo_animais (
+    id           INTEGER PRIMARY KEY,
+    manejo_id    INTEGER NOT NULL REFERENCES manejos(id),
+    animal_id    INTEGER NOT NULL REFERENCES animais(id),
+    tag          TEXT DEFAULT '',             -- o brinco lido
+    feito_em     TEXT NOT NULL,
+    perfil_novo  TEXT DEFAULT '',             -- se esta leitura criou o perfil: de onde veio o brinco (estoque, novo)
+    evento_id    INTEGER,                     -- o evento na linha do tempo do animal
+    UNIQUE (manejo_id, animal_id)
+);
+CREATE INDEX IF NOT EXISTS ix_manejo_animais ON manejo_animais(animal_id);
 """
 
 # Colunas acrescentadas depois da primeira versão: (tabela, coluna, definição)

@@ -56,6 +56,7 @@ def verificar_consistencia(con):
     # a mesma regra de identificação usada no programa, disponível dentro do SQL
     con.create_function("chave_valida", 1, lambda t: int(chave_valida(t)), deterministic=True)
     marcas = ",".join("?" for _ in STATUS)
+    tabelas = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     consultas = (
         ("brinco(s) com identificação inválida",
          "SELECT COUNT(*) FROM brincos WHERE NOT chave_valida(tag)", ()),
@@ -88,6 +89,19 @@ def verificar_consistencia(con):
          "SELECT COUNT(*) FROM contagens WHERE fazenda_id NOT IN (SELECT id FROM fazendas)", ()),
         ("contagens abertas ao mesmo tempo além da primeira",
          "SELECT MAX(COUNT(*) - 1, 0) FROM contagens WHERE fim IS NULL", ()),
+        ("animal(is) num manejo que não existe",
+         "SELECT COUNT(*) FROM manejo_animais WHERE manejo_id NOT IN (SELECT id FROM manejos)", ()),
+        ("manejo(s) de um animal que não existe",
+         "SELECT COUNT(*) FROM manejo_animais WHERE animal_id NOT IN (SELECT id FROM animais)", ()),
+        ("manejo(s) que não estão na linha do tempo do animal",
+         "SELECT COUNT(*) FROM manejo_animais m WHERE NOT EXISTS (SELECT 1 FROM eventos_animal e WHERE e.id=m.evento_id "
+         "AND e.animal_id=m.animal_id AND e.manejo_id=m.manejo_id)", ()),
+        ("etapa(s) de uma IATF que não existe",
+         "SELECT COUNT(*) FROM manejos WHERE tipo='iatf' AND iatf_id IS NOT NULL AND iatf_id NOT IN (SELECT id FROM iatf)", ()),
+        ("etapa(s) de IATF sem o protocolo ou sem o dia",
+         "SELECT COUNT(*) FROM manejos WHERE tipo='iatf' AND (iatf_id IS NULL OR dia IS NULL)", ()),
+        ("manejos abertos ao mesmo tempo além do primeiro",
+         "SELECT MAX(COUNT(*) - 1, 0) FROM manejos WHERE fim IS NULL", ()),
         ("animal(is) sem fazenda ou numa fazenda que não existe",
          "SELECT COUNT(*) FROM animais WHERE fazenda_id IS NULL OR fazenda_id NOT IN (SELECT id FROM fazendas)", ()),
         ("animal(is) cuja fazenda atual não bate com o último movimento do histórico",
@@ -95,7 +109,13 @@ def verificar_consistencia(con):
          "WHERE e.animal_id=a.id AND e.fazenda_destino_id IS NOT NULL ORDER BY e.data DESC, e.id DESC LIMIT 1)", ()),
     )
     for descricao, sql, params in consultas:
-        n = con.execute(sql, params).fetchone()[0]
+        try:
+            n = con.execute(sql, params).fetchone()[0]
+        except sqlite3.OperationalError as e:
+            # backup de uma versão anterior: a tabela ainda não existia, e nasce ao restaurar (aplicar_esquema)
+            if str(e).startswith("no such table") and "brincos" in tabelas:
+                continue
+            raise
         if n:
             problemas.append(f"{n} {descricao}")
     abertas = con.execute("SELECT COUNT(*) FROM sessoes WHERE fim IS NULL").fetchone()[0]

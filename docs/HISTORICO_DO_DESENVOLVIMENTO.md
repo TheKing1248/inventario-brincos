@@ -544,3 +544,22 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 168 testes (1 pulado), em Linux, e a tela em Chromium, nos tamanhos 1280×800 e 1000×660, com arquivo bom e arquivo corrompido.
 
 **Falta conferir:** no Mac, com um celular de verdade.
+
+## 41. Perfil do animal e manejos (22/12/2026)
+
+**Pedido:** o número do brinco e o de fogo apontarem para um animal só, com um perfil: categoria (vaca, bezerro, touro, tourinho), idade, sexo e tudo o que foi feito de manejo (IATF com D0, D8 e D10, remédios, cura). No final, levar tudo para o sistema web.
+
+**O que mudou:** tela **Manejo**, com as regras em `manejo.py`; idade calculada pelo nascimento (`idade.py`); categoria e sexo conferidos um com o outro; marca de fogo única no rebanho; completar perfis, um a um ou vários; pacote de planilhas em `exportacao.py`. Três tabelas novas; nenhuma existente mudou. Detalhes em [MANEJO.md](MANEJO.md).
+
+**Decisões:**
+- chip sem animal cria o perfil na hora: no curral, parar para cadastrar faria perder o manejo;
+- a idade é guardada como nascimento, porque a idade muda e o nascimento não;
+- os dias da IATF são escolhidos em cada protocolo, porque variam (0, 8, 10; 0, 7, 9);
+- "curado" foi entendido como o tratamento e a data dele (umbigo, bicheira), e não como alta de uma doença;
+- planilhas simples e conferidas, porque o sistema de destino ainda não é conhecido.
+
+**Problema encontrado:** a verificação dava erro num backup sem as tabelas mais novas, então os backups feitos antes desta mudança não poderiam ser restaurados. Agora a tabela que falta é ignorada na conferência e criada na restauração.
+
+**Como foi conferido:** 185 testes (1 pulado), em Linux, e as telas clicadas em Chromium, em 1180×752 e 1000×632, do D0 à exportação.
+
+**Falta conferir:** no Mac, com o bastão de verdade.

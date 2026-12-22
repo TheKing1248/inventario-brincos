@@ -1,7 +1,7 @@
 // As páginas. Cada uma devolve {el, atualizar(dados, estado), foco(), menu(dados), desfazer(), f4()}.
 "use strict";
 
-const pagina = (nome, dados) => acao("pagina." + nome, dados);
+const pagina = (nome, dados, opcoes) => acao("pagina." + nome, dados, opcoes);
 
 // ---------- o palco: frase, número gigante e placar ----------
 function palco() {
@@ -290,17 +290,16 @@ TELAS.identificar = () => {
       const f = d.fixos, s = d.sugestoes;
       const marcaDeFogo = h("div"), desenhar = () => marcaDeFogo.replaceChildren(chave("Os animais têm marca de fogo", pedir, () => { pedir = !pedir; desenhar(); }));
       desenhar();
-      const forma = h("form", { onsubmit: (e) => {
+      const forma = h("form", { onsubmit: async (e) => {
         e.preventDefault();
         const v = valores(forma);
-        pagina("mudar_fixos", { ...v, fazenda_id: Number(v.fazenda_id) || null, pedir_marca: pedir });
-        fechar();
+        if ((await pagina("mudar_fixos", { ...v, fazenda_id: Number(v.fazenda_id) || null, pedir_marca: pedir })).erro === null) fechar();
       } }, h("p", "Tudo aqui vale para cada animal gravado, até você mudar. Só a fazenda é obrigatória."),
       h("div.forma", { style: "margin-top:18px" },
         campo("Fazenda", "fazenda_id", d.fazenda_id ?? "", { opcoes: [...(d.fazenda_id ? [] : [["", "Escolha"]]), ...d.fazendas.map((x) => [x.id, x.nome])], classe: ".inteira" }),
         campo("Pasto", "pasto", f.pasto, { sugestoes: s.pasto }), campo("Lote", "lote", f.lote, { sugestoes: s.lote }),
         campo("Sexo", "sexo", f.sexo, { opcoes: [["", "Não informar"], ...d.sexos] }), campo("Raça", "raca", f.raca, { sugestoes: s.raca }),
-        campo("Categoria", "categoria", f.categoria, { sugestoes: s.categoria }), campo("Nascimento", "nascimento", f.nascimento, { sugestoes: s.nascimento }),
+        campo("Categoria", "categoria", f.categoria, { sugestoes: s.categoria }), campo("Nascimento ou idade", "nascimento", f.nascimento, { sugestoes: s.nascimento, dica: "03/2025 ou 8 meses" }),
         campo("Origem", "origem", f.origem, { sugestoes: s.origem, classe: ".inteira" })), marcaDeFogo,
       h("div.botoes", h("button.ligacao", { type: "button", onclick: () => { fechar(); pagina("nova_fazenda"); } }, "Nova fazenda…"), h("button.botao.forte.fim", { type: "submit" }, "Pronto")));
       return forma;
@@ -417,12 +416,89 @@ TELAS.contagem = () => {
   return api;
 };
 
+// ======================= Manejo =======================
+TELAS.manejo = () => {
+  const cena = palco(), ultimos = fita(), pe = h("footer.pe");
+  const texto = campoDigitar("Brinco, chip ou marca", async (t) => (await pagina("digitar", { texto: t })).valor), fim = h("div.fim", { style: "display:flex;gap:10px" });
+  pe.append(texto, fim);
+  let d;
+  async function finalizar() {
+    if (d.faltando && !(await confirmar(d.faltando === 1 ? "Falta 1 animal" : `Faltam ${d.faltando} animais`, "Passaram no D0 e ainda não nesta etapa. Finalizar assim mesmo? Dá para continuar depois.", "Finalizar"))) return;
+    pagina("finalizar");
+  }
+  /** O que o manejo pede. iatf: a que está em andamento, para lançar mais uma etapa. */
+  function comecar(tipo, nome, iatf) {
+    if (!d.fazendas.length) return novaFazenda();
+    abrirLocal(iatf ? iatf.nome : nome, (fechar) => {
+      let dia = iatf?.proxima;
+      const erro = h("div.erro", { hidden: true, role: "alert" }), previsao = h("p");
+      const etapas = iatf && trilho([], null, (e) => { dia = e; mostrarEtapa(); });
+      function mostrarEtapa() {
+        etapas.mudar(iatf.etapas.map((e) => [e.dia, `D${e.dia}`]), dia);
+        const e = iatf.etapas.find((x) => x.dia === dia);
+        previsao.textContent = e.feita ? `Feito em ${e.feita}: ${e.animais}${dia ? ` de ${e.esperados}` : ""}. O que passar agora soma.` : `Previsto para ${e.prevista}.`;
+      }
+      if (iatf) mostrarEtapa();
+      const produto = (r) => campo(r, "produto", "", { sugestoes: d.produtos[tipo] }), dose = campo("Dose (opcional)", "dose", "", { sugestoes: d.doses }), inteira = { classe: ".inteira" };
+      const campos = {
+        iatf: () => iatf ? [produto("Produto (opcional)"), dose] : [campo("Dias das etapas", "dias", d.dias), campo("Dia do D0", "data", d.hoje), produto("Produto (opcional)"), dose],
+        remedio: () => [produto("Remédio"), dose, campo("Para quê (opcional)", "motivo", "", { ...inteira, sugestoes: d.motivos })],
+        vacina: () => [produto("Vacina"), dose],
+        cura: () => [campo("O que foi curado", "motivo", "", { sugestoes: d.motivos, dica: "umbigo, bicheira…" }), produto("Produto (opcional)")],
+        outro: () => [campo("Qual manejo", "nome", "", { sugestoes: d.nomes, dica: "castração, desmama…" }), produto("Produto (opcional)")],
+      }[tipo]();
+      // o que quase nunca se usa fica escondido até pedir
+      const extras = [tipo === "iatf" && !iatf && campo("Nome da IATF", "nome", "", { ...inteira, dica: `IATF ${d.hoje}` }), campo("Observação", "observacao", "", inteira)].filter(Boolean);
+      const maisOpcoes = h("button.ligacao", { type: "button", onclick: () => { for (const c of extras) c.hidden = false; maisOpcoes.remove(); extras[0].entrada.focus(); } }, extras.length > 1 ? "Nome e observação" : "Observação");
+      for (const c of extras) c.hidden = true;
+      const fazenda = d.fazendas.some((f) => f.id === d.fazenda_id) ? d.fazenda_id : d.fazendas.length === 1 ? d.fazendas[0].id : "";
+      const forma = h("form", { onsubmit: async (e) => {
+        e.preventDefault();
+        const v = valores(forma), r = await pagina("iniciar", { ...v, tipo, fazenda_id: Number(v.fazenda_id) || null, ...(iatf ? { iatf_id: iatf.id, dia } : {}) }, { quieto: true });
+        if (r.erro === null) return fechar();
+        erro.hidden = false;
+        erro.textContent = r.erro;
+      } }, iatf && [etapas, previsao],
+      h("div.forma", { style: "margin-top:18px" }, campos,
+        (tipo !== "iatf" || iatf) && campo("Data", "data", d.hoje), campo("Categoria dos sem perfil", "categoria", tipo === "iatf" ? "Vaca" : "", { sugestoes: tipo === "iatf" ? ["Vaca", "Novilha"] : d.categorias, classe: tipo === "iatf" && !iatf ? ".inteira" : "" }),
+        d.fazendas.length > 1 && campo("Fazenda", "fazenda_id", fazenda, { ...inteira, opcoes: [...(fazenda ? [] : [["", "Escolha"]]), ...d.fazendas.map((f) => [f.id, f.nome])] }),
+        extras),
+      d.fazendas.length === 1 && h("input", { type: "hidden", name: "fazenda_id", value: String(fazenda) }), erro,
+      h("div.botoes", { style: "column-gap:22px" }, maisOpcoes, iatf && h("button.ligacao", { type: "button", onclick: async () => { if (await confirmar("Encerrar esta IATF?", "Ela sai desta tela. As datas já lançadas continuam no perfil de cada animal.", "Encerrar")) { fechar(); pagina("encerrar_iatf", { iatf_id: iatf.id }); } } }, "Encerrar esta IATF"),
+        h("button.botao.forte.fim", { type: "submit" }, "Começar")));
+      return forma;
+    });
+  }
+  return {
+    el: [cena, ultimos, pe],
+    atualizar(dados, estado) {
+      d = dados;
+      const escolhendo = !d.andando && !d.finalizado;
+      trocar(cena.extra, [escolhendo, d.tipos, d.iatfs, d.fazendas], () => escolhendo && [
+        h("div.escolhas", d.tipos.map(([t, nome]) => h("button", { onclick: () => comecar(t, nome) }, nome))),
+        d.iatfs.length > 0 && h("div.escolhas.menor", { style: "margin-top:20px" }, d.iatfs.map((i) => h("button", { onclick: () => comecar("iatf", "IATF", i) }, `${i.nome}  ·  D${i.proxima} ${i.quando === "hoje" ? "é hoje" : `em ${i.quando}`}`)))]);
+      cena.mostrar(estado.painel, d.andando ? [d.animais, d.na_etapa ? `de ${d.animais + d.faltando}` : d.animais === 1 ? "animal" : "animais"] : null, { maximo: 240 });
+      pe.hidden = escolhendo;
+      texto.hidden = !d.andando;
+      ultimos.hidden = !d.andando;
+      ultimos.mostrar(d.ultimos || [], (p) => [["Abrir o perfil", () => pagina("ficha", { animal_id: p.animal_id })], ["Tirar deste manejo", () => pagina("apagar", { item_id: p.id }), { perigo: true }]],
+        [d.pode_apagar && ["Apagar último", "volta", () => pagina("apagar")], d.animais > (d.ultimos || []).length && [`Ver todos (${d.animais})`, "lista", () => pagina("ver_animais")]]);
+      trocar(fim, [d.andando, d.finalizado, d.faltando], () => d.andando ? [
+        d.faltando > 0 && h("button.botao", { onclick: () => pagina("ver_animais", { lista: "faltando" }) }, `Faltando ${d.faltando}`), h("button.botao.forte", { onclick: finalizar }, "Finalizar")]
+        : d.finalizado ? h("button.botao.forte", { onclick: () => pagina("outro") }, "Outro manejo") : null);
+    },
+    foco: () => { if (!texto.hidden) texto.focus(); },
+    desfazer: () => pagina("apagar"),
+    menu: () => [["Manejos feitos", () => pagina("anteriores")]],
+  };
+};
+
 // ======================= Animais =======================
 TELAS.animais = () => {
   let d;
   const busca = caixaDeBusca((texto) => pagina("buscar", { texto, fazenda_id: d.fazenda_id }));
   const fazenda = h("select", { "aria-label": "Fazenda", onchange: () => pagina("buscar", { texto: busca.entrada.value, fazenda_id: Number(fazenda.value) || null }) });
-  const tabela = criarTabela({ aoAbrir: (id) => pagina("ficha", { animal_id: id }), acoes: (ids) => [["Transferir…", () => pagina("transferir", { ids }), ".forte"]],
+  const tabela = criarTabela({ aoAbrir: (id) => pagina("ficha", { animal_id: id }), acoes: (ids) => [["Completar perfil…", () => pagina("completar", { ids })], ["Transferir…", () => pagina("transferir", { ids }), ".forte"]],
     vazio: () => d.busca || d.fazenda_id ? "Nenhum animal com essa busca." : [h("b", "Nenhum animal ainda"), "Comece por Identificar."] });
   const el = lista(tabela, [busca, fazenda]);
   return {
@@ -436,7 +512,8 @@ TELAS.animais = () => {
       fazenda.value = String(d.fazenda_id ?? "");
       tabela.atualizar(d.tabela);
     },
-    menu: () => [["Fazendas", () => acao("app.abrir", { pagina: "fazendas" })], ["Exportar para planilha…", () => comArquivo("salvar_csv", "Rebanho", "", (caminho) => pagina("exportar", { caminho }))]],
+    menu: () => [["Fazendas", () => acao("app.abrir", { pagina: "fazendas" })], ["Exportar para planilha…", () => comArquivo("salvar_csv", "Rebanho", "", (caminho) => pagina("exportar", { caminho }))],
+      ["Exportar perfis e manejos…", () => comArquivo("salvar_zip", "Rebanho e manejos", "", (caminho) => pagina("exportar_pacote", { caminho }))]],
   };
 };
 

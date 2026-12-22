@@ -40,6 +40,9 @@ inventario/
 ├── identificacao.py       tipos de brinco, cores, chaves, validação, formatação
 ├── estoque.py             REGRAS: o que uma leitura faz em cada modo
 ├── rebanho.py             REGRAS do módulo Rebanho: animais, fazendas, brincos aplicados, linha do tempo
+├── manejo.py              REGRAS dos manejos: IATF em etapas, remédio, vacina, cura; ver MANEJO.md
+├── idade.py               nascimento e idade: "8 meses" vira o mês de nascimento
+├── exportacao.py          pacote de planilhas (perfis e manejos) para outro sistema, com SHA-256
 ├── contagem.py            REGRAS da contagem do rebanho (balanço): esperados, contados, faltando, de fora
 ├── relatorios.py          monta os relatórios HTML (independe da interface)
 ├── recuperacao.py         marcador de sessão em andamento e registro de travamentos
@@ -164,11 +167,11 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 
 Índice: `ix_leituras_sessao (sessao_id, tag)`.
 
-**Módulo Rebanho:** `fazendas`, `animais`, `animal_brincos`, `eventos_animal`, `contagens` e `contagem_itens`. Estão descritas em [REBANHO.md](REBANHO.md), seção 5.
+**Módulo Rebanho:** `fazendas`, `animais`, `animal_brincos`, `eventos_animal`, `contagens` e `contagem_itens`, descritas em [REBANHO.md](REBANHO.md), seção 5; `iatf`, `manejos` e `manejo_animais`, em [MANEJO.md](MANEJO.md), seção 4.
 
 ### Migrações
 
-Um banco só com o estoque (versão 1) ganha as tabelas do Rebanho ao ser aberto. Antes disso, `Banco._guardar_copia_antes_do_rebanho` guarda uma cópia dele ao lado, uma única vez.
+Um banco de uma versão anterior ganha as tabelas novas ao ser aberto. Antes disso, `Banco._guardar_copia_antes_de_atualizar` guarda uma cópia dele ao lado, uma única vez: `.antes-do-rebanho` ou `.antes-do-manejo`.
 
 Colunas novas são adicionadas com `ALTER TABLE` ao abrir o banco (`esquema.MIGRACOES`). Um banco criado por uma versão antiga é atualizado sozinho, e backups antigos restaurados também.
 

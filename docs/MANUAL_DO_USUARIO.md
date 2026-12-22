@@ -25,16 +25,17 @@ A tela de abertura também para se o banco estiver com defeito, e oferece **Rest
 
 ![Tela de Entrada](imagens/entrada.png)
 
-No alto fica o **menu**, com uma palavra para cada tarefa. O teclado também serve: **Cmd+1** a **Cmd+8**, na ordem do menu.
+No alto fica o **menu**, com uma palavra para cada tarefa. O teclado também serve: **Cmd+1** a **Cmd+9**, na ordem do menu.
 
 | Estoque de brincos | Rebanho |
 |---|---|
 | **Entrada** (Cmd+1) | **Identificar** (Cmd+5) |
 | **Saída** (Cmd+2) | **Transferir** (Cmd+6) |
 | **Conferência** (Cmd+3) | **Contagem** (Cmd+7) |
-| **Brincos** (Cmd+4) | **Animais** (Cmd+8) |
+| **Brincos** (Cmd+4) | **Manejo** (Cmd+8) |
+| | **Animais** (Cmd+9) |
 
-As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md). O restante deste manual trata do estoque.
+As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md), e [MANEJO.md](MANEJO.md) para os manejos. O restante deste manual trata do estoque.
 
 **A leitura do bastão vai para a tela que está aberta.** Em Entrada, o brinco entra; em Saída, ele sai; em Brincos, o programa só mostra o brinco e não muda nada.
 

@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **168 testes** e leva cerca de 10 segundos.
+A suíte tem **185 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -150,6 +150,17 @@ A suíte tem **168 testes** e leva cerca de 10 segundos.
 | `test_relatorio_geral_traz_o_rebanho` | o relatório geral lista fazendas e animais |
 | `test_banco_da_versao_1_ganha_as_tabelas_e_uma_copia_de_seguranca` | banco antigo é atualizado e a cópia `.antes-do-rebanho` é feita uma vez só |
 | `test_integridade_acusa_vinculo_quebrado` | a verificação acusa brinco e fazenda alterados por fora |
+
+### `test_manejo.py`: perfil e manejos (17 testes)
+
+| Classe | O que cobre |
+|---|---|
+| `TestIdade` | nascimento e idade digitados de várias formas, e o que é recusado |
+| `TestPerfil` | categoria e sexo coerentes, marca de fogo única, completar um perfil e desfazer |
+| `TestManejo` | IATF do D0 ao D10, quem falta em cada etapa, macho recusado, data anterior, perfil criado na leitura, desfazer |
+| `TestBancoAnterior` | banco sem as tabelas de manejo é atualizado com cópia, e um backup dele ainda restaura |
+| `TestPacote` | conteúdo das planilhas e recusa de um pacote alterado |
+| `TestTelaManejo` | as telas: lançar com o bastão, próxima etapa, completar perfis, exportar |
 
 ### `test_contagem.py`: regras da contagem do rebanho (6 testes)
 | Teste | Confere |

@@ -2,6 +2,7 @@
 
 import logging
 
+from inventario import exportacao
 from inventario import identificacao as ID
 from inventario import rebanho as R
 from inventario.armazenamento.planilhas import exportar_csv
@@ -33,9 +34,9 @@ class Animais(Pagina):
         fazendas = opcoes_de_fazenda(self.db)
         return {"total": sum(1 for a in animais if a["situacao"] == "rebanho"), "busca": self.busca,
                 "fazenda_id": self.fazenda_id, "fazendas": fazendas,
-                "tabela": tabela(("Brinco", "Chip", "Marca de fogo", "Fazenda", "Lote", "Nº"), [
+                "tabela": tabela(("Brinco", "Chip", "Marca de fogo", "Categoria", "Fazenda", "Lote", "Nº"), [
                     (a["id"], (textos.partes(a["visual"]) if a["visual"] else "", textos.partes(a["chip"]) if a["chip"] else "",
-                               a["marca_fogo"], a["fazenda"] if len(fazendas) > 1 else "", a["lote"], a["id"]),
+                               a["marca_fogo"], a["categoria"], a["fazenda"] if len(fazendas) > 1 else "", a["lote"], a["id"]),
                      "" if a["situacao"] == "rebanho" else "apagado") for a in animais])}
 
     def chip_lido(self, tag):
@@ -53,6 +54,17 @@ class Animais(Pagina):
     @acao
     def transferir(self, ids):
         self.app.abrir_janela(janelas.TransferirAnimais(self.app, ids))
+
+    @acao
+    def completar(self, ids):
+        self.app.abrir_janela(janelas.CompletarPerfis(self.app, ids))
+
+    @acao
+    def exportar_pacote(self, caminho):
+        """O rebanho inteiro, com os manejos, para levar a outro sistema (ver inventario/exportacao.py)."""
+        animais, manejos = exportacao.exportar(self.db, caminho)
+        self.app.avisar(f"Pacote salvo e conferido: {textos.plural(animais, 'animal', 'animais')} e "
+                        f"{textos.plural(manejos, 'manejo', 'manejos')}")
 
     @acao
     def exportar(self, caminho):

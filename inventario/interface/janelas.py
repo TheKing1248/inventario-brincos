@@ -10,14 +10,16 @@ from datetime import datetime
 
 from inventario import estoque, registro
 from inventario import contagem as C
+from inventario import idade
 from inventario import identificacao as ID
+from inventario import manejo as M
 from inventario import rebanho as R
 from inventario.armazenamento import integridade
 from inventario.bastao.protocolo import extrair_tag
 from inventario.interface import backup, emissao, textos
 from inventario.interface.acoes import Recado, acao
 from inventario.interface.paginas import opcoes_de_fazenda, tabela
-from inventario.interface.util import abrir_no_finder, data_br
+from inventario.interface.util import abrir_no_finder, data_br, dia_br
 
 log = logging.getLogger("inventario.app")
 
@@ -430,6 +432,12 @@ class FichaDoAnimal(Janela):
                               "categoria": R.CATEGORIAS, "origem": R.ORIGENS},
                 "eventos": [{"data": data_br(e["data"]), "nome": R.NOMES_EVENTOS.get(e["tipo"], e["tipo"]),
                              "texto": R.descrever_evento(e)} for e in R.linha_do_tempo(db, self.animal_id)],
+                "idade": idade.por_extenso(a["nascimento"]), "categoria": a["categoria"] or "",
+                "iatf": [{"nome": i["nome"], "etapas": [(f"D{d}", dia_br(q)) for d, q in i["etapas"]]}
+                         for i in M.iatf_do_animal(db, self.animal_id)],
+                "manejos": [{"nome": M.titulo(m), "data": dia_br(m["data"]),
+                             "texto": M.descrever(m).partition(" · ")[2]}
+                            for m in M.do_animal(db, self.animal_id) if m["tipo"] != M.IATF],
                 "fazendas": [{"nome": p["fazenda"], "pasto": p["pasto"] or "", "desde": data_br(p["desde"]),
                               "ate": data_br(p["ate"]) if p["ate"] else ""}
                              for p in R.fazendas_por_onde_passou(db, self.animal_id)],
@@ -444,6 +452,90 @@ class FichaDoAnimal(Janela):
         self.app.avisar(f"{textos.plural(len(mudou), 'dado corrigido', 'dados corrigidos')}" if mudou else "Nada foi alterado",
                         textos.OK if mudou else textos.NOVO)
         return mudou
+
+
+class CompletarPerfis(Janela):
+    """Categoria, sexo e nascimento de vários animais de uma vez. Campo vazio não muda nada."""
+    tipo = "completar"
+
+    def __init__(self, app, ids):
+        super().__init__(app)
+        self.ids = ids
+
+    def dados(self):
+        return {"total": len(self.ids), "sexos": list(R.SEXOS.items()), "categorias": R.CATEGORIAS,
+                "racas": R.valores_usados(self.db, "raca")}
+
+    @acao
+    def salvar(self, **campos):
+        novos = {c: v for c, v in campos.items() if c in ("categoria", "sexo", "nascimento", "raca") and (v or "").strip()}
+        if not novos:
+            raise Recado("Preencha ao menos um campo.")
+        with self.db.transacao():               # todos, ou nenhum
+            for animal_id in self.ids:
+                try:
+                    R.corrigir_animal(self.db, animal_id, **novos)
+                except R.ErroRebanho as e:
+                    raise Recado(f"Animal nº {animal_id}: {e} Nada foi alterado.") from e
+        self.fechar()
+        self.app.avisar(textos.plural(len(self.ids), "perfil completado", "perfis completados"))
+
+
+class ManejosFeitos(Janela):
+    """Os manejos já lançados; de cada um, dá para ver os animais e continuar."""
+    tipo = "manejos"
+
+    def dados(self):
+        return {"tabela": tabela(("Data", "Manejo", "Animais", "Fazenda", "Detalhe"), [
+            (m["id"], (dia_br(m["data"]), M.titulo(m), m["animais"], m["fazenda"], M.descrever(m).partition(" · ")[2]),
+             "") for m in M.listar(self.db)])}
+
+    @acao
+    def ver(self, manejo_id):
+        self.app.abrir_janela(AnimaisDoManejo(self.app, manejo_id))
+
+    @acao
+    def continuar(self, manejo_id):
+        self.app.paginas["manejo"].continuar(manejo_id)
+
+
+class AnimaisDoManejo(Janela):
+    """Quem passou num manejo e, numa etapa de IATF, quem falta."""
+    tipo = "animais_do_manejo"
+
+    def __init__(self, app, manejo_id, lista="feitos"):
+        super().__init__(app)
+        self.manejo_id = manejo_id
+        self.lista = lista
+
+    def dados(self):
+        m = M.manejo(self.db, self.manejo_id)
+        if m is None:                           # o último animal foi apagado, e o manejo foi junto
+            return {"titulo": "Manejo apagado", "lista": "feitos", "listas": [], "tabela": tabela(("",), [])}
+        feitos, faltam = M.itens(self.db, m["id"]), M.faltando(self.db, m["id"])
+        listas = [("feitos", "Feitos", len(feitos))]
+        if m["tipo"] == M.IATF and m["dia"]:
+            listas.append(("faltando", "Faltando", len(faltam)))
+        linhas = [(i["id"], i) for i in feitos] if self.lista == "feitos" else [(a["id"], a) for a in faltam]
+        return {"titulo": f"{M.titulo(m)}, {dia_br(m['data'])}", "lista": self.lista, "listas": listas,
+                "tabela": tabela(("Animal", "Categoria", "Lote", "Chip"), [
+                    (id_, (textos.partes_do_animal(a), a["categoria"], a["lote"], ID.formatar(a["chip"]) if a["chip"] else ""),
+                     "") for id_, a in linhas])}
+
+    @acao
+    def ver(self, lista):
+        self.lista = lista
+
+    @acao
+    def ficha(self, linha):
+        if self.lista == "feitos":
+            linha = next((i["animal_id"] for i in M.itens(self.db, self.manejo_id) if i["id"] == linha), None)
+        if linha:
+            self.app.abrir_ficha(linha)
+
+    @acao
+    def apagar(self, linha):
+        self.app.paginas["manejo"].apagar(linha)
 
 
 class ListaDaContagem(Janela):

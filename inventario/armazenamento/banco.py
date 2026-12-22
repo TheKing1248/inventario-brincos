@@ -63,7 +63,7 @@ class Banco:
         self.caminho = caminho
         self.con = sqlite3.connect(caminho)
         self.con.row_factory = sqlite3.Row
-        self._guardar_copia_antes_do_rebanho()
+        self._guardar_copia_antes_de_atualizar()
         # cada comando SQL executado aparece no modo debug
         self.con.set_trace_callback(lambda sql: log.isEnabledFor(logging.DEBUG) and log.debug(sql.strip()))
         log.info("Banco aberto: %s", caminho)
@@ -93,19 +93,19 @@ class Banco:
             self.con.commit()
 
     # ------------------------- brincos -------------------------
-    def _guardar_copia_antes_do_rebanho(self):
-        """Um banco da versão 1 (só estoque) ganha as tabelas do Rebanho ao ser aberto pela versão 2.
-        Antes disso, guarda uma cópia dele ao lado, uma única vez: <banco>.antes-do-rebanho."""
+    def _guardar_copia_antes_de_atualizar(self):
+        """Um banco de uma versão anterior ganha tabelas novas ao ser aberto. Antes disso, guarda uma cópia
+        dele ao lado, uma única vez: <banco>.antes-do-rebanho (veio só com o estoque) ou .antes-do-manejo."""
         tabelas = {r[0] for r in self.con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        copia = self.caminho + ".antes-do-rebanho"
-        if "brincos" not in tabelas or "animais" in tabelas or os.path.exists(copia):
+        copia = self.caminho + (".antes-do-manejo" if "animais" in tabelas else ".antes-do-rebanho")
+        if "brincos" not in tabelas or "manejos" in tabelas or os.path.exists(copia):
             return
         alvo = sqlite3.connect(copia)
         try:
             self.con.backup(alvo)
         finally:
             alvo.close()
-        log.warning("Banco da versão anterior: cópia guardada em %s antes de criar as tabelas do Rebanho", copia)
+        log.warning("Banco da versão anterior: cópia guardada em %s antes de criar as tabelas novas", copia)
 
     def brinco(self, tag):
         return self.con.execute("SELECT * FROM brincos WHERE tag=?", (tag,)).fetchone()

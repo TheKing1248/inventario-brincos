@@ -7,10 +7,11 @@ Gravar o animal já dá saída nos brincos dele no estoque. Fazenda, pasto, lote
 categoria, origem e nascimento valem para todos os próximos animais até serem trocados.
 """
 
+from inventario import idade
 from inventario import identificacao as ID
 from inventario import rebanho as R
 from inventario.interface import janelas, textos
-from inventario.interface.acoes import acao
+from inventario.interface.acoes import Recado, acao
 from inventario.interface.paginas import Pagina, opcoes_de_fazenda
 
 ULTIMOS = 5
@@ -83,6 +84,11 @@ class Identificar(Pagina):
     @acao
     def mudar_fixos(self, fazenda_id=None, pedir_marca=None, **campos):
         cfg = self.app.config
+        if campos.get("nascimento"):
+            try:
+                campos["nascimento"] = idade.normalizar(campos["nascimento"])
+            except ValueError as e:
+                raise Recado(str(e)) from e
         if fazenda_id is not None:
             cfg["rebanho_fazenda"] = fazenda_id
         if pedir_marca is not None:
@@ -106,6 +112,10 @@ class Identificar(Pagina):
     def chip_lido(self, tag):
         """Chip lido pelo bastão: fica à espera do número do brinco, que é digitado em seguida."""
         dono = R.animal_do_brinco(self.db, tag)
+        if dono is not None and self._so_tem_chip(dono):
+            self._por_chip(tag)
+            self._chip_pronto("novo")
+            return
         if dono is not None:
             self.app.mostrar_brinco(textos.REPETIDO, f"Já está no animal nº {dono['id']}", tag,
                                     "Para ver a ficha dele, passe o bastão em Animais.", "repetido")
@@ -118,8 +128,15 @@ class Identificar(Pagina):
         self._por_chip(tag)
         self._chip_pronto("novo")
 
+    @staticmethod
+    def _so_tem_chip(animal):
+        """Perfil criado num manejo: falta dizer o número do brinco e a marca de fogo."""
+        return not animal["visual"] and not animal["marca_fogo"]
+
     def _chip_pronto(self, som=None):
-        self.app.mostrar_brinco(textos.NOVO, "Chip lido. Digite o número do brinco", self.chip, som=som)
+        dono = R.animal_do_brinco(self.db, self.chip)
+        self.app.mostrar_brinco(textos.NOVO, "Chip lido. Digite o número do brinco", self.chip, som=som,
+                                detalhe=f"Completa o animal nº {dono['id']}" if dono else "")
 
     @acao
     def limpar(self):
@@ -138,8 +155,12 @@ class Identificar(Pagina):
         if numero and not visual:
             return self._recusar("Número do brinco inválido", "Use só letras e números, até 20.")
         try:
-            feito = R.identificar_animal(self.db, self.fazenda_id, chip=chip or None, visual=visual, marca_fogo=marca,
-                                         **self.fixos())
+            dono = R.animal_do_brinco(self.db, chip) if chip else None
+            if dono is not None and self._so_tem_chip(dono):
+                feito = R.completar_identificacao(self.db, dono["id"], visual, marca)
+            else:
+                feito = R.identificar_animal(self.db, self.fazenda_id, chip=chip or None, visual=visual,
+                                             marca_fogo=marca, **self.fixos())
         except R.ErroRebanho as e:
             return self._recusar(str(e))
         self.feitos.insert(0, feito)
@@ -166,7 +187,10 @@ class Identificar(Pagina):
             return
         a = R.animal(self.db, feito["animal_id"])
         try:
-            R.desfazer_identificacao(self.db, feito)
+            if "completou" in feito:
+                R.desfazer_complemento(self.db, feito)
+            else:
+                R.desfazer_identificacao(self.db, feito)
         except R.ErroRebanho as e:
             self.app.mostrar_animal(textos.ERRO, "Não pode mais ser apagado", a, str(e), "erro")
             return
