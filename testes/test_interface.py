@@ -482,6 +482,7 @@ class TestInterface(ComPrograma):
         self.app.fila.put(("dispositivos", dois))
         self.app.processar_fila()
         self.assertEqual(self.janela()["tipo"], "bastao")
+        self.assertEqual(self.tela()["conexao"]["estado"], "desconectado", "a busca acabou: não pode seguir em Procurando")
         self.na_janela("conectar", posicao=1)
         self.assertEqual(self.app.config["endereco"], "B")
         self.app.fila.put(("dispositivos", [dois[0], ("C", "Fone", -40, False)]))

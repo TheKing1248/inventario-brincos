@@ -223,6 +223,15 @@ class Banco:
             (sessao_id, tag, tipo_chip, agora(), bruto, int(repetida), resultado))
         self._gravar()
 
+    def inserir_temperatura(self, tag, temperatura):
+        self.con.execute("INSERT INTO temperaturas (tag, temperatura, lido_em) VALUES (?,?,?)",
+                         (tag, temperatura, agora()))
+        self._gravar()
+
+    def ultima_temperatura(self, tag):
+        return self.con.execute("SELECT temperatura, lido_em FROM temperaturas WHERE tag=? ORDER BY id DESC LIMIT 1",
+                                (tag,)).fetchone()
+
     def ultima_leitura_id(self, sessao_id, tag):
         linha = self.con.execute("SELECT MAX(id) FROM leituras WHERE sessao_id=? AND tag=?",
                                  (sessao_id, tag)).fetchone()

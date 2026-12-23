@@ -42,6 +42,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - Conexão automática com o bastão, por **Bluetooth ou cabo USB**, e reconexão sozinha se ele desligar. Pelo cabo, é só ligar.
 - **Conferência do código verificador** de cada leitura: um número que se corrompeu no caminho é recusado, com aviso para passar o bastão de novo.
 - Abre direto na última tela usada; só pergunta algo se o programa caiu no meio de uma sessão ou se o banco tem problema.
+- **Hora do bastão acertada sozinha** e bateria na tela, por Bluetooth, e opção de **apagar as leituras guardadas no bastão**, com confirmação.
 - Lista de brincos com busca, edição e consulta pelo bastão.
 - Importação e exportação de planilhas (CSV que abre direto no Excel).
 - **Integração com o celular:** tela própria (ícone do celular, no alto) para sincronizar direto por Bluetooth ou, por arquivo, levar o estoque e o rebanho e trazer entradas, saídas, conferências e contagens do aplicativo Android. O banco é copiado antes de cada importação. Todo arquivo é conferido com SHA-256, e o corrompido é recusado. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).
@@ -87,6 +88,7 @@ INVENTARIO_PYTHON=/caminho/do/python3.13 ./Iniciar\ Inventário.command
 | [Manual do usuário](docs/MANUAL_DO_USUARIO.md) | como usar cada tela e cada recurso, passo a passo |
 | [Arquitetura](docs/ARQUITETURA.md) | como o software funciona por dentro: módulos, fluxo de uma leitura, threads, banco de dados |
 | [Protocolo do bastão](docs/PROTOCOLO_DO_BASTAO.md) | como o bastão foi investigado, o formato dos dados que ele envia por Bluetooth e por cabo USB, e o cálculo do código de verificação |
+| [Data, hora e comandos do bastão](docs/DATA_E_HORA_DO_BASTAO.md) | como acertar o relógio do bastão, os outros comandos dele e o simulador |
 | [Integridade, backup e recuperação](docs/INTEGRIDADE_E_RECUPERACAO.md) | como os dados são protegidos contra corrupção, perda e travamentos |
 | [Histórico do desenvolvimento](docs/HISTORICO_DO_DESENVOLVIMENTO.md) | tudo o que foi feito, em ordem: decisões, problemas encontrados e correções |
 | [Módulo Rebanho](docs/REBANHO.md) | animais, fazendas, histórico, tela de campo e transferência |

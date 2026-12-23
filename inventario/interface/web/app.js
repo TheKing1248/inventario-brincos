@@ -80,13 +80,14 @@ function desenharTopo() {
   trocar($("topo"), [atual, c, estado.pagina], () => [
     ...estado.paginas.flatMap(([p, rotulo], i) => [i === 4 && h("hr"), h("button.item" + (p === atual ? ".on" : ""), { onclick: () => acao("app.abrir", { pagina: p }), "aria-current": p === atual ? "page" : null }, rotulo)]),
     h("button.bastao" + (parado ? ".chama" : ""), { title: c.texto, onclick: (e) => parado ? acao("app.procurar_bastao") : abrirMenu(e.currentTarget, [["Procurar outro bastão", () => acao("app.procurar_bastao")], ["Desconectar o bastão", () => acao("app.desconectar_bastao")], ["Ver o que o bastão manda", () => acao("app.abrir", { pagina: "monitor" })]]) },
-      icone(c.cabo ? "cabo" : "bluetooth", 17, 2.3), h("span", { conectado: c.cabo ? "Bastão no cabo" : "Conectado", procurando: "Procurando…", conectando: "Conectando…" }[c.estado] || "Conectar bastão")),
+      icone(c.cabo ? "cabo" : "bluetooth", 17, 2.3), h("span", { conectado: c.cabo ? "Bastão no cabo" : c.bateria == null ? "Conectado" : `Conectado · ${c.bateria}%`, procurando: "Procurando…", conectando: "Conectando…" }[c.estado] || "Conectar bastão")),
     h("button.redondo" + (atual === "celular" ? ".on" : ""), { title: "Celular", "aria-label": "Celular", "aria-current": atual === "celular" ? "page" : null, onclick: () => acao("app.abrir", { pagina: "celular" }) }, icone("celular", 20, 2.2)),
     menuPrincipal = h("button.redondo", { title: "Mais opções", "aria-label": "Mais opções", onclick: abrirMais }, icone("mais", 22, 2.6))]);
 }
 function abrirMais() {
   abrirMenu(menuPrincipal, [...(tela.menu?.() || []), "-", ["Backup…", () => acao("app.abrir_backup")], ["Relatórios…", () => acao("app.abrir_relatorios")], ["Sessões anteriores", () => acao("app.abrir", { pagina: "sessoes" })], "-",
-    ["Som a cada leitura", () => acao("app.alternar_som"), { marcado: estado.som }], ["Conectar ao abrir", () => acao("app.alternar_conectar_auto"), { marcado: estado.conectar_auto }], ["Procurar bastão", () => acao("app.procurar_bastao")], "-",
+    ["Som a cada leitura", () => acao("app.alternar_som"), { marcado: estado.som }], ["Conectar ao abrir", () => acao("app.alternar_conectar_auto"), { marcado: estado.conectar_auto }], ["Procurar bastão", () => acao("app.procurar_bastao")],
+    ["Apagar as leituras do bastão…", () => acao("app.apagar_guardadas"), { perigo: true, desligado: !estado.conexao.responde }], "-",
     ["Monitor do bastão", () => acao("app.abrir", { pagina: "monitor" })], ["Modo debug", () => acao("app.alternar_debug"), { marcado: estado.debug }]]);
 }
 

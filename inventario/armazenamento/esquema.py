@@ -5,6 +5,7 @@ Tabelas:
               (tipos e chaves dos brincos: ver inventario/identificacao.py)
     sessoes   cada sessão de Entrada, Saída ou Conferência
     leituras  todas as leituras feitas, com o resultado que causaram (nunca são apagadas)
+    temperaturas  as que vieram junto da leitura, em qualquer tela (só chip que mede temperatura)
 
 Módulo Rebanho (regras em inventario/rebanho.py):
     fazendas        cadastro das fazendas
@@ -50,6 +51,13 @@ CREATE TABLE IF NOT EXISTS leituras (
     resultado  TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS ix_leituras_sessao ON leituras(sessao_id, tag);
+CREATE TABLE IF NOT EXISTS temperaturas (
+    id           INTEGER PRIMARY KEY,
+    tag          TEXT NOT NULL,
+    temperatura  REAL NOT NULL,               -- em °C, como o bastão mandou
+    lido_em      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_temperaturas_tag ON temperaturas(tag);
 CREATE TABLE IF NOT EXISTS fazendas (
     id          INTEGER PRIMARY KEY,
     nome        TEXT NOT NULL UNIQUE,

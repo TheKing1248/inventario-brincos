@@ -53,6 +53,13 @@ class LeitorBastao:
         self.usb.desligar()
         self.ble.desconectar()
 
+    def contar_guardadas(self):
+        """Só por Bluetooth: pelo cabo, o programa não envia nada ao bastão."""
+        self.ble.contar_guardadas()
+
+    def apagar_guardadas(self, confirmadas):
+        self.ble.apagar_guardadas(confirmadas)
+
     def encerrar(self):
         self.usb.encerrar()
         self.ble.encerrar()

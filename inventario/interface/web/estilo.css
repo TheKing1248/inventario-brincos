@@ -209,7 +209,7 @@ body[data-cor="repetido"] .fita .t-repetido, body[data-cor="erro"] .fita .t-erro
 .menu button { display: flex; width: 100%; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 11px; font-size: 16.5px; font-weight: 560; }
 .menu button:hover, .menu button:focus-visible { background: #eef3f0; outline: none; } .menu button svg { margin-left: auto; color: #0b8f4d; } .menu hr { border: 0; border-top: 1px solid #e7ebe8; margin: 7px 8px; }
 .menu .cores { padding: 10px; width: 300px; } .menu .cores button { width: 46px; padding: 0; border-radius: 50%; }
-.menu .perigo { color: #b82616; }
+.menu .perigo { color: #b82616; } .menu button:disabled { opacity: .4; cursor: default; }
 #avisos { position: fixed; left: 50%; bottom: 124px; transform: translateX(-50%); z-index: 50; display: grid; gap: 8px; justify-items: center; pointer-events: none; width: 80%; }
 #avisos div { background: #17211c; color: #fff; border-radius: 16px; padding: 14px 22px; font-size: 17px; font-weight: 600; box-shadow: 0 10px 30px #0005; animation: surge .15s; }
 #avisos .t-erro { background: #cf2f1d; } #avisos .t-repetido { background: #ffc93c; color: #332400; }

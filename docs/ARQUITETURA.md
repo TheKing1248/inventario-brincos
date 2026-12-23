@@ -155,6 +155,8 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 
 **`leituras`**: cada leitura, inclusive as repetidas (trilha de auditoria).
 
+**`temperaturas`**: chip, temperatura em °C e quando, para as leituras que trouxeram a temperatura, em qualquer tela.
+
 | coluna | descrição |
 |---|---|
 | `id`, `sessao_id`, `tag`, `lido_em` | |
@@ -192,6 +194,9 @@ Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos n
 - **`_trocar(endereco)`** cancela a conexão atual **e espera ela terminar** antes de abrir outra. Assim o aviso "desconectado" da antiga nunca chega depois do "conectado" da nova. Ele também limpa o buffer.
 - **`_manter_conexao`** é um laço de reconexão: acha o aparelho, conecta, ativa as notificações e espera. Se cair, tenta de novo a cada 2 s.
 - Para descobrir por onde os dados chegam, ele usa o serviço/característica conhecidos (`FFE0`/`FFE1`). Se não existirem, ativa notificação em **todas** as características que notificam, o que facilita suportar outros bastões.
+
+- Depois de conectar ao `RFID_UART`, **`_conversar`** envia três pedidos, um de cada vez: versão, hora e bateria (de novo a cada 5 minutos). A resposta não diz a qual pedido pertence, então o primeiro pedido sem resposta encerra a conversa. A conexão e as leituras não dependem dela. As respostas são separadas das linhas de leitura em `_recebeu`.
+- **`apagar_guardadas(confirmadas)`** conta as leituras, confere com o número que o usuário confirmou, apaga e conta de novo. O resultado chega pela fila, no evento `guardadas`. Quem pergunta é a janela `ApagarGuardadas`; nenhum outro lugar chama este método.
 
 ### Cabo USB (`bastao/conexao_usb.py`) e a junção dos dois (`bastao/leitor.py`)
 

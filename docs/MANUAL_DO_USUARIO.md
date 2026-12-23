@@ -44,6 +44,14 @@ As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md). O restan
 
 No alto, à direita, aparece se o bastão está conectado. O programa conecta sozinho ao último bastão usado e tenta de novo se ele desligar. Sem conexão, aparece ali o botão **Conectar bastão**. Com o bastão conectado, clique nele para trocar de bastão ou desconectar.
 
+**Hora e bateria:** ao conectar por Bluetooth, o programa acerta sozinho a data e a hora do bastão pelas do computador e mostra a bateria ao lado de **Conectado**. Pelo cabo, ele só recebe as leituras.
+
+**Apagar as leituras guardadas no bastão:** o bastão guarda na memória dele o que foi lido. Para esvaziá-la, conecte por Bluetooth e escolha **•••**, **Apagar as leituras do bastão…**. O aviso mostra quantas leituras serão apagadas. **Não dá para desfazer:** o que ainda não foi copiado se perde. O que já está no programa continua.
+
+![Aviso antes de apagar as leituras do bastão](imagens/apagar_guardadas.png)
+
+**Temperatura:** se o chip do brinco mandar a temperatura, ela aparece na tela junto da leitura e fica guardada. Na ficha do animal, em **Brincos**, aparece a última. Ela não substitui o termômetro: ainda não foi comparada com um.
+
 **Pelo cabo USB:** ligue o bastão ao Mac com um cabo que passe dados (alguns só carregam). Não há nada para escolher: no alto aparece **Bastão no cabo**. Se tirar o cabo, o programa segue pelo Bluetooth.
 
 **"Leitura com erro":** cada leitura traz um código que confere o número, como os dois últimos dígitos do CPF. Se o número se corromper no caminho, a conta não bate, o programa avisa em vermelho e **não grava nada**. Passe o bastão de novo no mesmo brinco.

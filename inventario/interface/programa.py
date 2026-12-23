@@ -15,6 +15,7 @@ from datetime import datetime
 
 from inventario import VERSAO, estoque, recuperacao, registro
 from inventario.bastao.leitor import LeitorBastao
+from inventario.bastao.protocolo import extrair_temperatura
 from inventario.interface import acoes, backup, emissao, janelas, textos
 from inventario.interface.acoes import Recado, acao
 from inventario.interface.inicio import preparar_sem_tela
@@ -54,7 +55,8 @@ class Programa:
         self.sessoes_do_uso = []          # sessões abertas ou feitas neste uso (para o relatório geral)
         self.fila = queue.Queue()         # eventos que as threads do bastão (Bluetooth e cabo) deixam aqui
         self.bastao = LeitorBastao(self.fila) if iniciar_bastao else None
-        self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado", "cabo": False}
+        self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado", "cabo": False, "bateria": None,
+                        "responde": False}
         self.recebido = collections.deque(maxlen=500)       # linhas do monitor do bastão
         self.sessao_id = None
         self.ultima_tag = None
@@ -327,18 +329,48 @@ class Programa:
         self.config.pop("endereco", None)
         self.config.salvar()
 
+    @acao
+    def apagar_guardadas(self):
+        """Abre a pergunta; quem apaga é o botão dela."""
+        if not self.bastao or not self.conexao["responde"]:
+            raise Recado("Conecte o bastão por Bluetooth para apagar as leituras dele.")
+        if not any(isinstance(j, janelas.ApagarGuardadas) for j in self.janelas):
+            self.abrir_janela(janelas.ApagarGuardadas(self))
+
+    def _sobre_as_guardadas(self, situacao, quantas):
+        janela = next((j for j in self.janelas if isinstance(j, janelas.ApagarGuardadas)), None)
+        if janela:
+            janela.resposta(situacao, quantas)
+            self.mudou()
+        elif situacao in ("apagadas", "sem_confirmacao"):       # fechou a janela antes do resultado
+            self.avisar(*textos.resultado_de_apagar(situacao, quantas))
+
     def _dispositivos_encontrados(self, lista):
         bastoes = [d for d in lista if d[3]]
         if len(bastoes) == 1:
             self.conectar_bastao(*bastoes[0][:2])
         elif lista:
+            self._status("desconectado", "Escolha o bastão na lista ou procure de novo.")      # a busca acabou
             self.abrir_janela(janelas.EscolherBastao(self, lista))
         else:
             self._status("erro", "Nenhum bastão encontrado. Ligue o bastão e tente de novo.")
 
     def _status(self, estado, texto):
-        self.conexao = {"estado": estado, "texto": texto, "cabo": estado == "conectado" and "cabo" in texto}
+        # valem enquanto a conexão durar: não voltam a ser informados quando o cabo entra ou sai
+        antes = self.conexao if estado == "conectado" else {}
+        self.conexao = {"estado": estado, "texto": texto, "cabo": estado == "conectado" and "cabo" in texto,
+                        "bateria": antes.get("bateria"), "responde": antes.get("responde", False)}
         self._anotar(f"[{estado}] {texto}")
+
+    def _sobre_o_bastao(self, dados):
+        if "bateria" in dados:
+            self.conexao = {**self.conexao, "bateria": dados["bateria"]}
+            self._anotar(f"[bateria] {dados['bateria']}%")
+        if "versao" in dados:
+            self.conexao = {**self.conexao, "responde": True}
+            self._anotar(f"[versão do bastão] {dados['versao']}")
+        if "hora" in dados:
+            self._anotar("[hora] relógio do bastão acertado" if dados["hora"] else "[hora] o bastão não aceitou a hora")
 
     def _anotar(self, linha):
         self.recebido.append(f"{datetime.now():%H:%M:%S}  {linha}")
@@ -377,6 +409,10 @@ class Programa:
             self.leitura_do_bastao(ev[1], ev[2], ev[3])
         elif ev[0] == "recusada":
             self.leitura_recusada(ev[2])
+        elif ev[0] == "aparelho":
+            self._sobre_o_bastao(ev[1])
+        elif ev[0] == "guardadas":
+            self._sobre_as_guardadas(ev[1], ev[2])
         elif ev[0] == "celular":
             self.paginas["celular"].evento_bluetooth(*ev[1:])
             self.mudou()
@@ -387,6 +423,19 @@ class Programa:
 
         Entrada, Saída e Conferência registram a leitura. As páginas do Rebanho cuidam das delas. Nas
         outras páginas a leitura é só consulta: mostra o brinco na lista e não mexe no estoque."""
+        graus = extrair_temperatura(bruto)
+        nova = graus is not None and self.pagina != "monitor" and not self._acabou_de_ler(tag)
+        painel = self.painel
+        resultado = self._destinar_leitura(tag, tipo, bruto)
+        if nova:
+            self.db.inserir_temperatura(tag, graus)
+            if self.painel is not painel:       # a leitura mudou o painel: a temperatura vai junto
+                self.painel["detalhe"] = "  ·  ".join(p for p in (textos.temperatura(graus), self.painel["detalhe"]) if p)
+            else:
+                self.avisar(f"Temperatura: {textos.temperatura(graus)}")
+        return resultado
+
+    def _destinar_leitura(self, tag, tipo, bruto):
         self.mudou()
         if self.pagina in estoque.MODOS:
             return self.registrar_tag(tag, tipo, bruto)
@@ -415,11 +464,13 @@ class Programa:
 
     def _repetida(self, tag):
         """O bastão às vezes manda a mesma leitura várias vezes em seguida."""
-        agora = time.monotonic()
-        repetida = self._ultimo_evento[0] == tag and agora - self._ultimo_evento[1] < IGNORAR_REPETICAO_S
+        repetida = self._acabou_de_ler(tag)
         if not repetida:
-            self._ultimo_evento = (tag, agora)
+            self._ultimo_evento = (tag, time.monotonic())
         return repetida
+
+    def _acabou_de_ler(self, tag):
+        return self._ultimo_evento[0] == tag and time.monotonic() - self._ultimo_evento[1] < IGNORAR_REPETICAO_S
 
     def esquecer_repeticao(self):
         self._ultimo_evento = ("", 0.0)

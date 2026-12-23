@@ -578,3 +578,44 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Como foi conferido:** 190 testes (1 pulado), em Linux, com um celular simulado, e a tela em Chromium, nos tamanhos 1280×800 e 1000×660.
 
 **Falta conferir:** com um celular de verdade, e com o bastão conectado ao mesmo tempo.
+
+## 42. Hora do bastão, bateria e temperatura (22/12/2026)
+
+**Pedido:** acertar a hora do bastão sozinho e mostrar a bateria e a temperatura, neste programa e no aplicativo Android.
+
+**O que foi descoberto antes:** os comandos foram lidos no aplicativo CT Data Helper e confirmados em uma gravação do Bluetooth entre ele e o bastão real (detalhes em [DATA_E_HORA_DO_BASTAO.md](DATA_E_HORA_DO_BASTAO.md)).
+
+**O que mudou:**
+- ao conectar por Bluetooth, o programa pergunta a versão, acerta a hora do bastão pela do computador e lê a bateria, que é atualizada a cada 5 minutos e aparece no alto;
+- a temperatura que vier na leitura aparece na tela e fica guardada na tabela nova `temperaturas`. A ficha do animal mostra a última.
+
+**Decisões:**
+- só o `RFID_UART` recebe pedidos, porque foi o único conferido. Pelo cabo, o programa continua sem enviar nada;
+- sem resposta a um pedido, o programa não pede mais nada naquela conexão e continua recebendo as leituras;
+- os comandos que apagam a memória e que mudam a configuração do bastão não existem no programa (o de apagar entrou depois, na seção 43);
+- nenhuma tabela que já existia mudou.
+
+**Como foi conferido:** 182 testes (1 pulado), em Linux, com um bastão simulado que responde como na gravação.
+
+**No Mac, com o bastão real (22/12/2026, 16h28):** instalada no MacBook Air no lugar da anterior, com backup e os dados iguais. O bastão respondeu ao pedido de versão, aceitou a hora e informou a bateria (100%).
+
+**Falta conferir:** a hora no visor do bastão; uma leitura nesta versão; e se a temperatura é medida de verdade, comparando com um termômetro.
+
+## 43. Apagar as leituras guardadas no bastão (22/12/2026)
+
+**Pedido:** ter também a opção de apagar as leituras do bastão, que tinha ficado de fora por segurança, com um aviso de confirmação ao clicar em apagar.
+
+**O que mudou:** o **•••** ganhou **Apagar as leituras do bastão…**, disponível com o bastão conectado por Bluetooth. O programa conta as leituras guardadas, mostra o número no aviso, apaga só depois da confirmação e conta de novo para dizer se a memória ficou vazia.
+
+**Decisões:**
+- o comando só sai pelo botão do aviso. O foco começa em **Cancelar**;
+- a contagem é repetida logo antes de apagar. Se o número mudou, nada é apagado e o programa pergunta de novo;
+- sem contagem, não apaga. Sem confirmação do bastão, não repete o comando e pede para olhar a tela dele;
+- só apaga a memória do bastão: nada muda no banco do programa;
+- o aplicativo Android segue os mesmos passos e textos.
+
+**Como foi conferido:** 194 testes (1 pulado), em Linux, com o bastão simulado, e o aviso em Chromium.
+
+**Falta conferir:** no bastão real. A resposta dele a este comando nunca foi gravada, e o teste espera as leituras guardadas serem copiadas.
+
+**Instalação (22/12/2026, 18h31):** a versão `ca27475`, com esta opção e a sincronização por Bluetooth, substituiu a anterior no MacBook Air. Dados iguais, bastão conectado, hora aceita e bateria lida (88%). A opção de apagar não foi usada.

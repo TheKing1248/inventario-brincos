@@ -20,6 +20,19 @@ const quieto = { quieto: true };        // o erro aparece dentro da janela, não
 JANELAS.bastao = (d, j) => ({ classe: "estreito", el: [h("h2", "Qual é o bastão?"), h("div.miolo", d.aparelhos.map((a, i) =>
   h("button.opcao" + (a.provavel ? ".on" : ""), { onclick: () => j("conectar", { posicao: i }) }, a.nome, h("small", a.sinal > -65 ? "perto" : a.sinal > -85 ? "médio" : "longe"))))] });
 
+JANELAS.apagar_guardadas = (d, j) => {
+  const titulo = h("h2"), texto = h("p", { style: "font-size:18.5px;margin:0", role: "status" }), botoes = h("div.botoes"), voltar = () => botoes.querySelector(".voltar")?.focus({ preventScroll: true });
+  const fechar = (rotulo) => h("button.botao.fim.voltar", { onclick: () => j("fechar") }, rotulo);
+  return { classe: "estreito", el: [titulo, h("div.miolo", texto, botoes)], foco: voltar, atualizar(novo) {
+    const n = novo.quantas, leituras = n === 1 ? "1 leitura" : `${n} leituras`;
+    titulo.textContent = novo.passo === "pergunta" ? (n === 1 ? "Apagar a leitura guardada no bastão?" : `Apagar as ${leituras} guardadas no bastão?`) : "Leituras do bastão";
+    texto.textContent = { contando: "Contando as leituras guardadas…", apagando: "Apagando… Deixe o bastão ligado e por perto.", fim: novo.texto,
+      pergunta: `${novo.mudou ? "O número de leituras mudou, e nada foi apagado. " : ""}Elas saem da memória do bastão e não dá para desfazer. O que já está neste programa continua aqui.` }[novo.passo];
+    botoes.replaceChildren(...(novo.passo === "pergunta" ? [fechar("Cancelar"), h("button.botao.forte.perigo", { onclick: () => j("confirmar", { quantas: n }) }, `Apagar ${leituras}`)] : novo.passo === "apagando" ? [] : [fechar("Fechar")]));
+    voltar();
+  } };
+};
+
 JANELAS.leituras = (d, j) => {
   const titulo = h("h2"), tabela = criarTabela({ aoAbrir: (tag, l, linha) => abrirMenu(linha, [["Editar cadastro", () => j("editar", { tag })], d.apagaveis.includes(tag) && ["Apagar esta leitura", () => j("apagar", { tag }), { perigo: true }]]) });
   return { classe: "largo", el: [titulo, h("div.miolo.cheio", tabela)], atualizar(novo) { d = novo; titulo.textContent = `${d.total} ${d.total === 1 ? "lido" : "lidos"} nesta sessão`; tabela.atualizar(d.tabela); } };

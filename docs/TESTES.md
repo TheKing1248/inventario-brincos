@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **191 testes** e leva cerca de 10 segundos.
+A suíte tem **218 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -80,6 +80,13 @@ A suíte tem **191 testes** e leva cerca de 10 segundos.
 | `test_situacao_com_maiuscula_vira_minuscula` | normalização |
 | `test_exportar_neutraliza_formula` | `=HYPERLINK(...)` sai como texto |
 | `test_importacao_e_tudo_ou_nada` | erro no meio não grava nada |
+
+### `test_conversa_com_bastao.py` e `test_simulador_bastao.py`: hora, bateria e temperatura
+
+- Um bastão de mentira responde como na gravação do real: o programa acerta a hora e lê a bateria, e uma leitura no meio dos pedidos não se perde.
+- Bastão que não responde continua conectado, e outros aparelhos não recebem nenhum pedido.
+- A temperatura aparece na tela e é guardada uma vez só quando o bastão repete a leitura.
+- Apagar as leituras guardadas: só sai depois da confirmação, uma única vez, e não sai se a contagem falhar ou for diferente da confirmada.
 
 ### `test_celular_bluetooth.py`: a troca direta, com um celular simulado
 | Teste | Confere |
