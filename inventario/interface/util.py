@@ -22,6 +22,11 @@ def data_br(data):
         return data
 
 
+def dia_br(data):
+    """'2026-12-11' (com ou sem hora) -> '11/12/2026'"""
+    return f"{data[8:10]}/{data[5:7]}/{data[:4]}" if data else ""
+
+
 def abrir_no_finder(caminho, selecionar=True):
     """Abre o gerenciador de arquivos no caminho (com o arquivo selecionado, se for o caso)."""
     log.info("Abrindo no Finder: %s", caminho)

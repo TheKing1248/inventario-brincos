@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **191 testes** e leva cerca de 10 segundos.
+A suíte tem **365 testes** e leva cerca de 25 segundos.
 
 ## O que é coberto
 
@@ -81,6 +81,13 @@ A suíte tem **191 testes** e leva cerca de 10 segundos.
 | `test_exportar_neutraliza_formula` | `=HYPERLINK(...)` sai como texto |
 | `test_importacao_e_tudo_ou_nada` | erro no meio não grava nada |
 
+### `test_conversa_com_bastao.py` e `test_simulador_bastao.py`: hora, bateria e temperatura
+
+- Um bastão de mentira responde como na gravação do real: o programa acerta a hora e lê a bateria, e uma leitura no meio dos pedidos não se perde.
+- Bastão que não responde continua conectado, e outros aparelhos não recebem nenhum pedido.
+- A temperatura aparece na tela e é guardada uma vez só quando o bastão repete a leitura.
+- Apagar as leituras guardadas: só sai depois da confirmação, uma única vez, e não sai se a contagem falhar ou for diferente da confirmada.
+
 ### `test_celular_bluetooth.py`: a troca direta, com um celular simulado
 | Teste | Confere |
 |---|---|
@@ -101,7 +108,7 @@ A suíte tem **191 testes** e leva cerca de 10 segundos.
 | `test_sessao_aberta_continua_aberta` | a sessão em andamento não é afetada, nos três modos |
 | `test_linhas_ruins_sao_ignoradas` / `test_sessao_sem_data_recusa_tudo` | código que não confere, número diferente, data inválida |
 | `test_falha_no_meio_nao_muda_nada_e_ha_copia` | tudo ou nada, com cópia do banco antes |
-| `test_cadastro_editado_no_celular` / `test_no_cadastro_vale_o_mais_recente` / `test_numero_do_brinco_numerado_nao_muda` | informações extras |
+| `test_cadastro_editado_no_celular` / `test_no_cadastro_o_que_esta_aqui_vale_ate_a_escolha` / `test_numero_do_brinco_numerado_nao_muda` | informações extras |
 | `test_o_celular_fica_sabendo_o_que_chegou` | o arquivo de ida lista o que já entrou |
 | `test_planilha_do_celular_e_recusada` | a planilha para o Excel não entra pelos dois caminhos |
 | `TestVerificacao` | conta igual à do aplicativo; cada byte trocado e cada corte são recusados |
@@ -164,6 +171,29 @@ A suíte tem **191 testes** e leva cerca de 10 segundos.
 | `test_banco_da_versao_1_ganha_as_tabelas_e_uma_copia_de_seguranca` | banco antigo é atualizado e a cópia `.antes-do-rebanho` é feita uma vez só |
 | `test_integridade_acusa_vinculo_quebrado` | a verificação acusa brinco e fazenda alterados por fora |
 
+### `test_diferencas.py`: escolher o que manter
+
+O que vira pergunta e o que não vira; o que cada escolha grava; edição repetida ou refeita no celular; categoria e sexo numa pergunta só; regra do rebanho que recusa a escolha; deixar para depois; clique repetido; animal apagado. A sincronização por Bluetooth com diferença está em `test_celular_bluetooth.py`.
+
+### `test_manejo_em_lote.py`: vários manejos de uma vez (13 testes)
+
+Listas, mudança no meio, correção de um animal só, lote e troca de brinco (com desfazer), animal sem chip, número repetido, Fertili e a tela com mil animais.
+
+### `test_celular_manejo.py`: manejos na troca com o celular (16 testes)
+
+IATF começada no campo, etapa já lançada aqui, arquivo errado que não muda nada, linha ruim, perfil completado no campo, o que vai para o celular e o arquivo da versão 3.
+
+### `test_manejo.py`: perfil e manejos (17 testes)
+
+| Classe | O que cobre |
+|---|---|
+| `TestIdade` | nascimento e idade digitados de várias formas, e o que é recusado |
+| `TestPerfil` | categoria e sexo coerentes, marca de fogo única, completar um perfil e desfazer |
+| `TestManejo` | IATF do D0 ao D10, quem falta em cada etapa, macho recusado, data anterior, perfil criado na leitura, desfazer |
+| `TestBancoAnterior` | banco sem as tabelas de manejo é atualizado com cópia, e um backup dele ainda restaura |
+| `TestPacote` | conteúdo das planilhas e recusa de um pacote alterado |
+| `TestTelaManejo` | as telas: lançar com o bastão, próxima etapa, completar perfis, exportar |
+
 ### `test_contagem.py`: regras da contagem do rebanho (6 testes)
 | Teste | Confere |
 |---|---|
@@ -188,6 +218,10 @@ A suíte tem **191 testes** e leva cerca de 10 segundos.
 | `test_ficha_mostra_o_historico_e_anota_correcoes` | linha do tempo, fazendas por onde passou, brincos e correção |
 | `test_contagem_passando_o_bastao` | a contagem inteira pela tela: placar, cada resposta, listas, Cmd+Z, digitação, retomada após fechar, trazer os de fora, finalizar com relatório e contagens anteriores |
 | `test_finalizar_com_faltantes` | a tela sabe quantos faltam, para confirmar; os faltantes ficam gravados |
+
+### `test_revisao.py`: defeitos achados na revisão geral (36 testes)
+
+Cada teste repete um defeito listado em [REVISAO_GERAL.md](REVISAO_GERAL.md): backup e restauração, estoque, contagem e rebanho, planilhas, celular, bastão e relatórios. Todos falhavam antes da correção, menos um, que guarda uma regra que não podia mudar.
 
 ## Observações
 

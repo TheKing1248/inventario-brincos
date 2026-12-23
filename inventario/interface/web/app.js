@@ -56,7 +56,7 @@ function desenhar() {
     setTimeout(focar, 0);
   }
   document.body.dataset.pagina = estado.pagina;
-  document.body.dataset.grupo = ["identificar", "transferir", "contagem", "animais", "fazendas"].includes(estado.pagina) ? "rebanho" : "estoque";
+  document.body.dataset.grupo = estado.modo || "";
   const cor = estado.painel?.cor || tela.cor?.(conteudo.pagina) || "espera";
   document.body.dataset.cor = cor;
   tingir();
@@ -74,19 +74,21 @@ function tingir() {
   ponte().tingir?.(cor, document.body.dataset.cor === "repetido");
 }
 
-const MARCAR_COMO = { resultado: "conferencia", fazendas: "animais" };
+const MARCAR_COMO = { resultado: "conferencia", fazendas: "animais", diferencas: "celular" };
 function desenharTopo() {
   const c = estado.conexao, atual = MARCAR_COMO[estado.pagina] || estado.pagina, parado = c.estado === "desconectado" || c.estado === "erro";
-  trocar($("topo"), [atual, c, estado.pagina], () => [
-    ...estado.paginas.flatMap(([p, rotulo], i) => [i === 4 && h("hr"), h("button.item" + (p === atual ? ".on" : ""), { onclick: () => acao("app.abrir", { pagina: p }), "aria-current": p === atual ? "page" : null }, rotulo)]),
+  trocar($("topo"), [atual, c, estado.pagina, estado.modo], () => [
+    estado.modo && [h("button.item.casa", { title: "Voltar aos dois botões do início", onclick: () => acao("app.abrir", { pagina: "inicio" }) }, icone("casa", 18, 2.3), "Início"), h("hr")],
+    ...estado.paginas.map(([p, rotulo]) => h("button.item" + (p === atual ? ".on" : ""), { onclick: () => acao("app.abrir", { pagina: p }), "aria-current": p === atual ? "page" : null }, rotulo)),
     h("button.bastao" + (parado ? ".chama" : ""), { title: c.texto, onclick: (e) => parado ? acao("app.procurar_bastao") : abrirMenu(e.currentTarget, [["Procurar outro bastão", () => acao("app.procurar_bastao")], ["Desconectar o bastão", () => acao("app.desconectar_bastao")], ["Ver o que o bastão manda", () => acao("app.abrir", { pagina: "monitor" })]]) },
-      icone(c.cabo ? "cabo" : "bluetooth", 17, 2.3), h("span", { conectado: c.cabo ? "Bastão no cabo" : "Conectado", procurando: "Procurando…", conectando: "Conectando…" }[c.estado] || "Conectar bastão")),
+      icone(c.cabo ? "cabo" : "bluetooth", 17, 2.3), h("span", { conectado: c.cabo ? "Bastão no cabo" : c.bateria == null ? "Conectado" : `Conectado · ${c.bateria}%`, procurando: "Procurando…", conectando: "Conectando…" }[c.estado] || "Conectar bastão")),
     h("button.redondo" + (atual === "celular" ? ".on" : ""), { title: "Celular", "aria-label": "Celular", "aria-current": atual === "celular" ? "page" : null, onclick: () => acao("app.abrir", { pagina: "celular" }) }, icone("celular", 20, 2.2)),
     menuPrincipal = h("button.redondo", { title: "Mais opções", "aria-label": "Mais opções", onclick: abrirMais }, icone("mais", 22, 2.6))]);
 }
 function abrirMais() {
   abrirMenu(menuPrincipal, [...(tela.menu?.() || []), "-", ["Backup…", () => acao("app.abrir_backup")], ["Relatórios…", () => acao("app.abrir_relatorios")], ["Sessões anteriores", () => acao("app.abrir", { pagina: "sessoes" })], "-",
-    ["Som a cada leitura", () => acao("app.alternar_som"), { marcado: estado.som }], ["Conectar ao abrir", () => acao("app.alternar_conectar_auto"), { marcado: estado.conectar_auto }], ["Procurar bastão", () => acao("app.procurar_bastao")], "-",
+    ["Som a cada leitura", () => acao("app.alternar_som"), { marcado: estado.som }], ["Conectar ao abrir", () => acao("app.alternar_conectar_auto"), { marcado: estado.conectar_auto }], ["Procurar bastão", () => acao("app.procurar_bastao")],
+    ["Apagar as leituras do bastão…", () => acao("app.apagar_guardadas"), { perigo: true, desligado: !estado.conexao.responde }], "-",
     ["Monitor do bastão", () => acao("app.abrir", { pagina: "monitor" })], ["Modo debug", () => acao("app.alternar_debug"), { marcado: estado.debug }]]);
 }
 
@@ -178,9 +180,10 @@ addEventListener("keydown", (e) => {
     return e.preventDefault();
   }
   if (janelaAberta()) return;
-  if (comando && /^[1-8]$/.test(e.key)) {
+  if (comando && /^[0-9]$/.test(e.key)) {
     e.preventDefault();
-    return acao("app.abrir", { pagina: estado.paginas[e.key - 1][0] });
+    const pagina = e.key === "0" ? "inicio" : estado.paginas[e.key - 1]?.[0];
+    return pagina && acao("app.abrir", { pagina });
   }
   if (comando && e.key.toLowerCase() === "z" && !e.shiftKey) {
     if (digitando && e.target.value) return;        // no meio da digitação, desfaz o que foi digitado

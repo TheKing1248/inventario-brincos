@@ -17,6 +17,7 @@ from datetime import datetime
 from inventario import identificacao
 from inventario.armazenamento import integridade
 from inventario.armazenamento.esquema import aplicar_esquema
+from inventario.arquivos import mesmo_arquivo, so_para_o_dono
 from inventario.estoque import APLICADO_NO_ANIMAL, STATUS
 
 log = logging.getLogger("inventario.sql")
@@ -33,27 +34,50 @@ def agora():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+def contendo(texto):
+    """O padrão do LIKE para "contém este texto". Usar com ESCAPE '\\': % e _ digitados valem como letras."""
+    return "%" + re.sub(r"([\\%_])", r"\\\1", texto) + "%"
+
+
+def _copiar_banco(fonte, destino):
+    """Copia um banco aberto para um arquivo novo, que só o dono lê e que abre até em pasta só de leitura.
+    Se falhar no meio (disco cheio), não deixa arquivo pela metade."""
+    alvo = sqlite3.connect(destino)
+    try:
+        fonte.backup(alvo)
+        alvo.execute("PRAGMA journal_mode=DELETE")
+    except BaseException:
+        alvo.close()
+        os.remove(destino)
+        raise
+    alvo.close()
+    so_para_o_dono(destino)
+
+
 def substituir_por_backup(caminho_banco, origem):
     """Troca um banco que não abre por um backup. O banco tem de estar fechado.
 
     O backup é verificado antes; os arquivos atuais (banco, -wal, -shm e selo) não são apagados:
     vão para a pasta 'banco_com_defeito_<data>' ao lado do banco. Devolve essa pasta.
     """
+    if mesmo_arquivo(origem, caminho_banco):
+        raise RuntimeError("Esse é o próprio banco em uso. Escolha um arquivo de backup.")
     resultado = integridade.verificar_arquivo(origem)
     if resultado["estrutura"]:
         raise RuntimeError("O arquivo escolhido não é um backup válido: " + "; ".join(resultado["estrutura"]))
+    novo = caminho_banco + ".novo"              # só toma o lugar do banco depois de copiado por inteiro
+    fonte = sqlite3.connect(origem)
+    try:
+        _copiar_banco(fonte, novo)
+    finally:
+        fonte.close()
     pasta = os.path.dirname(os.path.abspath(caminho_banco))
     guardados = os.path.join(pasta, f"banco_com_defeito_{datetime.now():%Y-%m-%d_%H%M%S}")
     os.makedirs(guardados)
     for sufixo in ("", "-wal", "-shm", ".selo"):
         if os.path.exists(caminho_banco + sufixo):
             os.replace(caminho_banco + sufixo, os.path.join(guardados, os.path.basename(caminho_banco) + sufixo))
-    fonte, alvo = sqlite3.connect(origem), sqlite3.connect(caminho_banco)
-    try:
-        fonte.backup(alvo)
-    finally:
-        fonte.close()
-        alvo.close()
+    os.replace(novo, caminho_banco)
     log.warning("Banco substituído pelo backup %s; arquivos anteriores em %s", origem, guardados)
     return guardados
 
@@ -63,7 +87,10 @@ class Banco:
         self.caminho = caminho
         self.con = sqlite3.connect(caminho)
         self.con.row_factory = sqlite3.Row
-        self._guardar_copia_antes_do_rebanho()
+        # compara o que foi digitado com o que está gravado, sem ligar para espaços, traços e maiúsculas
+        self.con.create_function("normalizar", 1, identificacao.normalizar_numero, deterministic=True)
+        so_para_o_dono(caminho)
+        self._guardar_copia_antes_de_atualizar()
         # cada comando SQL executado aparece no modo debug
         self.con.set_trace_callback(lambda sql: log.isEnabledFor(logging.DEBUG) and log.debug(sql.strip()))
         log.info("Banco aberto: %s", caminho)
@@ -85,28 +112,31 @@ class Banco:
                 log.warning("Transação desfeita por erro")
             raise
         self._profundidade -= 1
-        if self._profundidade == 0:
-            self.con.commit()
+        self._gravar()
 
     def _gravar(self):
-        if self._profundidade == 0:
+        """Confirma a escrita, se não estiver dentro de transacao(). Se falhar (disco cheio), desfaz: o que
+        ficasse pendente entraria sem aviso na próxima gravação."""
+        if self._profundidade:
+            return
+        try:
             self.con.commit()
+        except BaseException:
+            self.con.rollback()
+            log.exception("A gravação falhou e foi desfeita")
+            raise
+
+    def _guardar_copia_antes_de_atualizar(self):
+        """Um banco de uma versão anterior ganha tabelas novas ao ser aberto. Antes disso, guarda uma cópia
+        dele ao lado, uma única vez: <banco>.antes-do-rebanho (veio só com o estoque) ou .antes-do-manejo."""
+        tabelas = {r[0] for r in self.con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        copia = self.caminho + (".antes-do-manejo" if "animais" in tabelas else ".antes-do-rebanho")
+        if "brincos" not in tabelas or "manejos" in tabelas or os.path.exists(copia):
+            return
+        _copiar_banco(self.con, copia)
+        log.warning("Banco da versão anterior: cópia guardada em %s antes de criar as tabelas novas", copia)
 
     # ------------------------- brincos -------------------------
-    def _guardar_copia_antes_do_rebanho(self):
-        """Um banco da versão 1 (só estoque) ganha as tabelas do Rebanho ao ser aberto pela versão 2.
-        Antes disso, guarda uma cópia dele ao lado, uma única vez: <banco>.antes-do-rebanho."""
-        tabelas = {r[0] for r in self.con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        copia = self.caminho + ".antes-do-rebanho"
-        if "brincos" not in tabelas or "animais" in tabelas or os.path.exists(copia):
-            return
-        alvo = sqlite3.connect(copia)
-        try:
-            self.con.backup(alvo)
-        finally:
-            alvo.close()
-        log.warning("Banco da versão anterior: cópia guardada em %s antes de criar as tabelas do Rebanho", copia)
-
     def brinco(self, tag):
         return self.con.execute("SELECT * FROM brincos WHERE tag=?", (tag,)).fetchone()
 
@@ -123,12 +153,12 @@ class Banco:
             if dados["status"] not in STATUS:
                 raise ValueError(f"situação inválida: {dados['status']!r}")
             if not pelo_rebanho:
-                if existente is not None and existente["status"] == APLICADO_NO_ANIMAL:
-                    del dados["status"]
-                elif dados["status"] == APLICADO_NO_ANIMAL:
+                if APLICADO_NO_ANIMAL in (dados["status"], existente["status"] if existente else None):
                     del dados["status"]
         if existente:
             if dados:
+                mudou = dados.get("status", existente["status"]) != existente["status"]
+                dados["situacao_em"] = agora() if mudou else existente["situacao_em"] or existente["atualizado_em"]
                 sets = ", ".join(f"{k}=?" for k in dados)
                 self.con.execute(f"UPDATE brincos SET {sets}, atualizado_em=? WHERE tag=?",
                                  (*dados.values(), agora(), tag))
@@ -144,6 +174,9 @@ class Banco:
         self._gravar()
 
     def excluir_brinco(self, tag):
+        b = self.brinco(tag)
+        if b is not None and b["status"] == APLICADO_NO_ANIMAL:
+            raise ValueError("o brinco está num animal do rebanho e não pode ser excluído")
         self.con.execute("DELETE FROM brincos WHERE tag=?", (tag,))
         self._gravar()
 
@@ -159,14 +192,16 @@ class Banco:
 
     def listar_brincos(self, busca="", tipo=""):
         """Brincos que contêm o texto buscado; tipo='' traz os dois tipos."""
-        busca = f"%{busca.strip().replace(' ', '')}%"
+        texto = contendo(busca.strip())             # "Lote 1" como está escrito
+        numero = contendo(busca.replace(" ", ""))   # "901 0250…" sem o espaço da tela
         return self.con.execute(
             """SELECT b.*, (SELECT MAX(lido_em) FROM leituras l WHERE l.tag=b.tag) AS ultima_leitura
                FROM brincos b
-               WHERE (b.tag LIKE ? OR REPLACE(b.numero_visual,' ','') LIKE ? OR b.descricao LIKE ?
-                      OR b.lote LIKE ? OR b.local LIKE ? OR b.cor LIKE ?)
+               WHERE (b.tag LIKE ? ESCAPE '\\' OR REPLACE(b.numero_visual,' ','') LIKE ? ESCAPE '\\'
+                      OR b.descricao LIKE ? ESCAPE '\\' OR b.lote LIKE ? ESCAPE '\\' OR b.local LIKE ? ESCAPE '\\'
+                      OR b.cor LIKE ? ESCAPE '\\')
                      AND (?='' OR b.tipo=?)
-               ORDER BY b.tipo, b.cor, b.tag""", (busca,) * 6 + (tipo, tipo)).fetchall()
+               ORDER BY b.tipo, b.cor, b.tag""", (numero, numero, texto, texto, texto, texto, tipo, tipo)).fetchall()
 
     def lotes_e_locais(self):
         lotes = [r[0] for r in self.con.execute(
@@ -223,6 +258,15 @@ class Banco:
             (sessao_id, tag, tipo_chip, agora(), bruto, int(repetida), resultado))
         self._gravar()
 
+    def inserir_temperatura(self, tag, temperatura):
+        self.con.execute("INSERT INTO temperaturas (tag, temperatura, lido_em) VALUES (?,?,?)",
+                         (tag, temperatura, agora()))
+        self._gravar()
+
+    def ultima_temperatura(self, tag):
+        return self.con.execute("SELECT temperatura, lido_em FROM temperaturas WHERE tag=? ORDER BY id DESC LIMIT 1",
+                                (tag,)).fetchone()
+
     def ultima_leitura_id(self, sessao_id, tag):
         linha = self.con.execute("SELECT MAX(id) FROM leituras WHERE sessao_id=? AND tag=?",
                                  (sessao_id, tag)).fetchone()
@@ -242,7 +286,10 @@ class Banco:
             elif anterior is None:
                 self.con.execute("DELETE FROM brincos WHERE tag=?", (tag,))
             else:
-                colunas = [c for c in anterior if c not in ("id", "tag")]
+                fora = {"id", "tag"}
+                if anterior["status"] == APLICADO_NO_ANIMAL:    # o animal foi apagado nesse meio-tempo
+                    fora.add("status")
+                colunas = [c for c in anterior if c not in fora]
                 self.con.execute(f"UPDATE brincos SET {', '.join(c + '=?' for c in colunas)} WHERE tag=?",
                                  (*(anterior[c] for c in colunas), tag))
 
@@ -252,7 +299,7 @@ class Banco:
             """SELECT l.tag, MIN(l.lido_em) AS primeira, MAX(l.lido_em) AS ultima, COUNT(*) AS vezes,
                       MAX(l.tipo_chip) AS tipo_chip,
                       (SELECT x.resultado FROM leituras x WHERE x.sessao_id=l.sessao_id AND x.tag=l.tag
-                       ORDER BY x.id LIMIT 1) AS resultado,
+                       ORDER BY x.resultado='ja_lido', x.id DESC LIMIT 1) AS resultado,
                       b.numero_visual, b.descricao, b.lote, b.local, b.status, b.id AS cadastrado
                FROM leituras l LEFT JOIN brincos b ON b.tag=l.tag
                WHERE l.sessao_id=?
@@ -314,11 +361,7 @@ class Banco:
         while os.path.exists(destino):          # dois backups no mesmo segundo
             destino, n = f"{base}_{n}.db", n + 1
         log.info("Backup do banco para %s", destino)
-        alvo = sqlite3.connect(destino)
-        try:
-            self.con.backup(alvo)
-        finally:
-            alvo.close()
+        _copiar_banco(self.con, destino)
         resultado = integridade.verificar_arquivo(destino)
         if resultado["estrutura"]:
             os.remove(destino)
@@ -349,7 +392,7 @@ class Banco:
         """Substitui todo o conteúdo do banco pelo de um backup, que é verificado antes."""
         resultado = integridade.verificar_arquivo(origem)
         if resultado["estrutura"]:
-            raise RuntimeError("O arquivo escolhido está corrompido: " + "; ".join(resultado["estrutura"]))
+            raise RuntimeError("O arquivo escolhido não serve: " + "; ".join(resultado["estrutura"]))
         log.warning("Restaurando o banco a partir de %s", origem)
         self.con.commit()
         fonte = sqlite3.connect(origem)

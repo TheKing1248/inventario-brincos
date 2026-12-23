@@ -6,6 +6,12 @@ característica FFE1, que notifica uma linha de texto por leitura:
     UFDXB    901 025000195597*BBC5\\r
      ^tipo   ^país ^número do animal ^código de verificação
 
+Chip que mede temperatura manda também o valor, antes do "*": "UFDXB    900 000000000000 35.0*CCCC".
+
+O bastão também responde a pedidos binários (hora, bateria, versão), na mesma característica: ver
+docs/DATA_E_HORA_DO_BASTAO.md. O que apaga as leituras guardadas (0x42) só pode sair depois da
+confirmação do usuário. O que muda a configuração (0x23) não existe aqui de propósito.
+
 O código de verificação é um CRC-16 da linha até o "*", inclusive. Ele denuncia a leitura que se
 corrompeu no caminho entre o bastão e o computador (ver docs/PROTOCOLO_DO_BASTAO.md).
 
@@ -19,18 +25,52 @@ log = logging.getLogger("inventario.bastao")
 
 UUID_SERVICO = "0000ffe0-0000-1000-8000-00805f9b34fb"
 UUID_DADOS = "0000ffe1-0000-1000-8000-00805f9b34fb"
+NOME_CONHECIDO = "RFID_UART"        # o único aparelho em que os pedidos foram conferidos
 NOMES_BASTAO = ("rfid", "uart", "eid", "fdx", "hdx", "reader", "stick", "allflex",
                 "tru", "xrs", "gallagher", "agrident", "datamars")
 
 # 15 dígitos: 3 do país/fabricante + 12 do animal, com ou sem separador.
-_PADRAO_15 = re.compile(r"(?<!\d)(\d{3})[ \-_.:]?(\d{12})(?!\d)")
+_PADRAO_15 = re.compile(r"(?<!\d)(\d{3})[ \-_.:]?(\d{12})(?!\d)", re.ASCII)
 # Alguns leitores mandam o país com 4 dígitos (0982 000123456789).
-_PADRAO_16 = re.compile(r"(?<!\d)0(\d{3})[ \-_.:]?(\d{12})(?!\d)")
+_PADRAO_16 = re.compile(r"(?<!\d)0(\d{3})[ \-_.:]?(\d{12})(?!\d)", re.ASCII)
 _PADRAO_TIPO = re.compile(r"(FDX-?B|FDX-?A|HDX|EM4\d+)", re.I)
 # Começo das linhas do bastão testado, que sempre manda o código: sem ele, a linha chegou cortada.
 _PADRAO_COM_CODIGO = re.compile(r"U(FDX|HDX)")
 _PADRAO_CODIGO = re.compile(r"[0-9A-Fa-f]{4}")
+_PADRAO_TEMPERATURA = re.compile(r"\d{12} +(-?\d{1,2}\.\d+) *(?:\*|$)", re.ASCII)
 _FIM_DE_LINHA = re.compile(r"[\r\n]+")
+
+
+PEDIR_HORA, PEDIR_VERSAO, PEDIR_BATERIA = 0x20, 0x22, 0x25
+CONTAR_GUARDADAS, APAGAR_GUARDADAS = 0x40, 0x42
+
+
+def _conferencia(corpo):
+    return -sum(corpo) & 0xFF
+
+
+def montar_pedido(comando, dados=b""):
+    corpo = bytes([0x0A, 0xFF, len(dados) + 2, comando]) + bytes(dados)
+    return corpo + bytes([_conferencia(corpo)])
+
+
+def pedido_da_hora(quando):
+    """Acerta o relógio do bastão: ano com dois dígitos, mês, dia, hora, minuto e segundo."""
+    return montar_pedido(PEDIR_HORA, [quando.year % 100, quando.month, quando.day,
+                                      quando.hour, quando.minute, quando.second])
+
+
+def dados_da_resposta(pacote):
+    """Os dados de uma resposta do bastão (0B 00 tamanho dados conferência), ou None se não for uma.
+
+    A resposta não diz a qual pedido pertence: quem pede espera uma de cada vez."""
+    pacote = bytes(pacote)
+    if len(pacote) < 5 or pacote[:2] != b"\x0b\x00" or pacote[2] != len(pacote) - 3:
+        return None
+    return pacote[3:-1] if pacote[-1] == _conferencia(pacote[:-1]) else None
+
+
+LINHA_MAXIMA = 512      # caracteres; a do bastão tem cerca de 30
 
 
 class MontadorDeLinhas:
@@ -42,6 +82,9 @@ class MontadorDeLinhas:
     def receber(self, dados):
         """Devolve as linhas que se completaram com estes bytes. O que sobrar fica em `resto`."""
         *linhas, self.resto = _FIM_DE_LINHA.split(self.resto + bytes(dados).decode("latin-1"))
+        if len(self.resto) > LINHA_MAXIMA:      # não é um bastão, ou ele parou de mandar fim de linha
+            log.warning("Descartados %d bytes sem fim de linha", len(self.resto))
+            self.resto = ""
         return [l.strip() for l in linhas if l.strip()]
 
     def descarregar(self):
@@ -116,6 +159,12 @@ def extrair_tipo(texto):
     return m.group(1).upper().replace("-", "") if m else ""
 
 
+def extrair_temperatura(texto):
+    """A temperatura que veio na leitura, em °C, ou None."""
+    m = _PADRAO_TEMPERATURA.search(texto)
+    return float(m.group(1)) if m else None
+
+
 def formatar_tag(tag):
     """982000123456789 -> '982 000123456789'"""
     return f"{tag[:3]} {tag[3:]}" if tag and len(tag) == 15 else (tag or "")
@@ -124,3 +173,8 @@ def formatar_tag(tag):
 def parece_bastao(nome, servicos):
     nome = (nome or "").lower()
     return UUID_SERVICO in [s.lower() for s in servicos or []] or any(n in nome for n in NOMES_BASTAO)
+
+
+def conecta_sozinho(nome):
+    """Só o bastão conhecido dispensa a pergunta: "iPhone de Heidi" também parece um bastão ("eid")."""
+    return (nome or "").strip() == NOME_CONHECIDO

@@ -32,6 +32,12 @@ def tabela(colunas, linhas):
                        for id_, v, tom in linhas]}
 
 
+def opcoes_de_animal(a):
+    """Um animal, para a lista de escolha entre os que têm o mesmo número."""
+    return {"animal_id": a["id"], "texto": R.resumo(a).partition(" · ")[2],
+            "detalhe": " · ".join(p for p in (a["categoria"], a["lote"] and f"lote {a['lote']}", a["fazenda"]) if p)}
+
+
 def opcoes_de_fazenda(db):
     """[{id, nome}] em ordem, para as listas de escolha."""
     return [{"id": f["id"], "nome": f["nome"]} for f in R.listar_fazendas(db)]

@@ -145,11 +145,11 @@ class TestInterface(ComPrograma):
             self.pedir("app.abrir", pagina=pagina)
             self.assertEqual(self.tela()["pagina"], pagina)
         self.pedir("app.abrir", pagina="animais")
-        self.assertEqual(app.config["pagina"], "animais")
-        self.assertEqual(app._pagina_inicial(), "animais")
-        app.config.pop("pagina")                    # configuração vinda da versão 2.1.0
-        app.config["modulo"] = "rebanho"
-        self.assertEqual(app._pagina_inicial(), "identificar")
+        self.assertEqual(app.config["pagina_gado"], "animais")
+        self.pedir("app.abrir", pagina="inicio")
+        self.assertEqual((self.tela()["modo"], self.tela()["paginas"]), (None, []))
+        self.pedir("app.escolher_modo", modo="gado")
+        self.assertEqual((self.tela()["modo"], self.tela()["pagina"]), ("gado", "animais"))
 
     def test_a_tela_so_chama_o_que_e_acao(self):
         for nome in ("app.sair", "app.banco_trocado", "pagina.db", "pagina.banco_trocado", "app.nada", "outro.x"):
@@ -482,6 +482,7 @@ class TestInterface(ComPrograma):
         self.app.fila.put(("dispositivos", dois))
         self.app.processar_fila()
         self.assertEqual(self.janela()["tipo"], "bastao")
+        self.assertEqual(self.tela()["conexao"]["estado"], "desconectado", "a busca acabou: não pode seguir em Procurando")
         self.na_janela("conectar", posicao=1)
         self.assertEqual(self.app.config["endereco"], "B")
         self.app.fila.put(("dispositivos", [dois[0], ("C", "Fone", -40, False)]))

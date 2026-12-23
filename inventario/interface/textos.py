@@ -2,7 +2,9 @@
 
 from inventario import contagem as C
 from inventario import estoque as E
+from inventario import idade
 from inventario import identificacao as ID
+from inventario import manejo as M
 
 # cores do painel
 ESPERA = "espera"           # nada lido ainda: o tom escuro da própria página
@@ -43,6 +45,18 @@ CONTAGEM = {
     C.JA_CONTADO: (REPETIDO, "repetido", "Já contado"),
 }
 
+# resultado da leitura num manejo: (cor, som, detalhe). A frase é o próprio manejo ("IATF D8", "Vacina Aftosa")
+MANEJO = {
+    M.FEITO: (OK, "ok", ""),
+    M.PERFIL_NOVO: (OK, "novo", "Animal novo, perfil criado"),
+    M.FORA_DO_D0: (REPETIDO, "novo", "Gravado, mas não passou no D0"),
+    M.JA_FEITO: (REPETIDO, "repetido", "Já passou, nada mudou"),
+}
+
+PERGUNTAS = {M.PESAGEM: "Qual o peso?", M.DIAGNOSTICO: "Prenha ou vazia?", M.PARTO: "Qual a cria?", M.ESCORE: "Qual o escore?",
+             M.TONUS: "Qual o tônus?", M.OVARIOS: "Como estão os ovários?", M.MUCO: "Muco e marca de bastão?",
+             M.GENETICA: "Qual o resultado?", M.ORDENHA: "Quanto deu a ordenha?"}
+
 SITUACOES = {"ativo": "Em estoque", "aplicado": "Num animal", "removido": "Removido", "vendido": "Vendido",
              "morto": "Morto", "perdido": "Perdido"}
 
@@ -66,6 +80,27 @@ def partes_do_animal(a):
     if a["marca_fogo"]:
         return {"prefixo": "Marca de fogo", "numero": a["marca_fogo"], "cor_brinco": ""}
     return partes(a["chip"])
+
+
+def quem_e(a):
+    """O que mais ajuda a reconhecer o animal, além do que já está grande na tela: "Vaca · 4 anos · marca 77 · lote Dez"."""
+    marca = f"marca {a['marca_fogo']}" if a["marca_fogo"] and a["visual"] else ""
+    return "  ·  ".join(p for p in (a["categoria"], idade.por_extenso(a["nascimento"]), marca, a["lote"] and f"lote {a['lote']}") if p)
+
+
+def temperatura(graus):
+    return f"{graus:.1f} °C".replace(".", ",")
+
+
+def resultado_de_apagar(situacao, restam):
+    """(frase, cor) do que aconteceu com as leituras guardadas no bastão."""
+    if situacao == "sem_resposta":
+        return "O bastão não respondeu, e nada foi apagado. Desconecte, conecte de novo e tente outra vez.", ERRO
+    if situacao == "sem_confirmacao":
+        return "O bastão não confirmou. Veja na tela dele quantas leituras restam.", ERRO
+    if restam:
+        return f"O bastão ainda tem {plural(restam, 'leitura guardada', 'leituras guardadas')}.", ERRO
+    return "As leituras do bastão foram apagadas.", OK
 
 
 def plural(n, um, varios):

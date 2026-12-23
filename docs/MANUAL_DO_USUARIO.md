@@ -6,7 +6,7 @@ Dê dois cliques em **`Iniciar Inventário.command`**. Uma janela do Terminal se
 
 > **Por que pelo Terminal?** No macOS, só programas com permissão de Bluetooth podem falar com o bastão. Essa permissão é dada ao app Terminal, não ao Python. Por isso o atalho abre o programa por ele. Não feche a janela do Terminal enquanto usa o programa.
 
-Por um instante a tela mostra o carregamento: ela confere o selo do banco, abre o banco e verifica a integridade. Se estiver tudo certo, o programa abre direto na última página usada, sem perguntar nada.
+Por um instante a tela mostra o carregamento: ela confere o selo do banco, abre o banco e verifica a integridade. Se estiver tudo certo, aparecem os dois botões da tela inicial, sem perguntar nada.
 
 ### Se o programa tinha fechado sozinho
 
@@ -23,18 +23,29 @@ A tela de abertura também para se o banco estiver com defeito, e oferece **Rest
 
 ## 2. A tela
 
+![Tela inicial](imagens/inicio.png)
+
+O programa abre com dois botões:
+
+- **Estoque de brincos:** os brincos que ainda não estão no gado.
+- **Manejo com gado:** os animais que já têm brinco.
+
+O modo abre na última tela usada nele. Se um manejo, uma contagem ou uma sessão ficou aberta, o botão avisa e leva direto para ela. **Início**, no alto à esquerda, volta aos dois botões (Cmd+0). Ler um brinco na tela inicial só mostra a ficha dele.
+
+No alto fica o **menu** do modo, com uma palavra para cada tarefa. O teclado também serve: **Cmd+1** em diante, na ordem do menu.
+
+| | Estoque de brincos | Manejo com gado |
+|---|---|---|
+| Cmd+1 | **Entrada** | **Contagem** |
+| Cmd+2 | **Saída** | **Manejo** |
+| Cmd+3 | **Conferência** | **Trocar brinco** |
+| Cmd+4 | **Brincos** | **Animais** |
+| Cmd+5 | | **Identificar** |
+| Cmd+6 | | **Transferir** |
+
 ![Tela de Entrada](imagens/entrada.png)
 
-No alto fica o **menu**, com uma palavra para cada tarefa. O teclado também serve: **Cmd+1** a **Cmd+8**, na ordem do menu.
-
-| Estoque de brincos | Rebanho |
-|---|---|
-| **Entrada** (Cmd+1) | **Identificar** (Cmd+5) |
-| **Saída** (Cmd+2) | **Transferir** (Cmd+6) |
-| **Conferência** (Cmd+3) | **Contagem** (Cmd+7) |
-| **Brincos** (Cmd+4) | **Animais** (Cmd+8) |
-
-As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md). O restante deste manual trata do estoque.
+As telas do gado têm o seu próprio guia: [REBANHO.md](REBANHO.md), e [MANEJO.md](MANEJO.md) para os manejos. O restante deste manual trata do estoque.
 
 **A leitura do bastão vai para a tela que está aberta.** Em Entrada, o brinco entra; em Saída, ele sai; em Brincos, o programa só mostra o brinco e não muda nada.
 
@@ -43,6 +54,14 @@ As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md). O restan
 ### O bastão
 
 No alto, à direita, aparece se o bastão está conectado. O programa conecta sozinho ao último bastão usado e tenta de novo se ele desligar. Sem conexão, aparece ali o botão **Conectar bastão**. Com o bastão conectado, clique nele para trocar de bastão ou desconectar.
+
+**Hora e bateria:** ao conectar por Bluetooth, o programa acerta sozinho a data e a hora do bastão pelas do computador e mostra a bateria ao lado de **Conectado**. Pelo cabo, ele só recebe as leituras.
+
+**Apagar as leituras guardadas no bastão:** o bastão guarda na memória dele o que foi lido. Para esvaziá-la, conecte por Bluetooth e escolha **•••**, **Apagar as leituras do bastão…**. O aviso mostra quantas leituras serão apagadas. **Não dá para desfazer:** o que ainda não foi copiado se perde. O que já está no programa continua.
+
+![Aviso antes de apagar as leituras do bastão](imagens/apagar_guardadas.png)
+
+**Temperatura:** se o chip do brinco mandar a temperatura, ela aparece na tela junto da leitura e fica guardada. Na ficha do animal, em **Brincos**, aparece a última. Ela não substitui o termômetro: ainda não foi comparada com um.
 
 **Pelo cabo USB:** ligue o bastão ao Mac com um cabo que passe dados (alguns só carregam). Não há nada para escolher: no alto aparece **Bastão no cabo**. Se tirar o cabo, o programa segue pelo Bluetooth.
 
@@ -54,7 +73,9 @@ O **ícone do celular**, no alto à direita, abre a troca com o aplicativo Andro
 
 **Sincronizar** faz tudo por Bluetooth, sem arquivo. No celular, toque em **••• → Sincronizar por Bluetooth**. Confira se os 4 números são os mesmos nas duas telas, clique em **É este** e toque em **Permitir** no celular. O programa traz o que foi feito no campo e depois leva o rebanho atualizado. Verde: os dois lados conferiram e gravaram. Amarelo com "Entrou, mas o rebanho não foi": a conexão caiu no meio; sincronize de novo, que nada se repete. O bastão pode continuar conectado.
 
-**Por arquivo:** **Levar arquivo** grava o arquivo para o celular, com os animais e os brincos, e **Trazer arquivo** recebe as entradas, saídas, conferências e contagens feitas no campo. Se um brinco mudou aqui depois da leitura no campo, vale o que está aqui: a tela fica amarela e diz quantas leituras não mudaram nada. O programa confere o arquivo inteiro antes de usar. Se ele se corrompeu no caminho, a tela fica vermelha e nada muda: envie de novo. Ver [INTEGRACAO_COM_O_CELULAR.md](INTEGRACAO_COM_O_CELULAR.md).
+**Por arquivo:** **Levar arquivo** grava o arquivo para o celular, com os animais e os brincos, e **Trazer arquivo** recebe as entradas, saídas, conferências e contagens feitas no campo. O programa confere o arquivo inteiro antes de usar. Se ele se corrompeu no caminho, a tela fica vermelha e nada muda: envie de novo. Ver [INTEGRACAO_COM_O_CELULAR.md](INTEGRACAO_COM_O_CELULAR.md).
+
+**Escolher o que manter:** se a mesma informação mudou no celular e no computador, a tela fica amarela. Clique em **Escolher o que manter**. Aparece uma diferença por vez: o brinco ou o animal, o valor e a data de cada lado. Clique no que deve ficar. **Escolher depois** passa para a próxima; até a escolha, vale o que está no computador, e a tela **Celular** continua mostrando quantas faltam. No fim, sincronize de novo, ou leve o arquivo, para o celular ficar igual.
 
 ### O botão •••
 

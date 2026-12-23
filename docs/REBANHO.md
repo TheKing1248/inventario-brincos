@@ -30,6 +30,7 @@ Tudo o que acontece com o animal vira um **evento com data** (tabela `eventos_an
 | Identificação | ao identificar o animal (traz os brincos e a marca de fogo) |
 | Transferência | ao levar o animal para outra fazenda, ou outro pasto |
 | Correção da ficha | ao alterar um dado da ficha; o texto diz o que era e o que ficou |
+| Manejo | ao passar o animal num manejo (IATF, remédio, vacina, cura); ver [MANEJO.md](MANEJO.md) |
 | Contagem | ao ler o animal numa contagem do rebanho; fica o registro de que ele foi visto naquele dia, naquela fazenda |
 
 Mudar o animal de fazenda **não troca um campo**: cria uma transferência. A coluna `animais.fazenda_id` guarda só "onde está agora", e a verificação de integridade confere se ela bate com o último movimento do histórico.
@@ -52,6 +53,9 @@ Feita para o curral: letras grandes, só bastão e teclado.
 - **Dados que se repetem:** fazenda, pasto, lote, nascimento, sexo, raça, categoria e origem são preenchidos uma vez (só a fazenda é obrigatória) e valem para todos os próximos animais, mesmo depois de reabrir o programa. O que está valendo aparece no botão de baixo; clique nele para mudar.
 - **Brinco fora do estoque:** se o brinco não está cadastrado, ele é cadastrado na hora e a tela avisa.
 - **Brinco que não pode ser usado:** um brinco que consta como vendido, perdido, etc. é recusado, com o motivo.
+- **Animal que só tem o chip** (perfil criado num manejo): o número e a marca digitados completam o mesmo animal, sem criar outro.
+- **Marca de fogo repetida:** é recusada. O número de fogo aponta para um animal só.
+- **Nascimento ou idade:** aceita `15/03/2025`, `03/2025`, `2025`, `8 meses` ou `2 anos`. A idade vira o mês de nascimento.
 - **Brinco que já está num animal:** a tela avisa em qual animal e não cria outro.
 - **Apagar:** `Cmd+Z` apaga o último animal gravado; para apagar outro, clique nele e em **Apagar este animal**. Os brincos voltam ao que eram. Só vale para animais gravados agora e que ainda não têm outros eventos.
 
@@ -81,7 +85,7 @@ Serve para contar o gado, por exemplo no balanço de fim de ano. É a conferênc
 3. **Passe o bastão nos animais.** Não é preciso tocar no computador. Sem bastão, digite o chip, o número do brinco ou a marca de fogo e dê Enter.
 4. Clique em **Finalizar**. Se ainda faltar animal, o programa pede confirmação.
 
-O placar, à direita, mostra os contados e os esperados. Cada leitura responde com uma cor e um som:
+O placar, à direita, mostra os contados e os esperados. O número do animal lido aparece bem grande, com a categoria, a idade, a marca e o lote embaixo. Cada leitura responde com uma cor e um som:
 
 | Resposta | Significado |
 |---|---|
@@ -94,6 +98,7 @@ O placar, à direita, mostra os contados e os esperados. Cada leitura responde c
 Os três botões de baixo mudam a cada leitura e abrem as listas: **Contados**, **Faltando** e **De fora**.
 
 - **Trazer os de fora para cá** (na lista **De fora**): os animais lidos que constavam em outra fazenda ou outro lote passam a constar aqui. Os de outra fazenda são transferidos, com registro no histórico, e passam a valer como contados.
+- **Trocar brinco:** troca o brinco de um animal sem fechar a contagem. **Voltar à contagem** continua de onde parou.
 - **Apagar:** `Cmd+Z` apaga a última leitura; para apagar outra, clique nela.
 - **Observações:** podem ser alteradas durante a contagem, em **••• → Observações…**. Fazenda, lote, nome e responsável ficam travados até finalizar.
 - **Se o programa fechar no meio:** cada leitura já está gravada. Ao voltar à tela, a contagem continua de onde parou. Só pode haver uma contagem em andamento.
@@ -102,9 +107,21 @@ Os três botões de baixo mudam a cada leitura e abrem as listas: **Contados**, 
 
 Só entram na conta dos esperados os animais que já foram identificados no módulo Rebanho. Um animal que nunca foi cadastrado aparece como "chip sem animal".
 
+### Trocar brinco
+
+![Trocar brinco](imagens/trocar.png)
+
+Para o brinco perdido ou estragado, fora de um manejo.
+
+1. Ache o animal: digite a **marca de fogo** ou o **número do brinco**, ou passe o bastão se o brinco ainda lê.
+2. Escolha **Perdido** ou **Estragado**.
+3. Passe o bastão no brinco novo. Se ele não tem chip, digite o número e a cor.
+
+O perfil e o histórico continuam os mesmos, e a troca fica no histórico e na lista a lançar no Fertili. **Desfazer** traz o brinco antigo de volta.
+
 ### Animais
 
-A lista do rebanho, com busca (chip, número, marca de fogo, raça, lote, pasto) e filtro por fazenda. Um clique abre a ficha. Dá para marcar vários animais e transferi-los de uma vez e exportar a lista para planilha.
+A lista do rebanho, com busca (chip, número, marca de fogo, raça, lote, pasto) e filtro por fazenda. Um clique abre a ficha. Dá para marcar vários animais e transferi-los, ou completar categoria, sexo, idade e raça de todos de uma vez, e exportar a lista para planilha.
 
 Com esta tela ou a de Fazendas aberta, ler um chip abre a ficha do animal.
 
@@ -114,7 +131,10 @@ Fica em **••• → Fazendas**, na tela Animais. Cadastro das fazendas (nome
 
 ### Ficha do animal
 
-À esquerda, os dados, que podem ser corrigidos. À direita, três abas: **Linha do tempo**, **Fazendas por onde passou** e **Brincos**.
+À esquerda, os dados, que podem ser corrigidos. À direita, quatro abas: **Linha do tempo**, **Manejos**, **Fazendas por onde passou** e **Brincos**.
+
+- **Pai, mãe, registro e mais:** abre peso ao nascer, desmame, número de partos, chifre, pai, mãe, RGN, RGD, categoria de registro e SISBOV. São dados de escritório: ficam só no computador e não vão para o celular.
+- **Dar baixa…:** morte, venda ou desaparecimento, com data e motivo. O animal sai do rebanho e das contagens, e o histórico continua. **Voltar ao rebanho** desfaz.
 
 ## 4. O que muda no módulo Estoque
 
@@ -158,8 +178,6 @@ Planejado para as próximas fases:
 
 | Fase | O que entra |
 |---|---|
-| 2 | manejos em lote (vacina, medicamento, pesagem, observação), conexão com a balança, lista de produtos, conferência de manejo |
-| 3 | baixa de animais (venda, morte), troca de brinco perdido, relatórios do rebanho por fazenda, importação de planilha |
-| 4 | reprodução: mãe, pai, cobertura, parto |
-
-Hoje não há como dar baixa num animal nem trocar o brinco dele pela tela.
+| 2 | conexão com a balança (a pesagem digitada já existe: [MANEJO.md](MANEJO.md)) |
+| 3 | relatórios do rebanho por fazenda, importação de planilha |
+| 4 | ligar a cria à mãe pelo perfil; hoje o parto guarda o número da cria como texto |

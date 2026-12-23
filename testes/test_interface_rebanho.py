@@ -29,7 +29,7 @@ class TestInterfaceRebanho(ComPrograma):
         return self.app.painel
 
     def test_a_pagina_aberta_decide_o_destino_do_bastao(self):
-        self.assertEqual(self.app.config["pagina"], "identificar")
+        self.assertEqual(self.app.config["pagina_gado"], "identificar")
         self.bastao(CHIP)
         self.assertEqual(self.db.contagens()[1], 0, "no Rebanho, a leitura não vira leitura de estoque")
         self.assertEqual(self.pagina()["chip"], "901 025000000001")
@@ -94,7 +94,7 @@ class TestInterfaceRebanho(ComPrograma):
         self.assertIn("15 dígitos", self.painel["frase"])
         self.assertFalse(self.pedir("pagina.gravar", numero="1-2!"))
         self.assertIn("inválido", self.painel["frase"])
-        self.pedir("pagina.gravar", chip=CHIP)
+        self.pedir("pagina.gravar", chip=CHIP, marca="9")
         self.bastao(CHIP)                                       # o mesmo chip de novo
         self.assertEqual((self.painel["cor"], self.painel["frase"]), (textos.REPETIDO, "Já está no animal nº 1"))
         self.assertEqual(self.pagina()["chip"], "")
@@ -171,7 +171,7 @@ class TestInterfaceRebanho(ComPrograma):
         self.assertEqual((d["andando"], d["contados"], d["esperados"]), (True, 0, 2))
 
         self.assertEqual(self.bastao("901025000000011"), "Contado")
-        self.assertEqual(self.painel["detalhe"], "Falta 1")
+        self.assertEqual(self.painel["detalhe"], "lote L1  ·  Falta 1")
         self.bastao("901025000000011")
         self.assertEqual(self.painel["cor"], textos.REPETIDO)
         self.assertEqual(self.bastao("901025000000013"), "De outro lote")
