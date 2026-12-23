@@ -12,11 +12,13 @@ Programa para Mac que faz o inventário de brincos de identificação de gado. E
 
 ![As cores de cada resultado](docs/imagens/cores.png)
 
-O menu no alto leva direto a cada tarefa, em dois grupos:
+O programa abre com **dois botões**, um para cada modo, e o menu mostra só as tarefas do modo escolhido:
 
-- **Estoque de brincos:** entrada, saída e conferência dos brincos, e a lista de todos eles.
-- **Rebanho:** os animais. Cada brinco aplicado representa um animal, com chip, brinco numerado e marca de fogo, a fazenda onde está, as fazendas por onde passou e todo o histórico. Identificar o animal já dá saída no brinco. Tem também a **contagem do rebanho** para o balanço: escolhe-se a fazenda e o lote e passa-se o bastão. Ver [docs/REBANHO.md](docs/REBANHO.md).
-- **Manejo:** IATF com a data de cada etapa (D0, D8, D10), remédio, vacina, cura, pesagem, diagnóstico de gestação e qualquer outro. Escolhe-se uma lista (por exemplo, "Compra de gado": lote, vacinas e brinco de mosca) ou um manejo só e passa-se o bastão: cada animal recebe tudo de uma vez. A lista pode mudar no meio, e o brinco perdido ou estragado é trocado sem perder o histórico. Tudo fica no perfil do animal, junto com categoria, sexo e idade. Ver [docs/MANEJO.md](docs/MANEJO.md).
+![Tela inicial](docs/imagens/inicio.png)
+
+- **Estoque de brincos:** os brincos que ainda não estão no gado. Entrada, saída, conferência e a lista de todos eles.
+- **Manejo com gado:** os animais que já têm brinco. Contagem, manejo, troca de brinco, a lista e a ficha de cada um. Cada brinco aplicado representa um animal, com chip, brinco numerado e marca de fogo, a fazenda onde está, as fazendas por onde passou e todo o histórico. Identificar o animal já dá saída no brinco. Tem também a **contagem do rebanho** para o balanço: escolhe-se a fazenda e o lote e passa-se o bastão. Ver [docs/REBANHO.md](docs/REBANHO.md).
+- **Manejo:** IATF com a data de cada etapa (D0, D8, D10), remédio, vacina, cura, pesagem, diagnóstico de gestação, parto, monta natural, escore corporal, tônus, ovários, muco, genética, ordenha, cio, aborto, castração, desmame e qualquer outro. São os tipos de informação que o Fertili 360 guarda de cada animal. Escolhe-se uma lista (por exemplo, "Compra de gado": lote, vacinas e brinco de mosca) ou um manejo só e passa-se o bastão: cada animal recebe tudo de uma vez. A lista pode mudar no meio, e o brinco perdido ou estragado é trocado sem perder o histórico. Tudo fica no perfil do animal, junto com categoria, sexo e idade. Ver [docs/MANEJO.md](docs/MANEJO.md).
 - **Celular no campo:** o aplicativo Android faz as mesmas tarefas no curral. O estoque e o rebanho vão para ele, e o que foi feito no campo volta para cá, onde este banco decide o que entra. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).
 
 O uso é pensado para o curral: você escolhe a tarefa e vai lendo os brincos em sequência, **sem confirmar nada no computador**. Cada resultado tem uma cor e um som.
@@ -48,13 +50,14 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 
 - Conexão automática com o bastão, por **Bluetooth ou cabo USB**, e reconexão sozinha se ele desligar. Pelo cabo, é só ligar.
 - **Conferência do código verificador** de cada leitura: um número que se corrompeu no caminho é recusado, com aviso para passar o bastão de novo.
-- Abre direto na última tela usada; só pergunta algo se o programa caiu no meio de uma sessão ou se o banco tem problema.
+- Abre nos dois botões, e cada modo volta para a última tela usada nele, ou para o trabalho que ficou aberto; só pergunta algo se o programa caiu no meio de uma sessão ou se o banco tem problema.
 - **Hora do bastão acertada sozinha** e bateria na tela, por Bluetooth, e opção de **apagar as leituras guardadas no bastão**, com confirmação.
 - Lista de brincos com busca, edição e consulta pelo bastão.
 - Importação e exportação de planilhas (CSV que abre direto no Excel).
 - **Integração com o celular:** tela própria (ícone do celular, no alto) para sincronizar direto por Bluetooth ou, por arquivo, levar o estoque e o rebanho e trazer entradas, saídas, conferências, contagens, manejos e perfis do aplicativo Android. O que mudou nos dois lados vira uma pergunta na tela, com os dois valores e as datas. O banco é copiado antes de cada importação. Todo arquivo é conferido com SHA-256, e o corrompido é recusado. Ver [docs/INTEGRACAO_COM_O_CELULAR.md](docs/INTEGRACAO_COM_O_CELULAR.md).
 - **Exportar perfis e manejos** num pacote de planilhas conferido com SHA-256, para levar a outro sistema. Ver [docs/MANEJO.md](docs/MANEJO.md), seção 5.
 - **Fertili 360:** compara o rebanho com a lista exportada de lá e prepara cada manejo para copiar e colar na tela de importação dele. O programa não acessa o site.
+- **Baixa de animal** (morte, venda ou desaparecimento), com data e motivo, e volta ao rebanho se foi engano.
 - Histórico de sessões, que podem ser reabertas.
 - Relatórios em HTML:
   - de cada sessão;
@@ -67,7 +70,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - **Recuperação após travamento:** retoma a sessão de onde parou, sem perder leituras.
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
 - Telas em HTML numa janela própria do Mac, sem navegador, internet nem servidor.
-- 324 testes automatizados.
+- 361 testes automatizados.
 - Cada versão é publicada em **Releases** com o instalador `.dmg` e o hash SHA-256 dele (lista completa em `SHA256SUMS.txt`).
 - Aplicativo para macOS (`.app` num `.dmg`) e versões numeradas, geradas por um comando só: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
 

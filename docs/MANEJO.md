@@ -15,9 +15,26 @@ O brinco com chip, o brinco numerado e a marca de fogo apontam para **um animal 
 | **Vacina** | a vacina. Dose é opcional |
 | **Cura** | o que foi curado: umbigo, bicheira, casco. Produto é opcional |
 | **Pesagem** | nada no começo. Depois de cada animal, o peso em kg |
-| **Diagnóstico** | nada no começo. Depois de cada animal, **Prenha** ou **Vazia** |
+| **Diagnóstico** | nada no começo. Depois de cada animal, **Prenha** ou **Vazia** e, se souber, os dias de prenhez |
+| **Parto** | nada no começo. Depois de cada vaca, o número da cria, ou das duas. Pode ficar vazio, se a cria ainda não tem brinco |
 | **Lote** | o lote. O animal entra nele, na fazenda do trabalho; se estava em outra, é transferido |
-| **Outro** | o nome: brinco de mosca, castração, desmama |
+| **Mais manejos…** | os da tabela abaixo, menos usados |
+
+![Escolher o manejo e responder a pergunta](imagens/manejos.png)
+
+| Em "Mais manejos…" | O que informar | Depois de cada animal |
+|---|---|---|
+| **Monta natural** | o touro | |
+| **Escore corporal** | | nota de 1 a 5 (`3,5` vale) |
+| **Tônus uterino** | | nota de 1 a 5 |
+| **Ovários** | | o esquerdo e o direito, em texto. Basta um |
+| **Muco e marca de bastão** | | os dois, em texto. Basta um. Feito no mesmo trabalho da inseminação, vai junto com ela para o Fertili |
+| **Genética** | o procedimento | o escore ou resultado |
+| **Ordenha** | | os quilos de até três ordenhas |
+| **Cio, Aborto, Castração, Desmame** | | |
+| **Outro** | o nome que quiser: brinco de mosca | |
+
+As notas de 1 a 5 são uma escolha deste programa: o Fertili não mostra a escala que usa.
 
 2. **Passe o bastão** nos animais. Cada um recebe a lista inteira, na hora, e o painel mostra o que ficou gravado nele.
 3. **Finalizar.**
@@ -52,7 +69,7 @@ Quem já passou não muda quando a lista muda. Ler de novo o mesmo animal també
 | Amarelo | já tinha passado e nada mudou; ou foi gravado, mas não passou no D0 da IATF |
 | Vermelho | não gravado, com o motivo |
 
-- **Pesagem e diagnóstico:** o animal só é gravado depois da resposta. Ler outro antes disso deixa o anterior sem gravar, e a tela avisa. **Pular** desiste do animal que está na tela.
+- **Manejo com pergunta** (pesagem, diagnóstico, parto e outros)**:** o animal só é gravado depois da resposta. Ler outro antes disso deixa o anterior sem gravar, e a tela avisa. **Pular** desiste do animal que está na tela.
 - **Data anterior:** mude a data para lançar o que já foi feito. Data futura é recusada.
 - **Engano:** `Cmd+Z` tira o último animal. Para tirar outro, clique nele.
 - **Continuar depois:** **••• → Manejos feitos**, clique no manejo e em **Continuar este manejo**. Se o programa fechar no meio, ele continua de onde parou.
@@ -81,7 +98,7 @@ Cada etapa é lançada no dia em que é feita. Depois do D0, a IATF aparece na t
 | `conjuntos` | as listas guardadas: nome e manejos (JSON). A apagada fica marcada, para não voltar do celular |
 | `manejo_telas` | as combinações usadas no trabalho em andamento |
 | `manejos` | o trabalho de que faz parte (`lote`) e se está na lista dos próximos (`na_lista`); tipo, produto, dose, motivo, sêmen, inseminador, observação, data; na IATF, qual protocolo e qual etapa |
-| `manejo_animais` | os animais de cada manejo, com o evento na linha do tempo; o peso, o resultado ou o brinco novo (`valor`), como o animal estava antes do lote ou da troca, para desfazer (`antes`), e quando foi lançado no Fertili (`fertili_em`) |
+| `manejo_animais` | os animais de cada manejo, com o evento na linha do tempo; o peso, o resultado ou o brinco novo (`valor`; com mais de uma parte, separadas por ` / `, e `-` na vazia), como o animal estava antes do lote ou da troca, para desfazer (`antes`), e quando foi lançado no Fertili (`fertili_em`) |
 
 `iatf` e `manejos` têm uma `chave` própria, igual em qualquer aparelho, para a troca com o celular. A verificação de integridade confere se cada manejo está na linha do tempo do animal.
 
@@ -110,10 +127,23 @@ As planilhas se ligam pela coluna `animal` e trazem também chip, brinco e marca
 | IATF, primeira etapa | Aplicações de Implantes | Animal, Data, Observação |
 | IATF, etapa do meio | Remoções de Implantes | Animal, Data, Observação |
 | IATF, última etapa | Inseminações | Animal, Data, Sêmen, Inseminador, Muco, Marca de Bastão, Observação |
+| Diagnóstico | Diagnósticos de Gestação | Animal, Data, Resultado, Exposição, Período Gestacional |
+| Parto | Partos | Animal, Data, Cria 1, Cria 2, Observação |
+| Monta natural | Montas Naturais | Animal, Data, Touro |
+| Escore corporal | Escores Corporais | Animal, Data, Escore, Observação |
+| Tônus uterino | Tônus Uterinos | Animal, Data, Escore |
+| Ovários | Avaliações Ovarianas | Animal, Data, Ovário Esquerdo, Ovário Direito |
+| Genética | Manejos de Genética | Animal, Data, Procedimento, Escore, Observação |
+| Ordenha | Ordenhas | Animal, Data, Primeira, Segunda e Terceira Ordenha (kg) |
+| Cio, aborto, castração, desmame | Detecções de Cio, Abortos, Castrações, Desmames | Animal, Data, Observação |
+| Pesagem | Pesagens | Animal, Data Peso, Peso (kg), Observação |
 | Remédio, vacina, cura | Manejos Sanitários | Animal, Data, Procedimento Sanitário (já cadastrado lá), Observação |
 | Troca de brinco com chip | Alterações de Brinco Eletrônico | Animal, Data, Número, Observação |
 
 - A ligação entre as etapas da IATF e essas telas é uma interpretação: lá não existe lançamento com o nome IATF.
+- **Exposição**, no diagnóstico, sai em branco: não se sabe o que o Fertili espera nela.
+- **Só à mão lá:** morte, observação avulsa e transferência de embrião não têm tela de importação.
+- **Não é guardado aqui:** financeiro, compras e vendas, estoque de ração e áreas, que não são dados do animal.
 - A **categoria** não tem coluna na importação.
 - O **número de controle** de lá pode ser diferente da marca de fogo. Por isso o perfil tem o campo **Número no Fertili**.
 - O programa **não acessa** o Fertili. Quem exporta, cola e salva lá é o usuário.

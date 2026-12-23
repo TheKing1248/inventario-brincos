@@ -5,7 +5,7 @@
 body { --texto: #fff; --suave: #b9d6c6; --apoio: #8fbfa5; --fundo: #07331e; --carta: #0d472b; --pe: #052616; --campo: #0f4a2d; }
 body[data-pagina="saida"] { --suave: #d9c6ea; --apoio: #b393d1; --fundo: #2b1040; --carta: #3c1a57; --pe: #200b31; --campo: #42205f; }
 body[data-pagina="conferencia"] { --suave: #c0d3ea; --apoio: #8badd6; --fundo: #0a2540; --carta: #123559; --pe: #071b30; --campo: #17406b; }
-body[data-grupo="rebanho"] { --suave: #e2cdb8; --apoio: #c9a27d; --fundo: #3a2113; --carta: #50301e; --pe: #2b170c; --campo: #5b3823; }
+body[data-grupo="gado"] { --suave: #e2cdb8; --apoio: #c9a27d; --fundo: #3a2113; --carta: #50301e; --pe: #2b170c; --campo: #5b3823; }
 body[data-cor="ok"] { --suave: #d3f5e2; --apoio: #a8e6c6; --fundo: #0b8f4d; --carta: #0a7f44; --pe: #07331e; --campo: #0f4a2d; }
 body[data-cor="saida"] { --suave: #eddffb; --apoio: #d8b9f5; --fundo: #7a35b8; --carta: #6b2ca4; --pe: #2b1040; --campo: #42205f; }
 body[data-cor="repetido"] { --texto: #332400; --suave: #5e4500; --apoio: #7d5e00; --fundo: #ffc93c; --carta: #f3b81f; --pe: #332400; --campo: #523c06; }
@@ -98,6 +98,16 @@ body[data-cor="repetido"] .fita .t-repetido, body[data-cor="erro"] .fita .t-erro
 .trio input::placeholder { color: var(--apoio); opacity: .55; }
 .trio .chip input { font-size: 29px; height: 44px; }
 .trio .corzinha { position: absolute; right: 12px; top: 10px; display: flex; align-items: center; gap: 7px; font-weight: 680; padding: 6px 12px; border-radius: 99px; font-size: 15px; }
+
+/* tela inicial: um botão para cada modo, com a cor dele */
+.modos { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; padding: 14px 44px 40px; }
+.modos button { border-radius: 34px; padding: 38px 40px; display: flex; flex-direction: column; min-width: 0; color: #fff; }
+.modos button:hover { filter: brightness(1.12); }
+.modos .estoque { background: #0b8f4d; } .modos .gado { background: #8a4a22; }
+.modos b { font-size: clamp(48px, 6.6vw, 96px); font-weight: 790; font-stretch: 84%; letter-spacing: -.03em; line-height: .94; }
+.modos p { font-size: 23px; font-weight: 560; margin-top: 18px; opacity: .92; }
+.modos small { margin-top: auto; font-size: 20px; font-weight: 600; } .modos em { font-style: normal; font-size: 19px; font-weight: 720; background: #fff; color: #17211c; border-radius: 99px; padding: 9px 20px; margin-top: 14px; align-self: flex-start; }
+#topo .casa { display: flex; align-items: center; gap: 7px; }
 
 /* escolhas grandes no palco (destino, contagem) */
 .escolhas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 3.4vh; overflow: auto; align-content: flex-start; padding: 4px; margin-left: -4px; }

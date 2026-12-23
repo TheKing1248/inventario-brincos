@@ -66,7 +66,7 @@ Uma pergunta por vez, com o valor e a data de cada lado. Só há pergunta quando
 Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
 
 ```json
-{"formato": "rebanho-para-o-celular", "versao": 5, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
+{"formato": "rebanho-para-o-celular", "versao": 6, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
 ```
 
 | Arquivo | `formato` | Conteúdo |
@@ -124,6 +124,25 @@ A versão 5 acrescentou dois tipos de manejo e as listas. Um programa da versão
 - As trocas são aplicadas antes do resto do arquivo, porque depois delas o celular chama o animal pelo brinco novo.
 - **Troca que não serve aqui** (o brinco já é de outro animal, ou o deste já mudou neste computador): vale o computador, a recusa fica no histórico do animal, e as leituras do brinco novo nesse arquivo continuam sendo dele.
 - **Lote:** se o animal mudou de lote ou de fazenda aqui sem o celular saber, fica onde está, com o aviso no histórico.
+
+### Mais registros (versão 6)
+
+Os campos não mudaram: a versão 6 só acrescentou tipos, que um programa da versão 5 recusaria. Aqui, os arquivos de volta das versões 3 a 5 continuam aceitos; o de ida é sempre da 6.
+
+`valor` com mais de uma parte vem separado por ` / `. A parte vazia no meio é `-`, e as vazias do fim não vão.
+
+| `tipo` | `produto` | `valor` de cada animal |
+|---|---|---|
+| `diagnostico` | | `Prenha`, `Vazia` ou, desde a 6, `Prenha 60 dias` (1 a 300) |
+| `parto` | | número da cria e da segunda cria: `12 / 13`. Sem nenhum, `Sem número` |
+| `monta` | o touro | não tem |
+| `escore`, `tonus` | | número de 1 a 5: `3,5` |
+| `ovarios` | | esquerdo e direito, em texto: `CL / Liso`, `- / CL` |
+| `muco` | | muco e marca de bastão, em texto |
+| `genetica` | o procedimento | escore ou resultado, em texto |
+| `ordenha` | | quilos de até três ordenhas, de 0 a 80: `8 / 6,5`. A primeira é obrigatória |
+
+Texto tem no máximo 60 letras, sem `/`. Cio, aborto, castração e desmame são do tipo `outro`, com esse `nome`. Os dados de registro do perfil (pai, mãe, RGD e outros) e a baixa são feitos só no computador; a `situacao` do animal já ia na ida.
 
 ### Edições e diferenças (versão 4)
 

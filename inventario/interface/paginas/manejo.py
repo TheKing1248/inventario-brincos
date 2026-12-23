@@ -13,11 +13,11 @@ from inventario import manejo as M
 from inventario import rebanho as R
 from inventario.interface import janelas, textos
 from inventario.interface.acoes import Recado, acao
-from inventario.interface.paginas import Pagina, opcoes_de_fazenda
+from inventario.interface.paginas import Pagina, opcoes_de_animal, opcoes_de_fazenda
 from inventario.interface.util import dia_br
 
 ULTIMOS = 5
-SUGESTOES_DE_OUTRO = ("Brinco de mosca", "Castração", "Desmama")
+SUGESTOES_DE_OUTRO = ("Brinco de mosca", *M.PRONTOS)
 
 
 class Manejo(Pagina):
@@ -53,7 +53,9 @@ class Manejo(Pagina):
     def dados(self):
         manejos = M.abertos(self.db)
         formularios = {
-            "tipos": [(t, M.TIPOS[t]) for t in M.DA_LISTA], "iatfs": [self._iatf(p) for p in M.protocolos(self.db)],
+            "tipos": [(t, M.TIPOS[t]) for t in M.PRINCIPAIS],
+            "mais_tipos": [(t, M.TIPOS[t]) for t in M.DA_LISTA if t not in M.PRINCIPAIS and t != M.OUTRO], "prontos": M.PRONTOS,
+            "iatfs": [self._iatf(p) for p in M.protocolos(self.db)],
             "dias": M.DIAS_PADRAO, "hoje": f"{date.today():%d/%m/%Y}", "fazendas": opcoes_de_fazenda(self.db),
             "fazenda_id": self.app.config.get("rebanho_fazenda"), "categorias": R.CATEGORIAS,
             "produtos": {t: M.valores_usados(self.db, "produto", t) for t in M.TIPOS},
@@ -71,13 +73,20 @@ class Manejo(Pagina):
         return {**formularios, "andando": True, "animais": len(animais), "na_etapa": iatf["animais"] if iatf else None,
                 "faltando": len(M.faltando(self.db, iatf["id"])) if iatf else 0,
                 "pode_apagar": bool(self.passados or self.esperando or self.trocando),
-                "pede": M.manejo(self.db, self.esperando["pedem"][0])["tipo"] if self.esperando else "",
+                "pede": self._pede(),
                 "trocando": bool(self.trocando), "motivos_da_troca": list(M.MOTIVOS_DA_TROCA), "cores": list(ID.CORES_BRINCO),
                 "manejos": [{"id": m["id"], "titulo": M.titulo(m), "ligado": bool(m["na_lista"])} for m in manejos
                             if m["tipo"] != M.TROCA],
                 "telas": self._telas(manejos, lista),
                 "atual": self._animal(next((a for a in animais if a["animal"]["animal_id"] == atual), None), manejos),
                 "ultimos": [self._animal(a, manejos) for a in animais[:ULTIMOS]]}
+
+    def _pede(self):
+        """O que falta responder do animal da tela: {tipo, partes: [(rótulo, obrigatória)]}, ou None."""
+        if not self.esperando:
+            return None
+        tipo = M.manejo(self.db, self.esperando["pedem"][0])["tipo"]
+        return {"tipo": tipo, "partes": [(p.rotulo, p.obrigatoria) for p in M.VALORES[tipo]]}
 
     def _telas(self, manejos, lista):
         """As listas usadas neste trabalho. A que tem nome aparece pelo nome, e as outras pela diferença para ela, porque
@@ -100,7 +109,7 @@ class Manejo(Pagina):
         if a is None:
             return None
         feitos = [m for m in manejos if m["id"] in a["itens"]]
-        valores = [M.valor_por_extenso(m["tipo"], a["itens"][m["id"]]["valor"]) for m in feitos if m["tipo"] in M.COM_VALOR]
+        valores = [M.feito(m, a["itens"][m["id"]]["valor"]) for m in feitos if m["tipo"] in M.COM_VALOR]
         lista = [m["id"] for m in feitos if m["tipo"] != M.TROCA] == [m["id"] for m in M.lista(manejos)]
         return {"animal_id": a["animal"]["animal_id"], **textos.partes_do_animal(a["animal"]),
                 "texto": " · ".join(valores) or ("" if lista else M.titulos(feitos)) or a["animal"]["categoria"] or "", "tom": "",
@@ -281,8 +290,7 @@ class Manejo(Pagina):
         manejos, animal = M.abertos(self.db), R.animal(self.db, animal_id)
         itens = M.itens_do_animal(self.db, manejos, animal_id)
         feitos = [m for m in manejos if m["id"] in itens and m["tipo"] != M.TROCA] or M.lista(manejos)
-        frase = " + ".join(M.valor_por_extenso(m["tipo"], itens[m["id"]]["valor"]) if m["tipo"] in M.COM_VALOR and m["id"] in itens
-                           else M.titulo(m) for m in feitos)
+        frase = " + ".join(M.feito(m, itens[m["id"]]["valor"]) if m["id"] in itens else M.titulo(m) for m in feitos)
         if repetido or respostas == {M.JA_FEITO}:
             resposta = M.JA_FEITO
         else:
@@ -296,7 +304,7 @@ class Manejo(Pagina):
 
     @acao
     def responder(self, valor):
-        """O peso ou o resultado do animal que está na tela. Devolve True se foi gravado."""
+        """O valor do animal que está na tela, como texto ou uma lista com as partes. Devolve True se foi gravado."""
         e = self.esperando
         if not e:
             return False
@@ -351,8 +359,7 @@ class Manejo(Pagina):
 
     @staticmethod
     def _opcoes(animais):
-        return [{"animal_id": a["id"], "texto": R.resumo(a).partition(" · ")[2],
-                 "detalhe": " · ".join(p for p in (a["categoria"], a["lote"] and f"lote {a['lote']}", a["fazenda"]) if p)} for a in animais]
+        return [opcoes_de_animal(a) for a in animais]
 
     @acao
     def escolher(self, animal_id):

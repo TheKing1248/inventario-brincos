@@ -6,7 +6,7 @@ Dê dois cliques em **`Iniciar Inventário.command`**. Uma janela do Terminal se
 
 > **Por que pelo Terminal?** No macOS, só programas com permissão de Bluetooth podem falar com o bastão. Essa permissão é dada ao app Terminal, não ao Python. Por isso o atalho abre o programa por ele. Não feche a janela do Terminal enquanto usa o programa.
 
-Por um instante a tela mostra o carregamento: ela confere o selo do banco, abre o banco e verifica a integridade. Se estiver tudo certo, o programa abre direto na última página usada, sem perguntar nada.
+Por um instante a tela mostra o carregamento: ela confere o selo do banco, abre o banco e verifica a integridade. Se estiver tudo certo, aparecem os dois botões da tela inicial, sem perguntar nada.
 
 ### Se o programa tinha fechado sozinho
 
@@ -23,19 +23,29 @@ A tela de abertura também para se o banco estiver com defeito, e oferece **Rest
 
 ## 2. A tela
 
+![Tela inicial](imagens/inicio.png)
+
+O programa abre com dois botões:
+
+- **Estoque de brincos:** os brincos que ainda não estão no gado.
+- **Manejo com gado:** os animais que já têm brinco.
+
+O modo abre na última tela usada nele. Se um manejo, uma contagem ou uma sessão ficou aberta, o botão avisa e leva direto para ela. **Início**, no alto à esquerda, volta aos dois botões (Cmd+0). Ler um brinco na tela inicial só mostra a ficha dele.
+
+No alto fica o **menu** do modo, com uma palavra para cada tarefa. O teclado também serve: **Cmd+1** em diante, na ordem do menu.
+
+| | Estoque de brincos | Manejo com gado |
+|---|---|---|
+| Cmd+1 | **Entrada** | **Contagem** |
+| Cmd+2 | **Saída** | **Manejo** |
+| Cmd+3 | **Conferência** | **Trocar brinco** |
+| Cmd+4 | **Brincos** | **Animais** |
+| Cmd+5 | | **Identificar** |
+| Cmd+6 | | **Transferir** |
+
 ![Tela de Entrada](imagens/entrada.png)
 
-No alto fica o **menu**, com uma palavra para cada tarefa. O teclado também serve: **Cmd+1** a **Cmd+9**, na ordem do menu.
-
-| Estoque de brincos | Rebanho |
-|---|---|
-| **Entrada** (Cmd+1) | **Identificar** (Cmd+5) |
-| **Saída** (Cmd+2) | **Transferir** (Cmd+6) |
-| **Conferência** (Cmd+3) | **Contagem** (Cmd+7) |
-| **Brincos** (Cmd+4) | **Manejo** (Cmd+8) |
-| | **Animais** (Cmd+9) |
-
-As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md), e [MANEJO.md](MANEJO.md) para os manejos. O restante deste manual trata do estoque.
+As telas do gado têm o seu próprio guia: [REBANHO.md](REBANHO.md), e [MANEJO.md](MANEJO.md) para os manejos. O restante deste manual trata do estoque.
 
 **A leitura do bastão vai para a tela que está aberta.** Em Entrada, o brinco entra; em Saída, ele sai; em Brincos, o programa só mostra o brinco e não muda nada.
 

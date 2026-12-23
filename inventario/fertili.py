@@ -173,7 +173,9 @@ def guardar_numeros(banco, numeros):
 # ======================= lançamentos =======================
 IMPLANTE, REMOCAO, INSEMINACAO = "Aplicações de Implantes", "Remoções de Implantes", "Inseminações"
 SANITARIO, PESAGENS, GESTACAO = "Manejos Sanitários", "Pesagens", "Diagnósticos de Gestação"
-CASTRACAO, DESMAME = "Castrações", "Desmames"
+CASTRACAO, DESMAME, CIO, ABORTO = "Castrações", "Desmames", "Detecções de Cio", "Abortos"
+PARTOS, MONTAS, ESCORES, TONUS = "Partos", "Montas Naturais", "Escores Corporais", "Tônus Uterinos"
+OVARIOS, GENETICA, ORDENHAS = "Avaliações Ovarianas", "Manejos de Genética", "Ordenhas"
 BRINCO = "Alterações de Brinco Eletrônico"
 
 
@@ -181,9 +183,20 @@ COLUNAS_DA_TELA = {
     INSEMINACAO: ("Animal", "Data", "Sêmen", "Inseminador", "Muco", "Marca de Bastão", "Observação"),
     SANITARIO: ("Animal", "Data", "Procedimento Sanitário", "Observação"),
     PESAGENS: ("Animal", "Data Peso", "Peso (kg)", "Observação"),
-    GESTACAO: ("Animal", "Data", "Resultado"),
+    GESTACAO: ("Animal", "Data", "Resultado", "Exposição", "Período Gestacional"),
+    PARTOS: ("Animal", "Data", "Cria 1", "Cria 2", "Observação"), MONTAS: ("Animal", "Data", "Touro"),
+    ESCORES: ("Animal", "Data", "Escore", "Observação"), TONUS: ("Animal", "Data", "Escore"),
+    OVARIOS: ("Animal", "Data", "Ovário Esquerdo", "Ovário Direito"),
+    GENETICA: ("Animal", "Data", "Procedimento", "Escore", "Observação"),
+    ORDENHAS: ("Animal", "Data", "Primeira Ordenha (kg)", "Segunda Ordenha (kg)", "Terceira Ordenha (kg)"),
     BRINCO: ("Animal", "Data", "Número", "Observação"),
-    **dict.fromkeys((IMPLANTE, REMOCAO, CASTRACAO, DESMAME), ("Animal", "Data", "Observação"))}
+    **dict.fromkeys((IMPLANTE, REMOCAO, CASTRACAO, DESMAME, CIO, ABORTO), ("Animal", "Data", "Observação"))}
+
+
+POR_NOME = {"castra": CASTRACAO, "desma": DESMAME, "cio": CIO, "aborto": ABORTO}       # o tipo outro, pelo começo do nome
+POR_TIPO = {M.PESAGEM: PESAGENS, M.DIAGNOSTICO: GESTACAO, M.PARTO: PARTOS, M.MONTA: MONTAS, M.ESCORE: ESCORES,
+            M.TONUS: TONUS, M.OVARIOS: OVARIOS, M.GENETICA: GENETICA, M.ORDENHA: ORDENHAS,
+            M.LUGAR: None, M.MUCO: None}        # o muco vai junto com a inseminação (ver _linha)
 
 
 def tela_de(banco, m):
@@ -197,20 +210,18 @@ def tela_de(banco, m):
         return REMOCAO if len(dias) == 3 else None      # com mais etapas, não dá para saber em qual sai o implante
     if m["tipo"] == M.OUTRO:
         nome = _simples(m["nome"])
-        return CASTRACAO if nome.startswith("castra") else DESMAME if nome.startswith("desma") else None
+        return next((tela for inicio, tela in POR_NOME.items() if nome.startswith(inicio)), None)
     if m["tipo"] == M.TROCA:
         return BRINCO if m["nome"] == M.CHIP else None
-    if m["tipo"] == M.LUGAR:
-        return None
-    return {M.PESAGEM: PESAGENS, M.DIAGNOSTICO: GESTACAO}.get(m["tipo"], SANITARIO)
+    return POR_TIPO.get(m["tipo"], SANITARIO)
 
 
-def _linha(tela, m, item):
+def _linha(tela, m, item, muco=("", "")):
     """As colunas da tela, na ordem dela, sem a primeira (Status), que é do Fertili."""
     animal, data = item["numero_fertili"], f"{date.fromisoformat(m['data']):%d/%m/%Y}"
     resto = " · ".join(p for p in (m["produto"], m["dose"], m["observacao"]) if p)
     if tela == INSEMINACAO:
-        return animal, data, m["semen"], m["inseminador"], "", "", resto
+        return animal, data, m["semen"], m["inseminador"], *muco, resto
     if tela == SANITARIO:
         cura = m["tipo"] == M.CURA
         extra = (m["produto"] if cura else "", m["dose"], "" if cura else m["motivo"], m["observacao"])
@@ -218,10 +229,24 @@ def _linha(tela, m, item):
     if tela == PESAGENS:
         return animal, data, item["valor"], m["observacao"]
     if tela == GESTACAO:
-        return animal, data, item["valor"]
+        resultado, _, dias = item["valor"].partition(" ")
+        return animal, data, resultado, "", dias.removesuffix(" dias")
+    if tela == MONTAS:
+        return animal, data, m["produto"]
+    if tela in (PARTOS, ESCORES, TONUS, OVARIOS, GENETICA, ORDENHAS):
+        partes = M.partes_do_valor(m["tipo"], item["valor"])
+        return (animal, data, *((m["produto"],) if tela == GENETICA else ()), *partes,
+                *((m["observacao"],) if "Observação" in COLUNAS_DA_TELA[tela] else ()))
     if tela == BRINCO:
         return animal, data, item["valor"], f"Brinco {m['motivo'].lower()}"
     return animal, data, resto
+
+
+def _muco(banco, m, item):
+    """O muco e a marca de bastão anotados neste animal no mesmo trabalho da inseminação."""
+    juntos = [x for x in M.do_trabalho(banco, m) if x["tipo"] == M.MUCO]
+    achado = next(iter(M.itens_do_animal(banco, juntos, item["animal_id"]).values()), None) if juntos else None
+    return M.partes_do_valor(M.MUCO, achado["valor"]) if achado else ("", "")
 
 
 def pendentes(banco):
@@ -239,7 +264,7 @@ def pendentes(banco):
         com = [i for i in itens if i["numero_fertili"]]
         prontos = [i for i in com if i["numero_fertili"].upper() not in repetidos]
         blocos.append({"id": m["id"], "tela": tela, "itens": [i["id"] for i in (prontos if tela else itens)],
-                       "linhas": [_linha(tela, m, i) for i in prontos] if tela else [],
+                       "linhas": [_linha(tela, m, i, _muco(banco, m, i) if tela == INSEMINACAO else ("", "")) for i in prontos] if tela else [],
                        "sem_numero": len(itens) - len(com), "repetidos": len(com) - len(prontos)})
     return blocos
 

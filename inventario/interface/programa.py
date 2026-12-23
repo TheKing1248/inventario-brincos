@@ -14,6 +14,9 @@ import time
 from datetime import datetime
 
 from inventario import VERSAO, estoque, recuperacao, registro
+from inventario import contagem as C
+from inventario import manejo as M
+from inventario import rebanho as R
 from inventario.bastao.leitor import LeitorBastao
 from inventario.bastao.protocolo import conecta_sozinho, extrair_temperatura
 from inventario.interface import acoes, backup, emissao, janelas, textos
@@ -27,24 +30,28 @@ from inventario.interface.paginas.diferencas import Diferencas
 from inventario.interface.paginas.estoque import Estoque
 from inventario.interface.paginas.fazendas import Fazendas
 from inventario.interface.paginas.identificar import Identificar
+from inventario.interface.paginas.inicio import Inicio
 from inventario.interface.paginas.manejo import Manejo
 from inventario.interface.paginas.monitor import Monitor
 from inventario.interface.paginas.resultado import Resultado
 from inventario.interface.paginas.sessoes import Sessoes
 from inventario.interface.paginas.transferir import Transferir
+from inventario.interface.paginas.trocar import Trocar
 from inventario.interface.util import tocar_som
 
 log = logging.getLogger("inventario.app")
 
 IGNORAR_REPETICAO_S = 1.5   # o bastão às vezes repete a mesma leitura em sequência
 
-# as páginas do menu, na ordem dos atalhos Cmd+1 a Cmd+9
-PAGINAS = (("entrada", "Entrada"), ("saida", "Saída"), ("conferencia", "Conferência"), ("brincos", "Brincos"),
-           ("identificar", "Identificar"), ("transferir", "Transferir"), ("contagem", "Contagem"),
-           ("manejo", "Manejo"), ("animais", "Animais"))
-DO_MENU = tuple(p for p, _ in PAGINAS)
-REBANHO = ("identificar", "transferir", "contagem", "manejo", "animais", "fazendas")
-TRABALHO = (*estoque.MODOS, "identificar", "transferir", "contagem", "manejo")    # páginas em que se passa o bastão
+# Os dois modos do programa, escolhidos na tela inicial, e as páginas do menu de cada um, na ordem dos atalhos Cmd+1, 2, 3…
+ESTOQUE, GADO = "estoque", "gado"       # brincos que ainda não estão num animal; animais que já têm brinco
+MENU = {ESTOQUE: (("entrada", "Entrada"), ("saida", "Saída"), ("conferencia", "Conferência"), ("brincos", "Brincos")),
+        GADO: (("contagem", "Contagem"), ("manejo", "Manejo"), ("trocar", "Trocar brinco"), ("animais", "Animais"),
+               ("identificar", "Identificar"), ("transferir", "Transferir"))}
+MODO_DA_PAGINA = {**{p: modo for modo, paginas in MENU.items() for p, _ in paginas},
+                  "resultado": ESTOQUE, "sessoes": ESTOQUE, "fazendas": GADO}     # as outras servem aos dois
+REBANHO = tuple(p for p, modo in MODO_DA_PAGINA.items() if modo == GADO)
+TRABALHO = (*estoque.MODOS, "identificar", "transferir", "contagem", "manejo", "trocar")    # páginas em que se passa o bastão
 
 
 class Programa:
@@ -66,6 +73,7 @@ class Programa:
         self.finalizada = None            # sessão que acabou de ser finalizada (para "Ver relatório")
         self.ultima_verificacao = ""
         self.pagina = None
+        self.modo_do_programa = None      # ESTOQUE, GADO ou None na tela inicial
         self.painel = {}
         self.aviso = None                 # recado curto que some sozinho
         self.janelas = []                 # fichas e janelinhas abertas, a de cima por último
@@ -82,7 +90,7 @@ class Programa:
         self.motivo = c.get("motivo_saida") if c.get("motivo_saida") in estoque.MOTIVOS_SAIDA else "removido"
 
         self.estoque = Estoque(self)
-        self.paginas = {**{modo: self.estoque for modo in estoque.MODOS},
+        self.paginas = {"inicio": Inicio(self), "trocar": Trocar(self), **{modo: self.estoque for modo in estoque.MODOS},
                         "brincos": Brincos(self), "resultado": Resultado(self), "sessoes": Sessoes(self),
                         "monitor": Monitor(self), "identificar": Identificar(self), "transferir": Transferir(self),
                         "contagem": Contagem(self), "manejo": Manejo(self), "animais": Animais(self), "fazendas": Fazendas(self),
@@ -99,7 +107,7 @@ class Programa:
             self.sessoes_do_uso.append(aberta["id"])
             self.modo = aberta["modo"] or "conferencia"
         # a sessão interrompida é do Estoque: o programa volta direto para ela
-        self.abrir(self.modo if retomada else self._pagina_inicial())
+        self.abrir(self.modo if retomada else "inicio")
         self._resultado_inicial(prep)
         if retomada and prep.acao_interrupcao == "retomar":
             n = prep.interrupcao["brincos_lidos"]
@@ -124,7 +132,8 @@ class Programa:
             self._conteudo = (self._conteudo_n, {"pagina": pagina.dados(), "janelas": [j.estado() for j in self.janelas]})
         n, conteudo = self._conteudo
         trabalho = self.pagina in TRABALHO
-        return {"fase": "pronto", "versao_programa": VERSAO, "pagina": self.pagina, "paginas": PAGINAS,
+        return {"fase": "pronto", "versao_programa": VERSAO, "pagina": self.pagina,
+                "modo": self.modo_do_programa, "paginas": MENU.get(self.modo_do_programa, ()),
                 "trabalho": trabalho, "painel": self.painel if trabalho else None, "conexao": self.conexao,
                 "som": self.config.get("som", True), "conectar_auto": self.config.get("conectar_auto", True),
                 "debug": self.config.get("debug", False), "aviso": self.aviso,
@@ -184,14 +193,30 @@ class Programa:
             tocar_som(tipo)
 
     # ======================= páginas e janelas =======================
-    def _pagina_inicial(self):
-        """A última página usada. Quem vem de uma versão antiga tem só o módulo e o modo guardados."""
-        pagina = self.config.get("pagina")
+    def pagina_do_modo(self, modo):
+        """Por onde o modo abre: o trabalho em andamento ou, sem nenhum, a última página usada nele."""
+        em_andamento = self.em_andamento()[modo]
+        if em_andamento:
+            return em_andamento[0]
+        guardada = self.config.get(f"pagina_{modo}")
+        return guardada if guardada in dict(MENU[modo]) else MENU[modo][0][0]
+
+    def em_andamento(self):
+        """{modo: (página, nome do trabalho que ficou aberto) ou None}"""
+        do_estoque = do_gado = None
         if self.sessao_id:
-            return self.modo if pagina not in DO_MENU or pagina in estoque.MODOS else pagina
-        if pagina in DO_MENU:
-            return pagina
-        return "identificar" if self.config.get("modulo") == "rebanho" else self.modo
+            modo = self.db.sessao(self.sessao_id)["modo"] or "conferencia"
+            do_estoque = modo, textos.MODOS[modo][0]
+        if M.aberto(self.db) is not None:
+            do_gado = "manejo", "Manejo"
+        elif C.aberta(self.db) is not None:
+            do_gado = "contagem", "Contagem"
+        return {ESTOQUE: do_estoque, GADO: do_gado}
+
+    @acao
+    def escolher_modo(self, modo):
+        if modo in MENU:
+            self.abrir(self.pagina_do_modo(modo))
 
     @acao
     def abrir(self, pagina):
@@ -207,10 +232,12 @@ class Programa:
                 self.finalizada = None
             self.modo = pagina
         self.pagina = pagina
+        self.modo_do_programa = None if pagina == "inicio" else MODO_DA_PAGINA.get(pagina, self.modo_do_programa)
         self.aguardar()
         self.paginas[pagina].ao_abrir()
-        if pagina in DO_MENU and self.config.get("pagina") != pagina:
-            self.config["pagina"] = pagina
+        modo = MODO_DA_PAGINA.get(pagina)
+        if modo and pagina in dict(MENU[modo]) and self.config.get(f"pagina_{modo}") != pagina:
+            self.config[f"pagina_{modo}"] = pagina
             self.salvar_config()
         log.info("Página na tela: %s", pagina)
 
@@ -423,7 +450,7 @@ class Programa:
     def leitura_do_bastao(self, tag, tipo, bruto):
         """Brinco lido pelo bastão: vai para a página que está na tela.
 
-        Entrada, Saída e Conferência registram a leitura. As páginas do Rebanho cuidam das delas. Nas
+        Entrada, Saída e Conferência registram a leitura. As páginas do modo gado cuidam das delas. Nas
         outras páginas a leitura é só consulta: mostra o brinco na lista e não mexe no estoque."""
         graus = extrair_temperatura(bruto)
         nova = graus is not None and self.pagina != "monitor" and not self._acabou_de_ler(tag)
@@ -449,6 +476,9 @@ class Programa:
         if self.pagina in REBANHO:
             log.info("Rebanho: chip lido %s (página %s)", tag, self.pagina)
             return self.paginas[self.pagina].chip_lido(tag)
+        if self.pagina == "inicio" and R.animal_do_brinco(self.db, tag) is not None:
+            self.abrir("animais")
+            return self.paginas["animais"].chip_lido(tag)
         if self.pagina != "brincos":
             self.abrir("brincos")
         self.som("ok" if self.paginas["brincos"].consultar(tag) else "novo")
@@ -668,7 +698,7 @@ class Programa:
             self.db.fechar_sessao(aberta["id"])
         self.db.selar()
         self.salvar_config()
-        self.abrir("entrada" if self.pagina == "resultado" else self.pagina)
+        self.abrir("conferencia" if self.pagina == "resultado" else self.pagina)
 
     # ======================= encerramento =======================
     def sair(self, silencioso=False, sem_backup=False):

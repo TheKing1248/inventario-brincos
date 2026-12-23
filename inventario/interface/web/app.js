@@ -56,7 +56,7 @@ function desenhar() {
     setTimeout(focar, 0);
   }
   document.body.dataset.pagina = estado.pagina;
-  document.body.dataset.grupo = ["identificar", "transferir", "contagem", "manejo", "animais", "fazendas"].includes(estado.pagina) ? "rebanho" : "estoque";
+  document.body.dataset.grupo = estado.modo || "";
   const cor = estado.painel?.cor || tela.cor?.(conteudo.pagina) || "espera";
   document.body.dataset.cor = cor;
   tingir();
@@ -77,8 +77,9 @@ function tingir() {
 const MARCAR_COMO = { resultado: "conferencia", fazendas: "animais", diferencas: "celular" };
 function desenharTopo() {
   const c = estado.conexao, atual = MARCAR_COMO[estado.pagina] || estado.pagina, parado = c.estado === "desconectado" || c.estado === "erro";
-  trocar($("topo"), [atual, c, estado.pagina], () => [
-    ...estado.paginas.flatMap(([p, rotulo], i) => [i === 4 && h("hr"), h("button.item" + (p === atual ? ".on" : ""), { onclick: () => acao("app.abrir", { pagina: p }), "aria-current": p === atual ? "page" : null }, rotulo)]),
+  trocar($("topo"), [atual, c, estado.pagina, estado.modo], () => [
+    estado.modo && [h("button.item.casa", { title: "Voltar aos dois botões do início", onclick: () => acao("app.abrir", { pagina: "inicio" }) }, icone("casa", 18, 2.3), "Início"), h("hr")],
+    ...estado.paginas.map(([p, rotulo]) => h("button.item" + (p === atual ? ".on" : ""), { onclick: () => acao("app.abrir", { pagina: p }), "aria-current": p === atual ? "page" : null }, rotulo)),
     h("button.bastao" + (parado ? ".chama" : ""), { title: c.texto, onclick: (e) => parado ? acao("app.procurar_bastao") : abrirMenu(e.currentTarget, [["Procurar outro bastão", () => acao("app.procurar_bastao")], ["Desconectar o bastão", () => acao("app.desconectar_bastao")], ["Ver o que o bastão manda", () => acao("app.abrir", { pagina: "monitor" })]]) },
       icone(c.cabo ? "cabo" : "bluetooth", 17, 2.3), h("span", { conectado: c.cabo ? "Bastão no cabo" : c.bateria == null ? "Conectado" : `Conectado · ${c.bateria}%`, procurando: "Procurando…", conectando: "Conectando…" }[c.estado] || "Conectar bastão")),
     h("button.redondo" + (atual === "celular" ? ".on" : ""), { title: "Celular", "aria-label": "Celular", "aria-current": atual === "celular" ? "page" : null, onclick: () => acao("app.abrir", { pagina: "celular" }) }, icone("celular", 20, 2.2)),
@@ -179,9 +180,10 @@ addEventListener("keydown", (e) => {
     return e.preventDefault();
   }
   if (janelaAberta()) return;
-  if (comando && /^[1-9]$/.test(e.key)) {
+  if (comando && /^[0-9]$/.test(e.key)) {
     e.preventDefault();
-    return acao("app.abrir", { pagina: estado.paginas[e.key - 1][0] });
+    const pagina = e.key === "0" ? "inicio" : estado.paginas[e.key - 1]?.[0];
+    return pagina && acao("app.abrir", { pagina });
   }
   if (comando && e.key.toLowerCase() === "z" && !e.shiftKey) {
     if (digitando && e.target.value) return;        // no meio da digitação, desfaz o que foi digitado

@@ -27,7 +27,8 @@ SEXO_DA_CATEGORIA = {"Bezerro": "M", "Bezerra": "F", "Garrote": "M", "Novilha": 
                      "Tourinho": "M", "Touro": "M"}
 CATEGORIAS = tuple(SEXO_DA_CATEGORIA)
 ORIGENS = ("Nascido na fazenda", "Comprado")
-SITUACOES = ("rebanho", "vendido", "morto", "desaparecido")
+SITUACOES = ("rebanho", "morto", "vendido", "desaparecido")
+NOMES_DA_BAIXA = {"morto": "Morreu", "vendido": "Vendido", "desaparecido": "Sumiu"}
 
 # tipos de evento da linha do tempo
 ENTRADA = "entrada"
@@ -36,15 +37,19 @@ TRANSFERENCIA = "transferencia"
 CORRECAO = "correcao"
 CONTAGEM = "contagem"
 MANEJO = "manejo"
+BAIXA = "baixa"
 NOMES_EVENTOS = {ENTRADA: "Entrada", IDENTIFICACAO: "Identificação", TRANSFERENCIA: "Transferência",
-                 CORRECAO: "Correção da ficha", CONTAGEM: "Contagem", MANEJO: "Manejo"}
+                 CORRECAO: "Correção da ficha", CONTAGEM: "Contagem", MANEJO: "Manejo", BAIXA: "Situação"}
 
 # campos da ficha que podem ser editados (a fazenda só muda por transferência)
+SO_NA_FICHA = ("peso_nascer", "partos", "pai", "mae", "desmame", "chifre", "rgn", "rgd", "registro", "sisbov")     # como no Fertili
 CAMPOS_ANIMAL = ("marca_fogo", "nome", "sexo", "raca", "categoria", "nascimento", "pelagem", "origem",
-                 "pasto", "lote", "numero_fertili", "observacao")
+                 "pasto", "lote", "numero_fertili", "observacao", *SO_NA_FICHA)
 ROTULOS = {"marca_fogo": "marca de fogo", "nome": "nome", "sexo": "sexo", "raca": "raça", "categoria": "categoria",
            "nascimento": "nascimento", "pelagem": "pelagem", "origem": "origem", "pasto": "pasto", "lote": "lote",
-           "numero_fertili": "número no Fertili", "observacao": "observação"}
+           "numero_fertili": "número no Fertili", "observacao": "observação",
+           "peso_nascer": "peso ao nascer", "partos": "partos", "pai": "pai", "mae": "mãe", "desmame": "desmame",
+           "chifre": "chifre", "rgn": "RGN", "rgd": "RGD", "registro": "categoria de registro", "sisbov": "SISBOV"}
 
 
 class ErroRebanho(ValueError):
@@ -226,6 +231,25 @@ def _evento(banco, animal_id, tipo, descricao, data, origem=None, destino=None, 
 def brincos_retirados(banco):
     """{brinco: animal} dos que algum animal já teve e perdeu; se passou por mais de um, o último."""
     return dict(banco.con.execute("SELECT tag, animal_id FROM animal_brincos WHERE retirado_em IS NOT NULL ORDER BY id"))
+
+
+def mudar_situacao(banco, animal_id, situacao, data="", motivo=""):
+    """Dá baixa no animal (morto, vendido, desaparecido) ou o traz de volta ao rebanho. O brinco continua com ele.
+    data: AAAA-MM-DD, vazia = hoje."""
+    atual = animal(banco, animal_id)
+    if atual is None or situacao not in SITUACOES:
+        raise ErroRebanho("Escolha a situação do animal.")
+    if atual["situacao"] == situacao:
+        return
+    if situacao == "rebanho":
+        conferir_marca(banco, atual["marca_fogo"], animal_id)
+    quando, motivo = agora(), " ".join((motivo or "").split())
+    if data and data != quando[:10]:
+        quando = f"{data} 12:00:00"
+    with banco.transacao():
+        banco.con.execute("UPDATE animais SET situacao=?, atualizado_em=? WHERE id=?", (situacao, agora(), animal_id))
+        _evento(banco, animal_id, BAIXA, " · ".join(p for p in (NOMES_DA_BAIXA.get(situacao, "Voltou ao rebanho"), motivo) if p), quando)
+    log.info("Animal %s: %s", animal_id, situacao)
 
 
 def anotar(banco, animal_id, descricao, quando=None):

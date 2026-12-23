@@ -185,13 +185,13 @@ class TestTelaDoTrabalho(ComPrograma):
     def test_lista_diagnostico_e_troca_de_tela(self):
         self.comecar(RAIVA, GESTACAO, nome="IATF")
         self.bastao(self.A)
-        self.assertEqual((self.dados["pede"], self.dados["animais"]), ("diagnostico", 1))
+        self.assertEqual((self.dados["pede"]["tipo"], self.dados["animais"]), ("diagnostico", 1))
         self.pedir("pagina.responder", valor="Prenha")
         self.assertIn("Prenha", self.app.painel["frase"])
         gestacao = next(m["id"] for m in self.dados["manejos"] if m["titulo"] == "Diagnóstico")
         self.pedir("pagina.ligar", manejo_id=gestacao, ligado=False)
         self.bastao(self.B)
-        self.assertEqual(self.dados["pede"], "")
+        self.assertIsNone(self.dados["pede"])
         self.assertEqual([(t["titulo"], t["atual"]) for t in self.dados["telas"]], [("IATF", False), ("Vacina Raiva", True)])
 
     def test_ficha_exportacao_e_ida_para_o_celular_com_lote_e_troca(self):

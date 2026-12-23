@@ -122,8 +122,7 @@ class Contagem(Pagina):
                                     "Escolha a fazenda e comece a contagem.", "erro")
             return
         animal = R.animal_do_brinco(self.db, tag)
-        self._registrar(lambda: C.registrar_chip(self.db, self.contagem_id, tag),
-                        textos.partes_do_animal(animal) if animal else textos.partes(tag))
+        self._registrar(lambda: C.registrar_chip(self.db, self.contagem_id, tag), animal, tag)
 
     @acao
     def digitar(self, texto):
@@ -138,10 +137,11 @@ class Contagem(Pagina):
         animal = achar_um(self, texto)
         if animal is None:
             return False
-        self._registrar(lambda: C.registrar_animal(self.db, self.contagem_id, animal), textos.partes_do_animal(animal))
+        self._registrar(lambda: C.registrar_animal(self.db, self.contagem_id, animal), animal)
         return True
 
-    def _registrar(self, gravar, quem):
+    def _registrar(self, gravar, animal, tag=""):
+        quem = textos.partes_do_animal(animal) if animal else textos.partes(tag)
         try:
             resultado, item_id = gravar()
         except C.ErroContagem as e:
@@ -152,8 +152,9 @@ class Contagem(Pagina):
         cor, som, frase = textos.CONTAGEM[resultado]
         r = C.resumo(self.db, self.contagem_id)
         completo = resultado == C.CONTADO and not r["faltando"]
+        faltam = "" if completo else f"{'Falta' if r['faltando'] == 1 else 'Faltam'} {r['faltando']}"
         self.app.mostrar(cor, "Contado. Não falta nenhum!" if completo else frase, som=som, **quem,
-                         detalhe="" if completo else f"{'Falta' if r['faltando'] == 1 else 'Faltam'} {r['faltando']}")
+                         detalhe="  ·  ".join(p for p in (textos.quem_e(animal) if animal else "", faltam) if p))
 
     @acao
     def apagar(self, item_id=None):
@@ -170,6 +171,11 @@ class Contagem(Pagina):
             self.feitos.remove(item_id)
         self.app.esquecer_repeticao()
         self.app.mostrar(textos.ESPERA, "Leitura apagada", **partes_do_item(item))
+
+    @acao
+    def trocar_brinco(self):
+        """Vai trocar o brinco de um animal e volta para a contagem, que continua aberta."""
+        self.app.paginas["trocar"].vir_de("contagem")
 
     @acao
     def trazer_de_fora(self):

@@ -457,6 +457,7 @@ class FichaDoAnimal(Janela):
         return {"id": a["id"], "partes": textos.partes_do_animal(a), "chip": ID.formatar(a["chip"]) if a["chip"] else "",
                 "fazenda": a["fazenda"] or "(sem fazenda)", "pasto": a["pasto"] or "",
                 "situacao": "" if a["situacao"] == "rebanho" else a["situacao"],
+                "baixas": [(s, R.NOMES_DA_BAIXA[s]) for s in R.SITUACOES[1:]], "hoje": f"{datetime.now():%d/%m/%Y}",
                 "campos": {c: a[c] or "" for c in R.CAMPOS_ANIMAL}, "sexos": list(R.SEXOS.items()),
                 "sugestoes": {**{c: R.valores_usados(db, c) for c in ("raca", "pasto", "lote")},
                               "categoria": R.CATEGORIAS, "origem": R.ORIGENS},
@@ -486,6 +487,12 @@ class FichaDoAnimal(Janela):
         self.app.avisar(f"{textos.plural(len(mudou), 'dado corrigido', 'dados corrigidos')}" if mudou else "Nada foi alterado",
                         textos.OK if mudou else textos.NOVO)
         return mudou
+
+    @acao
+    def dar_baixa(self, situacao, data="", motivo=""):
+        """Morte, venda ou desaparecimento; "rebanho" desfaz."""
+        R.mudar_situacao(self.db, self.animal_id, situacao, M.ler_data(data), motivo)
+        self.app.avisar("O animal voltou ao rebanho" if situacao == "rebanho" else "Baixa gravada")
 
 
 class CompletarPerfis(Janela):

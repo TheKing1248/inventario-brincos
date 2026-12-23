@@ -764,3 +764,26 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Depois da instalação, ainda não instalado:** quando a busca terminava sem achar um bastão conhecido, a tela continuava em "Procurando…". Agora ela pede para escolher na lista ou procurar de novo.
 
 **Falta conferir:** um manejo em lote no Mac, com o bastão real, e a sincronização com o aplicativo 0.12 em aparelho de verdade.
+
+## 51. Dois modos na abertura e tudo o que o Fertili guarda do gado (23/12/2026)
+
+**Pedido:** abrir com dois botões, um para o estoque de brincos e outro para o manejo com gado; no do gado, contar mostrando qual animal foi lido, poder trocar o brinco, e registrar todos os tipos de informação que o Fertili 360 coleta.
+
+**O que mudou**
+- **Tela inicial** com os dois botões. O menu mostra só as tarefas do modo escolhido, e **Início** volta aos botões.
+- **Trocar brinco** virou uma tela própria, que também abre de dentro da contagem.
+- **Contagem:** cada leitura mostra também categoria, idade, marca e lote do animal.
+- **Manejos novos:** parto, monta natural, escore corporal, tônus uterino, ovários, muco e marca de bastão, genética e ordenha. Cio, aborto, castração e desmame ficaram a um toque. A prenhez aceita os dias.
+- **Ficha:** dados de registro (pai, mãe, RGN, RGD, SISBOV e outros) e **Dar baixa** por morte, venda ou desaparecimento. A situação existia no banco, mas nenhuma tela a mudava.
+- **Fertili:** cada manejo novo sai com as colunas da tela de importação dele. O site foi só olhado; nada foi gravado lá.
+- **Celular:** formato 6. Exige o aplicativo 0.13. Banco no esquema 4: dez colunas novas em `animais`.
+
+**Decisões**
+- os manejos menos usados ficam em **Mais manejos…**, para a tela do curral não encher;
+- os dados de registro ficam só no computador, porque são de escritório;
+- escore e tônus vão de 1 a 5: o Fertili não mostra a escala dele, então isso precisa ser confirmado;
+- financeiro, ração e áreas ficaram de fora, porque não são dados do animal.
+
+**Como foi conferido:** 361 testes (1 pulado), em Linux, 9 deles novos; um banco do esquema 3 aberto por esta versão, com os dados iguais e a integridade certa; e as telas em Chromium, em 1000×632.
+
+**Não instalado.** Falta conferir no Mac, com o bastão real e o celular.

@@ -237,9 +237,12 @@ MIGRACOES = [
     ("manejos", "lote", "TEXT DEFAULT ''"),               # igual nos manejos feitos juntos, no mesmo trabalho
     ("manejo_animais", "antes", "TEXT DEFAULT ''"),       # no lote e na troca de brinco: como era, em JSON, para desfazer
     ("manejos", "na_lista", "INTEGER DEFAULT 1"),         # 1 = o próximo animal também recebe
+    # o que mais a ficha do animal tem no Fertili 360: rebanho.SO_NA_FICHA
+    *(("animais", c, "TEXT DEFAULT ''") for c in ("peso_nascer", "partos", "pai", "mae", "desmame", "chifre", "rgn", "rgd",
+                                                  "registro", "sisbov")),
 ]
 
-VERSAO_DO_ESQUEMA = 3       # aumente ao mudar tabelas ou colunas
+VERSAO_DO_ESQUEMA = 4       # aumente ao mudar tabelas ou colunas
 MAIS_NOVO = "este banco foi gravado por uma versão mais nova do programa. Atualize o programa para usá-lo"
 
 

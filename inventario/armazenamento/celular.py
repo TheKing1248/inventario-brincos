@@ -55,8 +55,8 @@ CAMPOS = ("numero_visual", "descricao", "local", "observacao")
 PREFIXO_DA_SESSAO = "Celular: "
 PASTA_DAS_COPIAS, MANTER_COPIAS = "antes_do_celular", 10
 
-FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 5
-ACEITAS = (3, 4, 5)               # a 4 acrescentou os manejos e os perfis; a 5, as listas, o lote e a troca de brinco
+FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 6
+ACEITAS = (3, 4, 5, 6)            # a 4 acrescentou os manejos e os perfis; a 5, as listas, o lote e a troca de brinco; a 6, o parto e outros
 CAMPOS_DO_ANIMAL = ("chip", "visual", "marca_fogo", "nome", "sexo", "categoria", "raca", "nascimento", "fazenda_id", "lote",
                     "pasto", "situacao", "atualizado_em")
 CAMPOS_DO_BRINCO = ("tag", "numero_visual", "descricao", "lote", "local", "observacao", "status", "atualizado_em")

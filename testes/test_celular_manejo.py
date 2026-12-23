@@ -101,7 +101,7 @@ class TestManejosDoCelular(ComCelular):
         with open(caminho, encoding="utf-8") as f:
             envelope = json.load(f)
         c = json.loads(envelope["conteudo"])
-        self.assertEqual(envelope["versao"], 5)
+        self.assertEqual(envelope["versao"], 6)
         self.assertEqual(c["iatfs"], [{**PROTOCOLO, "etapas": {"0": [1], "8": [], "10": []}}])
         self.assertEqual(c["manejos_do_animal"], {"1": [{"data": "2026-12-01", "texto": "IATF D0 · Lote 1 · Implante"}]})
         self.assertEqual((c["manejos_recebidos"], c["sugestoes"]["produtos"]["iatf"]), ([D0], ["Implante"]))

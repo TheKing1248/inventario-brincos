@@ -113,7 +113,7 @@ class TestLancamentos(ComBanco):
         blocos = self.linhas()
         self.assertEqual(blocos, [
             (F.SANITARIO, [("A1", hoje, "Cydectin", "5 ml · verme")]), (F.SANITARIO, [("A1", hoje, "Umbigo", "Spray")]),
-            (F.PESAGENS, [("A1", hoje, "402,5", "")]), (F.GESTACAO, [("A1", hoje, "Prenha")]),
+            (F.PESAGENS, [("A1", hoje, "402,5", "")]), (F.GESTACAO, [("A1", hoje, "Prenha", "", "")]),
             (F.CASTRACAO, [("A1", hoje, "")]), (None, [])])
         for tela, linhas in blocos[:-1]:
             self.assertEqual({len(l) for l in linhas}, {len(F.COLUNAS_DA_TELA[tela])})
@@ -165,21 +165,21 @@ class TestNaTela(ComPrograma):
     def test_pesagem_so_grava_com_o_peso(self):
         self.pedir("pagina.iniciar", tipo=M.PESAGEM, fazenda_id=self.fazenda, data=br(HOJE))
         self.assertEqual(self.bastao(CHIPS[0]), "Qual o peso?")
-        self.assertEqual((self.pagina()["pede"], self.pagina()["animais"]), ("pesagem", 0))
+        self.assertEqual((self.pagina()["pede"]["tipo"], self.pagina()["animais"]), ("pesagem", 0))
         self.assertIsNone(R.animal_do_brinco(self.db, CHIPS[0]))        # nem o perfil, enquanto não vem o peso
         for nome, dados in (("responder", {"valor": "4"}), ("finalizar", {})):
             with self.assertRaises(Recado):
                 self.pedir(f"pagina.{nome}", **dados)
         self.pedir("pagina.responder", valor="402")
         self.assertEqual((self.app.painel["cor"], self.app.painel["frase"]), (textos.OK, "402 kg"))
-        self.assertEqual((self.pagina()["pede"], self.pagina()["ultimos"][0]["texto"]), ("", "402 kg"))
+        self.assertEqual((self.pagina()["pede"], self.pagina()["ultimos"][0]["texto"]), (None, "402 kg"))
         self.bastao(CHIPS[0])
-        self.assertEqual((self.app.painel["cor"], self.pagina()["pede"]), (textos.REPETIDO, ""))
+        self.assertEqual((self.app.painel["cor"], self.pagina()["pede"]), (textos.REPETIDO, None))
         self.bastao(CHIPS[1])
         self.bastao(CHIPS[2])
         self.assertIn("anterior", self.app.painel["detalhe"])
         self.pedir("pagina.apagar")                                     # Cmd+Z tira só o que espera
-        self.assertEqual((self.pagina()["pede"], self.pagina()["animais"]), ("", 1))
+        self.assertEqual((self.pagina()["pede"], self.pagina()["animais"]), (None, 1))
 
     def test_diagnostico_recusa_macho(self):
         R.identificar_animal(self.db, self.fazenda, chip=CHIPS[0], categoria="Touro")

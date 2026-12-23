@@ -2,6 +2,7 @@
 
 from inventario import contagem as C
 from inventario import estoque as E
+from inventario import idade
 from inventario import identificacao as ID
 from inventario import manejo as M
 
@@ -52,7 +53,9 @@ MANEJO = {
     M.JA_FEITO: (REPETIDO, "repetido", "Já passou, nada mudou"),
 }
 
-PERGUNTAS = {M.PESAGEM: "Qual o peso?", M.DIAGNOSTICO: "Prenha ou vazia?"}
+PERGUNTAS = {M.PESAGEM: "Qual o peso?", M.DIAGNOSTICO: "Prenha ou vazia?", M.PARTO: "Qual a cria?", M.ESCORE: "Qual o escore?",
+             M.TONUS: "Qual o tônus?", M.OVARIOS: "Como estão os ovários?", M.MUCO: "Muco e marca de bastão?",
+             M.GENETICA: "Qual o resultado?", M.ORDENHA: "Quanto deu a ordenha?"}
 
 SITUACOES = {"ativo": "Em estoque", "aplicado": "Num animal", "removido": "Removido", "vendido": "Vendido",
              "morto": "Morto", "perdido": "Perdido"}
@@ -77,6 +80,12 @@ def partes_do_animal(a):
     if a["marca_fogo"]:
         return {"prefixo": "Marca de fogo", "numero": a["marca_fogo"], "cor_brinco": ""}
     return partes(a["chip"])
+
+
+def quem_e(a):
+    """O que mais ajuda a reconhecer o animal, além do que já está grande na tela: "Vaca · 4 anos · marca 77 · lote Dez"."""
+    marca = f"marca {a['marca_fogo']}" if a["marca_fogo"] and a["visual"] else ""
+    return "  ·  ".join(p for p in (a["categoria"], idade.por_extenso(a["nascimento"]), marca, a["lote"] and f"lote {a['lote']}") if p)
 
 
 def temperatura(graus):

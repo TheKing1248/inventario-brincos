@@ -182,6 +182,7 @@ JANELAS.animal = (d, j) => {
   let aba = "tempo";
   const rotulos = [["marca_fogo", "Marca de fogo"], ["nome", "Nome"], ["sexo", "Sexo", { opcoes: [["", ""], ...d.sexos] }], ["categoria", "Categoria", { sugestoes: s.categoria }], ["raca", "Raça", { sugestoes: s.raca }], ["pelagem", "Pelagem"],
     ["nascimento", "Nascimento ou idade", { dica: "03/2025 ou 8 meses" }], ["origem", "Origem", { sugestoes: s.origem }], ["pasto", "Pasto", { sugestoes: s.pasto }], ["lote", "Lote", { sugestoes: s.lote }], ["numero_fertili", "Número no Fertili"], ["observacao", "Observação"]];
+  const mais = [["peso_nascer", "Peso ao nascer"], ["desmame", "Desmame", { dica: "data" }], ["partos", "Partos"], ["chifre", "Chifre", { sugestoes: ["Mocho", "Aspado", "Amochado"] }], ["pai", "Pai"], ["mae", "Mãe"], ["rgn", "RGN"], ["rgd", "RGD"], ["registro", "Categoria de registro"], ["sisbov", "SISBOV"]];
   const ABAS = [["tempo", "Linha do tempo"], ["manejos", "Manejos"], ["fazendas", "Fazendas"], ["brincos", "Brincos"]];
   const abas = trilho(ABAS, aba, (a) => { aba = a; desenhar(); });
   const corpo = h("div", { style: "margin-top:20px" });
@@ -193,12 +194,33 @@ JANELAS.animal = (d, j) => {
       : aba === "fazendas" ? d.fazendas.map((f) => item(f.nome, f.ate ? `${f.desde} a ${f.ate}` : `desde ${f.desde}`, f.pasto && `Pasto ${f.pasto}`))
         : d.brincos.map((b) => item(brinco(b), b.ate ? `até ${b.ate}` : `desde ${b.desde}`, b.motivo))));
   }
-  const forma = h("form", { onsubmit: (e) => { e.preventDefault(); j("salvar", valores(forma)); } }, h("div.forma", rotulos.map(([k, r, o]) => campo(r, k, c[k], o))),
-    h("div.botoes", h("button.botao.forte", { type: "submit" }, "Salvar")));
+  const extras = mais.map(([k, r, o]) => campo(r, k, c[k], o)), maisDados = h("button.ligacao.inteira", { type: "button", onclick: () => { for (const e of extras) e.hidden = false; maisDados.remove(); extras[0].scrollIntoView({ block: "start" }); } }, "Pai, mãe, registro e mais");
+  if (mais.some(([k]) => c[k])) maisDados.hidden = true;
+  else for (const e of extras) e.hidden = true;
+  const baixa = h("button.botao", { type: "button", onclick: () => d.situacao ? j("dar_baixa", { situacao: "rebanho" }) : darBaixa() });
+  function darBaixa() {
+    let situacao = d.baixas[0][0];
+    const qual = trilho(d.baixas, situacao, (s) => { situacao = s; qual.mudar(d.baixas, s); });
+    abrirLocal("Dar baixa no animal", (fechar) => {
+      const erro = h("div.erro", { hidden: true, role: "alert" });
+      const f = h("form", { onsubmit: async (e) => {
+        e.preventDefault();
+        const r = await j("dar_baixa", { situacao, ...valores(f) }, quieto);
+        if (r.erro === null) return fechar();
+        erro.hidden = false;
+        erro.textContent = r.erro;
+      } }, h("p", "Ele sai do rebanho e das contagens. O histórico continua."), h("div", { style: "margin:16px 0" }, qual),
+      h("div.forma", campo("Data", "data", d.hoje), campo("Motivo (opcional)", "motivo", "")), erro, h("div.botoes", h("button.botao.forte.fim", { type: "submit" }, "Dar baixa")));
+      return f;
+    }, "estreito");
+  }
+  const forma = h("form", { onsubmit: (e) => { e.preventDefault(); j("salvar", valores(forma)); } }, h("div.forma", rotulos.map(([k, r, o]) => campo(r, k, c[k], o)), extras, maisDados),
+    h("div.botoes", h("button.botao.forte", { type: "submit" }, "Salvar"), baixa));
   direita.append(abas, corpo);
   return { classe: "largo", el: [titulo, h("div.ficha", forma, direita)], atualizar(novo) {
     d = novo;
     titulo.replaceChildren(brinco(d.partes), h("small", [`nº ${d.id}`, d.categoria, d.idade, d.fazenda, d.pasto && `pasto ${d.pasto}`, d.situacao].filter(Boolean).join("  ·  ")));
+    baixa.textContent = d.situacao ? "Voltar ao rebanho" : "Dar baixa…";
     desenhar();
   } };
 };

@@ -19,9 +19,12 @@ um manejo inteiro, com os animais dele, e um animal fica só nos que foram feito
     lugar     entrada num lote da fazenda do trabalho; o animal de outra fazenda é transferido
     troca     brinco perdido ou estragado: o animal ganha um brinco novo e continua o mesmo. Pode ser feita em
               qualquer trabalho, num animal só, e nunca fica na lista
-    outro     qualquer outro, com o nome que se quiser
+    parto     as crias da vaca, uma ou duas
+    monta     monta natural, com o touro (no campo produto)
+    escore, tonus, ovarios, muco, genetica, ordenha   o que mais o Fertili 360 guarda de cada animal
+    outro     qualquer outro, com o nome que se quiser; cio, aborto, castração e desmame são destes
 
-Na pesagem e no diagnóstico, cada animal tem um valor, informado depois de passar o bastão.
+Nos que estão em VALORES, cada animal tem um valor, informado depois de passar o bastão.
 
 O número do brinco, o chip e a marca de fogo apontam para um animal só: o perfil. Um chip lido que
 ainda não está em nenhum animal cria o perfil na hora, na fazenda do manejo, para o curral não parar.
@@ -33,6 +36,7 @@ import json
 import logging
 import re
 import uuid
+from collections import namedtuple
 from datetime import date, datetime, timedelta
 
 from inventario import identificacao as ID
@@ -44,18 +48,39 @@ log = logging.getLogger("inventario.rebanho")
 IATF, REMEDIO, VACINA, CURA, OUTRO = "iatf", "remedio", "vacina", "cura", "outro"
 PESAGEM, DIAGNOSTICO = "pesagem", "diagnostico"
 LUGAR, TROCA = "lugar", "troca"
-COM_VALOR = (PESAGEM, DIAGNOSTICO)          # cada animal tem o seu valor
-PRENHA, VAZIA = "Prenha", "Vazia"
-SO_FEMEA = (IATF, DIAGNOSTICO)
+PARTO, MONTA, ESCORE, TONUS, OVARIOS = "parto", "monta", "escore", "tonus", "ovarios"
+MUCO, GENETICA, ORDENHA = "muco", "genetica", "ordenha"
+PRENHA, VAZIA, SEM_NUMERO = "Prenha", "Vazia", "Sem número"
+
+# Uma parte do valor de cada animal. limites: (mínimo, máximo) de um número, ou None se é texto. mostrar: como se lê
+Parte = namedtuple("Parte", "rotulo limites obrigatoria mostrar")
+VALORES = {
+    PESAGEM: (Parte("Peso em kg", (10, 1500), True, "{} kg"),),
+    DIAGNOSTICO: (Parte("Prenha ou vazia", None, True, "{}"),),
+    PARTO: (Parte("Número da cria", None, False, "cria {}"), Parte("Segunda cria", None, False, "cria {}")),
+    ESCORE: (Parte("Escore, de 1 a 5", (1, 5), True, "{}"),),
+    TONUS: (Parte("Tônus, de 1 a 5", (1, 5), True, "{}"),),
+    OVARIOS: (Parte("Ovário esquerdo", None, False, "esquerdo {}"), Parte("Ovário direito", None, False, "direito {}")),
+    MUCO: (Parte("Muco", None, False, "muco {}"), Parte("Marca de bastão", None, False, "marca {}")),
+    GENETICA: (Parte("Escore ou resultado", None, True, "{}"),),
+    ORDENHA: (Parte("1ª ordenha, em kg", (0, 80), True, "{} kg"), Parte("2ª ordenha", (0, 80), False, "{} kg"),
+              Parte("3ª ordenha", (0, 80), False, "{} kg"))}
+COM_VALOR = tuple(VALORES)
+SO_FEMEA = (IATF, DIAGNOSTICO, PARTO, MONTA, TONUS, OVARIOS, MUCO, ORDENHA)
 TIPOS = {IATF: "IATF", REMEDIO: "Remédio", VACINA: "Vacina", CURA: "Cura", PESAGEM: "Pesagem",
-         DIAGNOSTICO: "Diagnóstico", LUGAR: "Lote", OUTRO: "Outro", TROCA: "Troca de brinco"}
+         DIAGNOSTICO: "Diagnóstico", PARTO: "Parto", LUGAR: "Lote", MONTA: "Monta natural", ESCORE: "Escore corporal",
+         TONUS: "Tônus uterino", OVARIOS: "Ovários", MUCO: "Muco e marca de bastão", GENETICA: "Genética", ORDENHA: "Ordenha",
+         OUTRO: "Outro", TROCA: "Troca de brinco"}
+PRINCIPAIS = (IATF, REMEDIO, VACINA, CURA, PESAGEM, DIAGNOSTICO, PARTO, LUGAR)      # os que a tela mostra de cara
+PRONTOS = ("Cio", "Aborto", "Castração", "Desmame")                                 # nomes do tipo outro, a um toque
 DA_LISTA = tuple(t for t in TIPOS if t != TROCA)
 PERDIDO, ESTRAGADO = "Perdido", "Estragado"
 MOTIVOS_DA_TROCA = {PERDIDO: "perdido", ESTRAGADO: "removido"}      # motivo: situação do brinco antigo no estoque
 CHIP, NUMERO = "chip", "número"
 OBRIGATORIO = {REMEDIO: ("produto", "Informe o remédio."), VACINA: ("produto", "Informe a vacina."),
                CURA: ("motivo", "Informe o que foi curado."), OUTRO: ("nome", "Informe o nome do manejo."),
-               LUGAR: ("nome", "Informe o lote.")}
+               LUGAR: ("nome", "Informe o lote."), MONTA: ("produto", "Informe o touro."),
+               GENETICA: ("produto", "Informe o procedimento.")}
 CAMPOS = ("nome", "produto", "dose", "motivo", "semen", "inseminador", "observacao")
 DIAS_PADRAO = "0, 8, 10"
 
@@ -147,7 +172,7 @@ def titulo(m):
         return f"IATF D{m['dia']}"
     if m["tipo"] == OUTRO:
         return m["nome"]
-    if m["tipo"] in COM_VALOR:
+    if m["tipo"] in COM_VALOR and m["tipo"] != GENETICA:
         return TIPOS[m["tipo"]]
     if m["tipo"] == LUGAR:
         return f"Lote {m['nome']}"
@@ -161,30 +186,70 @@ def titulos(manejos):
 
 
 def ler_valor(tipo, texto):
-    """'402,5 kg' -> '402,5'; 'p' -> 'Prenha'."""
-    texto = _limpo(texto).lower()
+    """'402,5 kg' -> '402,5'; 'p' -> 'Prenha'. O que tem mais de uma parte vem como lista ou 'CL / folículo'; a parte
+    vazia no meio vira '-'."""
     if tipo == DIAGNOSTICO:
-        valor = {"p": PRENHA, "prenha": PRENHA, "prenhe": PRENHA, "v": VAZIA, "vazia": VAZIA}.get(texto)
-        if valor is None:
-            raise ErroManejo("Responda prenha ou vazia.")
-        return valor
-    achado = re.fullmatch(r"(\d{1,4})(?:[.,](\d{1,2}))?\s*(?:kg)?", texto)
-    if not achado or not 10 <= int(achado[1]) <= 1500:
-        raise ErroManejo("Digite o peso em kg, entre 10 e 1500.")
+        achado = re.fullmatch(r"(?:(p|prenha|prenhe)(?:,? (\d{1,3})(?: dias?)?)?|(v|vazia))", _limpo(texto).lower())
+        if not achado or achado[2] and not 1 <= int(achado[2]) <= 300:
+            raise ErroManejo("Responda prenha ou vazia. Na prenha, a gestação vai até 300 dias.")
+        return VAZIA if achado[3] else PRENHA + (f" {int(achado[2])} dias" if achado[2] else "")
+    partes = VALORES[tipo]
+    escritos = texto if isinstance(texto, list) else str(texto or "").split("/")
+    escritos = [t if t not in ("-", SEM_NUMERO) else "" for t in (_limpo(str(e or "").replace("/", " ")) for e in escritos)]
+    if len(escritos) > len(partes):
+        raise ErroManejo("Há respostas a mais.")
+    escritos += [""] * (len(partes) - len(escritos))
+    lidos = [_ler_parte(p, t) for p, t in zip(partes, escritos)]
+    if not any(lidos):
+        if tipo == PARTO:                           # a cria ainda sem brinco
+            return SEM_NUMERO
+        raise ErroManejo("Preencha ao menos um campo.")
+    while not lidos[-1]:
+        lidos.pop()
+    return " / ".join(t or "-" for t in lidos)
+
+
+def _ler_parte(parte, texto):
+    if not texto and not parte.obrigatoria:
+        return ""
+    if parte.limites is None:
+        if not texto:
+            raise ErroManejo(f"Preencha: {parte.rotulo.lower()}.")
+        return texto[:60]
+    achado = re.fullmatch(r"(\d{1,4})(?:[.,](\d{1,2}))?\s*(?:kg)?", texto.lower())
+    menor, maior = parte.limites
+    if not achado or not menor <= float(f"{achado[1]}.{achado[2] or 0}") <= maior:
+        raise ErroManejo(f"{parte.rotulo}: digite um número entre {menor} e {maior}.")
     decimais = (achado[2] or "").rstrip("0")
     return str(int(achado[1])) + ("," + decimais if decimais else "")
+
+
+def partes_do_valor(tipo, valor):
+    """'CL / -' -> ['CL', '']: uma para cada parte."""
+    lidas = [t if t not in ("-", SEM_NUMERO) else "" for t in valor.split(" / ")]
+    return lidas + [""] * (len(VALORES[tipo]) - len(lidas))
 
 
 def valor_por_extenso(tipo, valor):
     if tipo == TROCA:
         return f"novo: {ID.formatar(valor)}" if valor else ""
-    return f"{valor} kg" if tipo == PESAGEM and valor else valor
+    if tipo not in COM_VALOR or not valor or valor == SEM_NUMERO:
+        return valor
+    return ", ".join(p.mostrar.format(t) for p, t in zip(VALORES[tipo], partes_do_valor(tipo, valor)) if t)
+
+
+def feito(m, valor):
+    """O que ficou gravado num animal, curto: "402 kg", "Prenha", "Escore corporal 3,5", "Vacina Raiva"."""
+    if m["tipo"] not in COM_VALOR:
+        return titulo(m)
+    texto = valor_por_extenso(m["tipo"], valor)
+    return texto if m["tipo"] in (PESAGEM, DIAGNOSTICO) else f"{titulo(m)} {texto[:1].lower()}{texto[1:]}"
 
 
 def descrever(m, valor=""):
     """O manejo por inteiro, para a linha do tempo. valor: o do animal, na pesagem e no diagnóstico."""
     partes = [titulo(m), valor_por_extenso(m["tipo"], valor), m["protocolo"] if m["tipo"] == IATF else "",
-              m["fazenda"] if m["tipo"] == LUGAR else "", m["produto"] if m["tipo"] in (IATF, CURA, OUTRO, *COM_VALOR) else "", m["dose"],
+              m["fazenda"] if m["tipo"] == LUGAR else "", m["produto"] if m["tipo"] in (IATF, CURA, OUTRO, PESAGEM, DIAGNOSTICO) else "", m["dose"],
               m["motivo"] if m["tipo"] != CURA else "", f"sêmen {m['semen']}" if m["semen"] else "",
               f"inseminador {m['inseminador']}" if m["inseminador"] else "", m["observacao"]]
     return " · ".join(p for p in partes if p)
@@ -488,7 +553,7 @@ def conferir_animal(m, animal):
 
 def registrar_animal(banco, manejo_id, animal, tag="", perfil_novo="", valor=""):
     """Um animal passou no manejo. Devolve (resposta, id do item); o id é None na leitura repetida.
-    valor: o peso ou o resultado, obrigatório na pesagem e no diagnóstico."""
+    valor: o deste animal, obrigatório nos que estão em COM_VALOR."""
     m = _conferir_aberto(banco, manejo_id)
     conferir_animal(m, animal)
     if m["tipo"] != TROCA:
@@ -607,6 +672,21 @@ def trocar_brinco(banco, animal, novo, motivo):
                for i in itens(banco, m["id"])):
             raise ErroManejo(f"O {qual} deste animal já foi trocado neste trabalho. Para corrigir, tire a troca antes.")
         return registrar_animal(banco, manejo_id, animal, animal["visual" if qual == NUMERO else "chip"] or "", valor=novo)[1]
+
+
+def trocar_avulso(banco, animal, novo, motivo):
+    """A troca de brinco sem um trabalho aberto: ela vira um manejo inteiro, já finalizado. No meio de um, entra nele.
+    Devolve o id do item, para desfazer()."""
+    if aberto(banco) is not None:
+        return trocar_brinco(banco, animal, novo, motivo)
+    if motivo not in MOTIVOS_DA_TROCA:
+        raise ErroManejo("Diga se o brinco foi perdido ou está estragado.")
+    with banco.transacao():
+        manejo_id = _criar(banco, {"tipo": TROCA, "nome": NUMERO if ID.e_visual(novo) else CHIP, "motivo": motivo},
+                           uuid.uuid4().hex, animal["fazenda_id"], date.today().isoformat(), "", [], na_lista=False)
+        item_id = registrar_animal(banco, manejo_id, animal, animal["visual" if ID.e_visual(novo) else "chip"] or "", valor=novo)[1]
+        banco.con.execute("UPDATE manejos SET fim=? WHERE id=?", (agora(), manejo_id))
+    return item_id
 
 
 def criar_animal(banco, visual=None, marca_fogo=""):
