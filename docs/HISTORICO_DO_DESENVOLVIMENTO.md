@@ -752,6 +752,11 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 - a lista é trocada por outra em vez de alterada, para não haver conflito entre celular e computador;
 - uma troca de brinco do celular que não serve aqui não entra, mas as leituras do brinco novo não vão para o animal errado.
 
-**Como foi conferido:** 345 testes (1 pulado), em Linux, 21 deles novos, e as telas em Chromium, em 1000×632 e 1000×560. A tela com mil animais no trabalho responde em menos de meio segundo. A ida e volta com o código do aplicativo 0.12 passou em simulação, com listas, lote, troca de brinco e animal sem chip. Ela mostrou uma falha, já corrigida: depois de um manejo de lote, gerar o arquivo para o celular dava erro.
+**Como foi conferido:** 352 testes (1 pulado), em Linux, 28 deles novos, e as telas em Chromium, em 1000×632 e 1000×560. A tela com mil animais no trabalho responde em menos de meio segundo. A ida e volta com o código do aplicativo 0.12 passou em simulação, com listas, lote, troca de brinco e animal sem chip. Ela mostrou uma falha, já corrigida: depois de um manejo de lote, gerar o arquivo para o celular dava erro.
+
+**Revisão antes de instalar:** falhas corrigidas, com teste para cada uma:
+- um manejo do celular em que nenhum animal pôde entrar voltava a cada sincronização e repetia o aviso no histórico. Agora a chave dele é guardada, e o celular para de mandar;
+- desfazer um lote antigo apagava um lote mais novo, ou o que tinha sido corrigido na ficha;
+- dois lotes no mesmo trabalho entram na ordem em que o animal os recebeu.
 
 **Falta conferir:** no Mac, com o bastão real, e a sincronização com o aplicativo 0.12 em aparelho de verdade.

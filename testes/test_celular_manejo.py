@@ -169,6 +169,37 @@ class TestLoteETrocaDoCelular(ComCelular):
         self.trazer(self.troca(A, NOVO), manejo(VACINA, "vacina", passou(NOVO, hora="09:05:00"), produto="Raiva"))
         self.assertEqual((R.animal(self.db, 1)["chip"], len(R.buscar_animais(self.db)), len(M.do_animal(self.db, 1))), (aqui, 3, 1))
 
+    def recebidos(self):
+        caminho = os.path.join(self.pasta, "i.json")
+        celular.exportar_rebanho(self.db, caminho)
+        with open(caminho, encoding="utf-8") as f:
+            return json.loads(json.load(f)["conteudo"])["manejos_recebidos"]
+
+    def test_o_que_nao_entrou_nao_volta_a_cada_sincronizacao(self):
+        R.corrigir_animal(self.db, 2, lote="Daqui")
+        recusados = (self.troca(A, B), manejo(LUGAR, "lugar", passou(B, lote_antes=""), nome="Compra"),
+                     manejo(D0, "iatf", passou(TOURO), iatf=IATF, dia=0))
+        self.assertEqual([self.trazer(*recusados)["sem_efeito"] for _ in range(3)], [3, 0, 0])
+        self.assertEqual((self.historico(1).count("não entrou"), self.historico(2).count("não entrou")), (1, 1))
+        self.assertLessEqual({TROCA, LUGAR, D0}, set(self.recebidos()))
+        self.assertEqual((M.listar(self.db), M.protocolos(self.db)), ([], []))
+
+    def test_troca_recusada_que_volta_ainda_diz_de_quem_e_o_brinco_novo(self):
+        R.trocar_brinco(self.db, 1, "901025000002008", "Perdido", "perdido")
+        self.trazer(self.troca(A, NOVO))
+        r = self.trazer(self.troca(A, NOVO), manejo(VACINA, "vacina", passou(NOVO, hora="09:05:00"), produto="Raiva"))
+        self.assertEqual((r["animais"], len(R.buscar_animais(self.db)), len(M.do_animal(self.db, 1))), (0, 3, 1))
+
+    def test_linha_com_erro_nao_e_dada_como_recebida(self):
+        ruim = {**passou(A), "linha_do_bastao": linha(A)["linha_do_bastao"][:-4] + "0000"}
+        self.trazer(manejo(VACINA, "vacina", ruim, produto="Raiva"))
+        self.assertNotIn(VACINA, self.recebidos())
+
+    def test_dois_lotes_no_mesmo_trabalho_na_ordem_em_que_foram_postos(self):
+        r = self.trazer(manejo(LUGAR, "lugar", passou(A, hora="09:10:00", lote_antes="Dois"), nome="Um"),
+                        manejo(D0, "lugar", passou(A, hora="09:00:00", lote_antes=""), nome="Dois"))
+        self.assertEqual((r["sem_efeito"], R.animal(self.db, 1)["lote"]), (0, "Um"))
+
     def test_troca_ruim_e_contada(self):
         for extra in ({"valor": "123"}, {"valor": A}, {"linha_do_bastao": linha(A)["linha_do_bastao"]}, {"feito_em": "ontem"}):
             item = {**self.troca(A, NOVO), "animais": [{**self.troca(A, NOVO)["animais"][0], **extra}]}

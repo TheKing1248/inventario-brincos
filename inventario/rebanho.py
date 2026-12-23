@@ -453,13 +453,19 @@ def mudar_de_lote(banco, animal_id, fazenda_id, lote, quando=None):
     with banco.transacao():
         transferencia = transferir(banco, animal_id, fazenda_id, quando=quando) if a["fazenda_id"] != fazenda_id else None
         banco.con.execute("UPDATE animais SET lote=?, atualizado_em=? WHERE id=?", (lote, agora(), animal_id))
-    return {"lote": a["lote"] or "", "transferencia": transferencia}
+    return {"lote": a["lote"] or "", "transferencias": [transferencia] if transferencia else []}
 
 
-def desfazer_lote(banco, animal_id, feito):
+def desfazer_lote(banco, animal_id, lote, feito):
+    """Volta ao lote de antes, se o animal ainda está no que foi posto. A fazenda também volta, se ele não teve outro
+    movimento depois."""
+    if (animal(banco, animal_id)["lote"] or "").casefold() != lote.casefold():
+        return
     with banco.transacao():
-        if feito["transferencia"]:
-            desfazer_transferencia(banco, feito["transferencia"])
+        for evento_id in reversed(feito["transferencias"]):
+            if evento_id != _ultimo_movimento(banco, animal_id):
+                break
+            desfazer_transferencia(banco, evento_id)
         banco.con.execute("UPDATE animais SET lote=?, atualizado_em=? WHERE id=?", (feito["lote"], agora(), animal_id))
 
 
@@ -489,16 +495,18 @@ def transferir(banco, animal_id, fazenda_destino_id, pasto="", quando=None):
     return evento_id
 
 
+def _ultimo_movimento(banco, animal_id):
+    return banco.con.execute("SELECT MAX(id) FROM eventos_animal WHERE animal_id=? AND fazenda_destino_id IS NOT NULL",
+                             (animal_id,)).fetchone()[0]
+
+
 def desfazer_transferencia(banco, evento_id):
     """Apaga uma transferência recém-feita e devolve o animal para onde estava. Só vale se ela ainda
     for o último movimento do animal."""
     e = banco.con.execute("SELECT * FROM eventos_animal WHERE id=? AND tipo=?", (evento_id, TRANSFERENCIA)).fetchone()
     if e is None:
         raise ErroRebanho("Transferência não encontrada.")
-    ultimo = banco.con.execute(
-        "SELECT id FROM eventos_animal WHERE animal_id=? AND fazenda_destino_id IS NOT NULL "
-        "ORDER BY id DESC LIMIT 1", (e["animal_id"],)).fetchone()
-    if ultimo["id"] != evento_id:
+    if _ultimo_movimento(banco, e["animal_id"]) != evento_id:
         raise ErroRebanho("O animal já teve outro movimento depois dessa transferência.")
     anterior = banco.con.execute(
         "SELECT * FROM eventos_animal WHERE animal_id=? AND fazenda_destino_id IS NOT NULL AND id<>? "

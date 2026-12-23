@@ -631,6 +631,23 @@ def registrar_chip(banco, manejo_id, tag, valor="", sexo=""):
         return registrar_animal(banco, manejo_id, R.animal(banco, feito["animal_id"]), tag, feito["brincos"][0][1], valor)
 
 
+def _desfazer_lugar(banco, item, lote):
+    """O animal só volta ao lote de antes se este foi o último. Se ele recebeu outro depois, é o outro que passa a
+    voltar para lá quando for desfeito."""
+    antes = json.loads(item["antes"])
+    depois = banco.con.execute(
+        "SELECT i.id, i.antes FROM manejo_animais i JOIN manejos m ON m.id=i.manejo_id "
+        "WHERE i.animal_id=? AND i.id>? AND m.tipo=? AND i.antes<>'' ORDER BY i.id LIMIT 1", (item["animal_id"], item["id"], LUGAR)).fetchone()
+    if depois is None:
+        R.desfazer_lote(banco, item["animal_id"], lote, antes)
+        return
+    seguinte = json.loads(depois["antes"])
+    if seguinte["lote"].casefold() == lote.casefold():      # diferente: foi mudado na ficha entre os dois
+        seguinte["lote"] = antes["lote"]
+    seguinte["transferencias"] = antes["transferencias"] + seguinte["transferencias"]
+    banco.con.execute("UPDATE manejo_animais SET antes=? WHERE id=?", (json.dumps(seguinte), depois["id"]))
+
+
 def desfazer(banco, item_id):
     """Tira um animal do manejo, com o evento dele. Se a leitura tinha criado o perfil e o animal não tem
     mais nada no histórico, o perfil também sai. Devolve True se o perfil saiu."""
@@ -638,9 +655,10 @@ def desfazer(banco, item_id):
     if i is None:
         return False
     with banco.transacao():
-        tipo = manejo(banco, i["manejo_id"])["tipo"]
+        feito = manejo(banco, i["manejo_id"])
+        tipo = feito["tipo"]
         if i["antes"] and tipo == LUGAR:
-            R.desfazer_lote(banco, i["animal_id"], json.loads(i["antes"]))
+            _desfazer_lugar(banco, i, feito["nome"])
         elif i["antes"] and tipo == TROCA:
             R.desfazer_troca(banco, i["animal_id"], i["valor"], json.loads(i["antes"]))
         banco.con.execute("DELETE FROM manejo_animais WHERE id=?", (item_id,))

@@ -66,6 +66,56 @@ class TestTrabalho(ComBanco):
         self.assertEqual(R.animal(self.db, a)["chip"], CHIPS[0])
         self.integro()
 
+    def por_no_lote(self, fazenda, nome, animal_id):
+        m = M.iniciar(self.db, "lugar", fazenda, nome=nome)
+        M.registrar_animal(self.db, m, R.animal(self.db, animal_id))
+        M.finalizar(self.db, m)
+        return M.itens(self.db, m)[0]["id"]
+
+    def onde(self, animal_id):
+        a = R.animal(self.db, animal_id)
+        return a["lote"], a["fazenda_id"]
+
+    def test_desfazer_lote_antigo_nao_apaga_o_mais_novo(self):
+        f2, f3 = R.salvar_fazenda(self.db, "F2"), R.salvar_fazenda(self.db, "F3")
+        for primeiro in (True, False):
+            a = self.animal(CHIPS[0 if primeiro else 1], lote="Velho")
+            um, dois = self.por_no_lote(f2, "L1", a), self.por_no_lote(f3, "L2", a)
+            M.desfazer(self.db, um if primeiro else dois)
+            self.assertEqual(self.onde(a), ("L2", f3) if primeiro else ("L1", f2))
+            M.desfazer(self.db, dois if primeiro else um)
+            self.assertEqual(self.onde(a), ("Velho", self.fazenda))
+        self.integro()
+
+    def test_desfazer_lote_respeita_a_ficha_e_a_transferencia(self):
+        f2, f3 = R.salvar_fazenda(self.db, "F2"), R.salvar_fazenda(self.db, "F3")
+        a, b, c = (self.animal(chip) for chip in CHIPS[:3])
+        na_ficha = self.por_no_lote(self.fazenda, "L1", a)
+        R.corrigir_animal(self.db, a, lote="L9")
+        M.desfazer(self.db, na_ficha)
+        self.assertEqual(self.onde(a), ("L9", self.fazenda))
+        transferido = self.por_no_lote(f2, "L1", b)
+        R.transferir(self.db, b, f3)
+        M.desfazer(self.db, transferido)
+        self.assertEqual(self.onde(b), ("", f3))
+        um = self.por_no_lote(self.fazenda, "L1", c)
+        R.corrigir_animal(self.db, c, lote="L9")
+        dois = self.por_no_lote(self.fazenda, "L2", c)
+        M.desfazer(self.db, um)
+        M.desfazer(self.db, dois)
+        self.assertEqual(self.onde(c)[0], "L9", "volta ao que estava na ficha entre os dois")
+
+    def test_trocar_o_lote_de_um_animal_no_trabalho_aberto(self):
+        a = self.animal(CHIPS[0], lote="Velho")
+        um = M.iniciar_varios(self.db, [LOTE], self.fazenda)[0]
+        M.passar(self.db, tag=CHIPS[0])
+        dois = M.acrescentar(self.db, {"tipo": "lugar", "nome": "Outro"}, na_lista=False)
+        M.mudar_animal(self.db, dois, R.animal(self.db, a), True)
+        M.mudar_animal(self.db, um, R.animal(self.db, a), False)
+        self.assertEqual(self.onde(a)[0], "Outro")
+        M.mudar_animal(self.db, dois, R.animal(self.db, a), False)
+        self.assertEqual(self.onde(a)[0], "Velho")
+
     def test_troca_recusada_nao_muda_nada(self):
         a, _b = self.animal(CHIPS[0]), self.animal(CHIPS[1])
         M.iniciar_varios(self.db, [RAIVA], self.fazenda)

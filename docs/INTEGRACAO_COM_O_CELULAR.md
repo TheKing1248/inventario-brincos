@@ -146,6 +146,7 @@ Na ida, `edicoes_recebidas` são as chaves que já chegaram, aplicadas ou à esp
 - Quem recebe confere o formato, a versão e a conta, nesta ordem, antes de ler o conteúdo. Se algo não bater, **nada é gravado**, e o aviso pede para enviar de novo.
 - Cada leitura leva também a linha original do bastão, com o código dele (CRC-16), que é conferido outra vez aqui.
 - O conteúdo vai como texto para a conta não depender de espaços ou da ordem dos campos.
+- `manejos_recebidos` inclui o manejo em que nenhum animal pôde entrar: mandar de novo daria no mesmo. Se todas as linhas dele chegaram com erro, ele não entra na lista, e o celular manda outra vez.
 - Arquivos das versões 0.3 a 0.7 do aplicativo usam formatos anteriores e são recusados, com o aviso de atualizar o aplicativo. Os dados continuam no celular.
 - A conta detecta erro, e não falsificação: quem alterar o arquivo de propósito pode refazê-la.
 
