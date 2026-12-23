@@ -759,4 +759,8 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 - desfazer um lote antigo apagava um lote mais novo, ou o que tinha sido corrigido na ficha;
 - dois lotes no mesmo trabalho entram na ordem em que o animal os recebeu.
 
-**Falta conferir:** no Mac, com o bastão real, e a sincronização com o aplicativo 0.12 em aparelho de verdade.
+**Instalado** no MacBook Air em 23/12/2026, às 6h38, no commit `761382b`: 351 testes aprovados e 1 pulado no Mac, banco no esquema 3, integridade e contagens conferidas, com backup antes.
+
+**Depois da instalação, ainda não instalado:** quando a busca terminava sem achar um bastão conhecido, a tela continuava em "Procurando…". Agora ela pede para escolher na lista ou procurar de novo.
+
+**Falta conferir:** um manejo em lote no Mac, com o bastão real, e a sincronização com o aplicativo 0.12 em aparelho de verdade.
