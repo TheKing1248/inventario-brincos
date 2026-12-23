@@ -26,6 +26,7 @@ const ICONES = {
   certo: '<path d="M20 6 9 17l-5-5"/>', x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   mais: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
   cabo: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+  computador: '<rect width="18" height="12" x="3" y="4" rx="2"/><path d="M2 20h20"/>',
   celular: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
   levar: '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>', trazer: '<path d="M17 7 7 17"/><path d="M17 17H7V7"/>',
   bluetooth: '<path d="m7 7 10 10-5 5V2l5 5L7 17"/>', busca: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',

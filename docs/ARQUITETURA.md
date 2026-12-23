@@ -40,6 +40,9 @@ inventario/
 ├── identificacao.py       tipos de brinco, cores, chaves, validação, formatação
 ├── estoque.py             REGRAS: o que uma leitura faz em cada modo
 ├── rebanho.py             REGRAS do módulo Rebanho: animais, fazendas, brincos aplicados, linha do tempo
+├── manejo.py              REGRAS dos manejos: IATF em etapas, remédio, vacina, cura; ver MANEJO.md
+├── idade.py               nascimento e idade: "8 meses" vira o mês de nascimento
+├── exportacao.py          pacote de planilhas (perfis e manejos) para outro sistema, com SHA-256
 ├── contagem.py            REGRAS da contagem do rebanho (balanço): esperados, contados, faltando, de fora
 ├── relatorios.py          monta os relatórios HTML (independe da interface)
 ├── recuperacao.py         marcador de sessão em andamento e registro de travamentos
@@ -54,6 +57,7 @@ inventario/
 │   ├── banco.py           Banco: consultas, transações, backup, restauração, selo
 │   ├── integridade.py     integrity_check, consistência, hash SHA-256, selo
 │   ├── celular.py         trocar dados com o aplicativo Android
+│   ├── divergencias.py    o que mudou nos dois lados, à espera da escolha
 │   └── planilhas.py       exportar/importar CSV
 └── interface/
     ├── janela.py          main(): cria a janela, trava de instância única, fechamento e sinais do sistema
@@ -63,7 +67,7 @@ inventario/
     ├── acoes.py           @acao marca o que a página pode pedir; Recado é o erro que vira aviso
     ├── paginas/           o que cada página mostra (dados) e o que cada botão faz: estoque (Entrada, Saída e
     │                      Conferência), brincos, resultado, sessoes, monitor, identificar, transferir, contagem,
-    │                      animais, fazendas, celular
+    │                      animais, fazendas, celular, diferencas
     ├── janelas.py         o mesmo para as fichas e janelinhas: brinco, lote, animal, backup, relatórios, debug…
     ├── textos.py          cor, som e frase de cada resultado; o número em partes, para destacar o final
     ├── emissao.py         quando e onde salvar os relatórios
@@ -140,6 +144,7 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 | `tag` | chave única: 15 dígitos ou `V-COR-NÚMERO` |
 | `tipo` | `eletronico` ou `visual` |
 | `cor`, `numero_visual` | para brincos visuais (o número visual também pode ser usado em chips) |
+| `situacao_em` | quando a situação mudou. Decide, na troca com o celular, se vale a leitura do campo ou o que está aqui. Vazia em registros antigos: vale `atualizado_em` |
 | `descricao`, `lote`, `local`, `observacao` | texto livre |
 | `status` | `ativo` (em estoque), `removido`, `vendido`, `morto`, `perdido` |
 | `criado_em`, `atualizado_em` | `AAAA-MM-DD HH:MM:SS` |
@@ -165,15 +170,15 @@ O arquivo é `dados/inventario.db`, em modo **WAL** (*write-ahead log*): leitura
 | `repetida` | 1 se já tinha sido lido nesta sessão |
 | `resultado` | um dos resultados da tabela da seção 3 |
 
-Índice: `ix_leituras_sessao (sessao_id, tag)`.
+Índices: `ix_leituras_sessao (sessao_id, tag)` e `ix_leituras_tag (tag, lido_em)`, este para a última leitura de cada brinco.
 
-**Módulo Rebanho:** `fazendas`, `animais`, `animal_brincos`, `eventos_animal`, `contagens` e `contagem_itens`. Estão descritas em [REBANHO.md](REBANHO.md), seção 5.
+**Módulo Rebanho:** `fazendas`, `animais`, `animal_brincos`, `eventos_animal`, `contagens` e `contagem_itens`, descritas em [REBANHO.md](REBANHO.md), seção 5; `iatf`, `manejos` e `manejo_animais`, em [MANEJO.md](MANEJO.md), seção 4.
 
 ### Migrações
 
-Um banco só com o estoque (versão 1) ganha as tabelas do Rebanho ao ser aberto. Antes disso, `Banco._guardar_copia_antes_do_rebanho` guarda uma cópia dele ao lado, uma única vez.
+Um banco de uma versão anterior ganha as tabelas novas ao ser aberto. Antes disso, `Banco._guardar_copia_antes_de_atualizar` guarda uma cópia dele ao lado, uma única vez: `.antes-do-rebanho` ou `.antes-do-manejo`.
 
-Colunas novas são adicionadas com `ALTER TABLE` ao abrir o banco (`esquema.MIGRACOES`). Um banco criado por uma versão antiga é atualizado sozinho, e backups antigos restaurados também.
+Colunas novas são adicionadas com `ALTER TABLE` ao abrir o banco (`esquema.MIGRACOES`). Um banco criado por uma versão antiga é atualizado sozinho, e backups antigos restaurados também. `esquema.VERSAO_DO_ESQUEMA` fica gravada no banco: aumente-a ao mudar tabelas ou colunas, para que uma versão antiga do programa recuse o banco novo.
 
 ### Transações
 

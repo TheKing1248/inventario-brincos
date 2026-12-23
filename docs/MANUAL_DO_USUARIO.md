@@ -25,16 +25,17 @@ A tela de abertura também para se o banco estiver com defeito, e oferece **Rest
 
 ![Tela de Entrada](imagens/entrada.png)
 
-No alto fica o **menu**, com uma palavra para cada tarefa. O teclado também serve: **Cmd+1** a **Cmd+8**, na ordem do menu.
+No alto fica o **menu**, com uma palavra para cada tarefa. O teclado também serve: **Cmd+1** a **Cmd+9**, na ordem do menu.
 
 | Estoque de brincos | Rebanho |
 |---|---|
 | **Entrada** (Cmd+1) | **Identificar** (Cmd+5) |
 | **Saída** (Cmd+2) | **Transferir** (Cmd+6) |
 | **Conferência** (Cmd+3) | **Contagem** (Cmd+7) |
-| **Brincos** (Cmd+4) | **Animais** (Cmd+8) |
+| **Brincos** (Cmd+4) | **Manejo** (Cmd+8) |
+| | **Animais** (Cmd+9) |
 
-As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md). O restante deste manual trata do estoque.
+As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md), e [MANEJO.md](MANEJO.md) para os manejos. O restante deste manual trata do estoque.
 
 **A leitura do bastão vai para a tela que está aberta.** Em Entrada, o brinco entra; em Saída, ele sai; em Brincos, o programa só mostra o brinco e não muda nada.
 
@@ -62,7 +63,9 @@ O **ícone do celular**, no alto à direita, abre a troca com o aplicativo Andro
 
 **Sincronizar** faz tudo por Bluetooth, sem arquivo. No celular, toque em **••• → Sincronizar por Bluetooth**. Confira se os 4 números são os mesmos nas duas telas, clique em **É este** e toque em **Permitir** no celular. O programa traz o que foi feito no campo e depois leva o rebanho atualizado. Verde: os dois lados conferiram e gravaram. Amarelo com "Entrou, mas o rebanho não foi": a conexão caiu no meio; sincronize de novo, que nada se repete. O bastão pode continuar conectado.
 
-**Por arquivo:** **Levar arquivo** grava o arquivo para o celular, com os animais e os brincos, e **Trazer arquivo** recebe as entradas, saídas, conferências e contagens feitas no campo. Se um brinco mudou aqui depois da leitura no campo, vale o que está aqui: a tela fica amarela e diz quantas leituras não mudaram nada. O programa confere o arquivo inteiro antes de usar. Se ele se corrompeu no caminho, a tela fica vermelha e nada muda: envie de novo. Ver [INTEGRACAO_COM_O_CELULAR.md](INTEGRACAO_COM_O_CELULAR.md).
+**Por arquivo:** **Levar arquivo** grava o arquivo para o celular, com os animais e os brincos, e **Trazer arquivo** recebe as entradas, saídas, conferências e contagens feitas no campo. O programa confere o arquivo inteiro antes de usar. Se ele se corrompeu no caminho, a tela fica vermelha e nada muda: envie de novo. Ver [INTEGRACAO_COM_O_CELULAR.md](INTEGRACAO_COM_O_CELULAR.md).
+
+**Escolher o que manter:** se a mesma informação mudou no celular e no computador, a tela fica amarela. Clique em **Escolher o que manter**. Aparece uma diferença por vez: o brinco ou o animal, o valor e a data de cada lado. Clique no que deve ficar. **Escolher depois** passa para a próxima; até a escolha, vale o que está no computador, e a tela **Celular** continua mostrando quantas faltam. No fim, sincronize de novo, ou leve o arquivo, para o celular ficar igual.
 
 ### O botão •••
 

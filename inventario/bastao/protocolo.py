@@ -25,18 +25,19 @@ log = logging.getLogger("inventario.bastao")
 
 UUID_SERVICO = "0000ffe0-0000-1000-8000-00805f9b34fb"
 UUID_DADOS = "0000ffe1-0000-1000-8000-00805f9b34fb"
+NOME_CONHECIDO = "RFID_UART"        # o único aparelho em que os pedidos foram conferidos
 NOMES_BASTAO = ("rfid", "uart", "eid", "fdx", "hdx", "reader", "stick", "allflex",
                 "tru", "xrs", "gallagher", "agrident", "datamars")
 
 # 15 dígitos: 3 do país/fabricante + 12 do animal, com ou sem separador.
-_PADRAO_15 = re.compile(r"(?<!\d)(\d{3})[ \-_.:]?(\d{12})(?!\d)")
+_PADRAO_15 = re.compile(r"(?<!\d)(\d{3})[ \-_.:]?(\d{12})(?!\d)", re.ASCII)
 # Alguns leitores mandam o país com 4 dígitos (0982 000123456789).
-_PADRAO_16 = re.compile(r"(?<!\d)0(\d{3})[ \-_.:]?(\d{12})(?!\d)")
+_PADRAO_16 = re.compile(r"(?<!\d)0(\d{3})[ \-_.:]?(\d{12})(?!\d)", re.ASCII)
 _PADRAO_TIPO = re.compile(r"(FDX-?B|FDX-?A|HDX|EM4\d+)", re.I)
 # Começo das linhas do bastão testado, que sempre manda o código: sem ele, a linha chegou cortada.
 _PADRAO_COM_CODIGO = re.compile(r"U(FDX|HDX)")
 _PADRAO_CODIGO = re.compile(r"[0-9A-Fa-f]{4}")
-_PADRAO_TEMPERATURA = re.compile(r"\d{12} +(-?\d{1,2}\.\d+) *(?:\*|$)")
+_PADRAO_TEMPERATURA = re.compile(r"\d{12} +(-?\d{1,2}\.\d+) *(?:\*|$)", re.ASCII)
 _FIM_DE_LINHA = re.compile(r"[\r\n]+")
 
 
@@ -69,6 +70,9 @@ def dados_da_resposta(pacote):
     return pacote[3:-1] if pacote[-1] == _conferencia(pacote[:-1]) else None
 
 
+LINHA_MAXIMA = 512      # caracteres; a do bastão tem cerca de 30
+
+
 class MontadorDeLinhas:
     """Junta os pedaços que chegam do bastão, por Bluetooth ou por cabo, em linhas inteiras."""
 
@@ -78,6 +82,9 @@ class MontadorDeLinhas:
     def receber(self, dados):
         """Devolve as linhas que se completaram com estes bytes. O que sobrar fica em `resto`."""
         *linhas, self.resto = _FIM_DE_LINHA.split(self.resto + bytes(dados).decode("latin-1"))
+        if len(self.resto) > LINHA_MAXIMA:      # não é um bastão, ou ele parou de mandar fim de linha
+            log.warning("Descartados %d bytes sem fim de linha", len(self.resto))
+            self.resto = ""
         return [l.strip() for l in linhas if l.strip()]
 
     def descarregar(self):
@@ -166,3 +173,8 @@ def formatar_tag(tag):
 def parece_bastao(nome, servicos):
     nome = (nome or "").lower()
     return UUID_SERVICO in [s.lower() for s in servicos or []] or any(n in nome for n in NOMES_BASTAO)
+
+
+def conecta_sozinho(nome):
+    """Só o bastão conhecido dispensa a pergunta: "iPhone de Heidi" também parece um bastão ("eid")."""
+    return (nome or "").strip() == NOME_CONHECIDO

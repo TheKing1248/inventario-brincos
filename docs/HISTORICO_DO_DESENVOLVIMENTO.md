@@ -619,3 +619,116 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Falta conferir:** no bastão real. A resposta dele a este comando nunca foi gravada, e o teste espera as leituras guardadas serem copiadas.
 
 **Instalação (22/12/2026, 18h31):** a versão `ca27475`, com esta opção e a sincronização por Bluetooth, substituiu a anterior no MacBook Air. Dados iguais, bastão conectado, hora aceita e bateria lida (88%). A opção de apagar não foi usada.
+
+## 44. Perfil do animal e manejos (22/12/2026)
+
+**Pedido:** o número do brinco e o de fogo apontarem para um animal só, com um perfil: categoria (vaca, bezerro, touro, tourinho), idade, sexo e tudo o que foi feito de manejo (IATF com D0, D8 e D10, remédios, cura). No final, levar tudo para o sistema web.
+
+**O que mudou:** tela **Manejo**, com as regras em `manejo.py`; idade calculada pelo nascimento (`idade.py`); categoria e sexo conferidos um com o outro; marca de fogo única no rebanho; completar perfis, um a um ou vários; pacote de planilhas em `exportacao.py`. Três tabelas novas; nenhuma existente mudou. Detalhes em [MANEJO.md](MANEJO.md).
+
+**Decisões:**
+- chip sem animal cria o perfil na hora: no curral, parar para cadastrar faria perder o manejo;
+- a idade é guardada como nascimento, porque a idade muda e o nascimento não;
+- os dias da IATF são escolhidos em cada protocolo, porque variam (0, 8, 10; 0, 7, 9);
+- "curado" foi entendido como o tratamento e a data dele (umbigo, bicheira), e não como alta de uma doença;
+- planilhas simples e conferidas, porque o sistema de destino ainda não é conhecido.
+
+**Problema encontrado:** a verificação dava erro num backup sem as tabelas mais novas, então os backups feitos antes desta mudança não poderiam ser restaurados. Agora a tabela que falta é ignorada na conferência e criada na restauração.
+
+**Como foi conferido:** 185 testes (1 pulado), em Linux, e as telas clicadas em Chromium, em 1180×752 e 1000×632, do D0 à exportação.
+
+**Falta conferir:** no Mac, com o bastão de verdade.
+
+## 45. Receber manejos e perfis do celular (22/12/2026)
+
+**Pedido:** os dois programas registrarem os manejos, e o computador continuar como o principal.
+
+**O que mudou:** os arquivos trocados passaram à versão 4. A ida leva as IATFs em andamento, o histórico de cada animal e o que já foi digitado; a volta traz manejos e perfis. As regras ficam em `celular_manejo.py`. Nenhuma tabela mudou.
+
+**Decisões:**
+- cada manejo tem uma chave própria, em vez de ser reconhecido por nome e hora;
+- o arquivo de volta da versão 3 continua aceito, porque a 4 só acrescentou campos;
+- quem já passou na etapa da IATF não passa de novo, venha de onde vier;
+- o sistema de destino é o Fertili 360, confirmado pelo Athos. A planilha no formato dele espera um exemplo exportado de lá.
+
+**Como foi conferido:** 203 testes (1 pulado), em Linux.
+
+**Falta conferir:** com o aplicativo, que ainda não tem a tela de manejo.
+
+## 46. Análise do Fertili 360 e os primeiros campos da ponte (22/12/2026)
+
+**Pedido:** ver o que o Fertili 360 pede, para o programa servir de controle: captar os dados, confrontar com o Fertili e preparar os lançamentos.
+
+**O que se viu:** a importação de lá é uma grade para colar blocos de planilha, com uma tela por tipo de manejo. A exportação sai em CSV e Excel. As colunas estão em [MANEJO.md](MANEJO.md), seção 5. Nada foi alterado no Fertili.
+
+**O que mudou:** o perfil ganhou o **Número no Fertili**, e a última etapa da IATF ganhou **sêmen** e **inseminador**, na tela, no pacote de planilhas e na troca com o celular.
+
+**Decisões:**
+- o número do Fertili fica separado da marca de fogo, porque os dois podem ser diferentes;
+- os dois sistemas serão ligados pelo chip, que não se repete;
+- as planilhas no formato de lá esperam um teste de colagem com um animal.
+
+**Como foi conferido:** 218 testes (1 pulado), em Linux, e as telas novas em Chromium, em 1180×752 e 1000×632.
+
+**Falta:** pesagem, diagnóstico de gestação, as planilhas no formato do Fertili e o confronto.
+
+## 47. Confronto e lançamentos do Fertili, pesagem e diagnóstico
+
+**Pedido:** que o programa seja o controle: confrontar com o Fertili e preparar os lançamentos. O teste de colagem com um animal foi cancelado pelo usuário; nada foi gravado no Fertili.
+
+**O que mudou**
+- **Comparar com o Fertili** (`inventario/fertili.py`): lê a lista de Bovinos exportada em CSV e mostra o que não bate. Liga pelo chip e só usa o número quando ele não se repete.
+- **Lançar no Fertili:** cada manejo vira um bloco com as colunas da tela de importação de lá, pronto para copiar. O que já foi lançado fica marcado.
+- **Pesagem** e **Diagnóstico** de gestação: a tela pede o valor depois de cada leitura e só grava com ele.
+- Colunas novas em `manejo_animais`: `valor` e `fertili_em`.
+
+**Como foi conferido:** 233 testes (1 pulado), em Linux, e as telas em Chromium, em 1000×632, com dados inventados. **Não conferido:** a colagem no Fertili, um arquivo exportado de verdade, a cópia no Mac e o bastão.
+
+**No celular:** o app Bastão 0.10 passa a lançar manejos e a editar perfis, pelo formato 4. O arquivo de ida ganhou `atualizado_em` em cada animal, para o celular saber qual edição é mais nova. Ida e volta conferidas entre o código dos dois programas, em simulação: 4 manejos e 2 perfis chegaram uma vez só, mesmo importando de novo.
+
+## 48. Revisão geral do programa (22/12/2026)
+
+**Pedido:** passar um pente fino no programa do computador e no do celular: inconsistências, defeitos, estouro de memória, segurança, arquitetura e vícios de programação, com as correções.
+
+**Como foi feito:** o código foi lido por inteiro. Os defeitos principais viraram testes que falhavam, e só depois foram corrigidos.
+
+**O que mudou:** a lista completa, com o que ficou como está e por quê, está em [REVISAO_GERAL.md](REVISAO_GERAL.md). O mais importante:
+- restaurar backup não trava mais ao escolher o próprio banco, funciona com o banco atual danificado e recusa arquivo que não é do programa;
+- a contagem fecha: um chip identificado no meio dela passa a contar para o animal;
+- planilha com célula vazia não apaga o cadastro, e acentos do Excel em português entram certos;
+- corrigir a ficha de um brinco no computador não anula mais o que foi feito com ele no campo.
+
+**Decisões:**
+- as tabelas ganharam uma coluna (`brincos.situacao_em`) e um índice. O banco é atualizado sozinho ao abrir;
+- o formato da troca com o celular não mudou.
+
+**Depois, com o manejo:** esta versão junta também o perfil do animal, os manejos e o Fertili (seções 44 a 47), revisados do mesmo jeito.
+
+**Como foi conferido:** 298 testes (1 pulado), em Linux, e a ida e volta com o código do aplicativo 0.10.1, em simulação: estoque, contagem, manejo e perfil, por arquivo e por Bluetooth.
+
+**Falta conferir:** no Mac, com o bastão real.
+
+## 49. Escolher o que manter quando celular e computador divergem (22/12/2026)
+
+**Pedido:** uma tela que pergunte, em detalhe, qual das alterações manter. Antes, o programa decidia sozinho: na situação do brinco valia o computador, e nas informações, o mais recente.
+
+**O que mudou**
+- **Tela Diferenças:** uma pergunta por vez, com o valor e a data de cada lado, e o botão **Escolher depois**.
+- `inventario/armazenamento/divergencias.py` guarda as diferenças e grava a escolha. Tabelas novas: `divergencias` e `edicoes_recebidas`. O esquema passou à versão 2.
+- Cada edição do celular traz uma chave e o valor que ele tinha recebido daqui. A versão do arquivo continua a 4, que ainda não estava instalada em nenhum aparelho.
+
+**Decisões:**
+- só há pergunta quando os dois lados mudaram; o que só mudou no celular entra direto;
+- a sincronização não espera a escolha, porque o celular desiste depois de 1 minuto;
+- até a escolha, vale o computador, que é o principal;
+- categoria e sexo são uma pergunta só, porque um depende do outro.
+
+**Problemas encontrados:** um arquivo que chega sem o de ida ter voltado ao celular faria uma pergunta falsa; por isso, o que o próprio celular mandou antes não conta como mudança daqui. E um animal apagado podia deixar a pergunta dele para o próximo, que recebe o mesmo número.
+
+**Revisão antes de instalar:** três defeitos corrigidos, com um teste para cada um. Uma edição recusada pelas regras se perdia, e agora vira pergunta; uma edição repetida travava a troca se o chip tivesse mudado de animal; e corrigir só a maiúscula não tinha efeito.
+
+**Como foi conferido:** a suíte inteira (324 testes, 1 pulado), em Linux, com o Bluetooth simulado; as telas em Chromium, em 1280×800 e 1000×660; e a ida e volta com o código do aplicativo 0.11, em simulação: edição só no celular, nos dois lados, repetida e com a confirmação perdida, escolhendo o celular e o computador.
+
+**Instalado no Mac em 22/12/2026, às 20:27** (commit `cc2d2c9`), no lugar da versão anterior, com backup do programa e dos dados antes. No Mac, 323 testes passaram e 1 foi pulado. O banco passou ao esquema 2, com a integridade conferida e as mesmas contagens de antes. O bastão real conectou, aceitou a hora e informou a bateria. O número mostrado pelo programa continua 2.1.0.
+
+**Falta conferir:** no Mac, as telas novas e a sincronização com o celular de verdade.

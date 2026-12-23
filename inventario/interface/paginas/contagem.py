@@ -48,6 +48,7 @@ class Contagem(Pagina):
             return
         if aberta["id"] != self.contagem_id:                # contagem que ficou em andamento
             self.contagem_id, self.feitos = aberta["id"], []
+        C.rever(self.db, self.contagem_id)
         self.app.aguardar(detalhe="Continue de onde parou.")
 
     def dados(self):
@@ -91,6 +92,7 @@ class Contagem(Pagina):
         if cid is None:
             return None
         totais = C.finalizar(self.db, cid)
+        self.app.verificar_integridade()                    # e sela o banco, como no fim de uma sessão
         self.contagem_id, self.finalizada, self.feitos = None, cid, []
         faltaram = totais["faltando"]
         self.app.mostrar(textos.ESPERA if faltaram else textos.OK, "Contagem finalizada",

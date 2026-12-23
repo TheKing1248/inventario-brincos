@@ -114,6 +114,17 @@ body[data-cor="repetido"] .fita .t-repetido, body[data-cor="erro"] .fita .t-erro
 .trocas .forte { background: var(--texto); color: var(--fundo); } .trocas .forte b { font-size: 32px; } .trocas .forte small { color: inherit; opacity: .75; }
 .trocas b { display: block; font-size: 24px; font-weight: 740; line-height: 1.1; } .trocas small { display: block; font-size: 17px; color: var(--suave); margin-top: 5px; }
 
+/* diferenças: os dois valores lado a lado, do mesmo tamanho */
+.lados { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 18px 56px 28px; flex: none; }
+.lados button { background: var(--carta); border-radius: 26px; padding: 24px 28px; display: flex; flex-direction: column; min-width: 0; }
+.lados button:hover, .lados button:focus-visible { background: var(--texto); color: var(--fundo); }
+.lados .nome { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 640; }
+.lados b { font-size: 46px; font-weight: 780; font-stretch: 88%; letter-spacing: -.02em; line-height: 1.05; margin-top: 14px; overflow-wrap: anywhere; max-height: 3.15em; overflow-y: auto; }
+.lados b.longo { font-size: 24px; font-weight: 640; font-stretch: 100%; letter-spacing: 0; line-height: 1.25; max-height: 6.3em; }
+.lados small { font-size: 17px; margin: 8px 0 20px; opacity: .8; }
+.lados .manter { margin-top: auto; background: var(--texto); color: var(--fundo); border-radius: 14px; padding: 13px 0; text-align: center; font-size: 19px; font-weight: 720; }
+.lados button:hover .manter, .lados button:focus-visible .manter { background: var(--fundo); color: var(--texto); }
+
 /* ---------- páginas de lista ---------- */
 .alto { padding: 2.6vh 56px 22px; display: flex; align-items: flex-end; gap: 22px; flex: none; }
 .alto h1 { font-size: 78px; font-weight: 780; font-stretch: 84%; letter-spacing: -.03em; line-height: .92; white-space: nowrap; }
@@ -224,6 +235,7 @@ body[data-cor="repetido"] .fita .t-repetido, body[data-cor="erro"] .fita .t-erro
 @media (max-height: 720px) { .gigante { line-height: .88; } .prefixo { margin-top: 1.4vh; font-size: 32px; min-height: 36px; } .pe { padding: 16px 56px; } .fita { min-height: 80px; padding-bottom: 16px; }
   .veu { padding: 14px; } .cartao { padding: 22px 30px 20px; } .cartao h2 { font-size: 31px; } .cartao .x { top: 16px; } .miolo { margin: 12px -30px 0; padding: 2px 30px; } .botoes { margin-top: 14px; }
   .forma { gap: 8px; } .entrada { padding: 6px 16px 4px; } .entrada input, .entrada select { height: 27px; } .ficha { margin-top: 12px; } .chave { padding: 8px 0; }
+  .lados { padding-top: 10px; padding-bottom: 18px; } .lados button { padding: 18px 24px; } .lados b:not(.longo) { font-size: 38px; margin-top: 8px; } .lados small { margin-bottom: 14px; }
   .trio { padding-bottom: 14px; } .trio input { font-size: 32px; } .alto h1 { font-size: 66px; } }
-@media (max-width: 1100px) { .trocas button { padding: 24px 20px; gap: 14px; } .trocas b { font-size: 22px; } #topo { padding-left: 30px; padding-right: 20px; } #topo .item { padding: 8px 10px; } .palco, .fita, .trio, .trocas, .pe, .alto, .filtros { padding-left: 36px; padding-right: 36px; } .placar { right: 36px; }
+@media (max-width: 1100px) { .trocas button { padding: 24px 20px; gap: 14px; } .trocas b { font-size: 22px; } #topo { padding-left: 30px; padding-right: 20px; } #topo .item { padding: 8px 8px; } #topo hr { margin: 0 4px; } #topo .bastao.chama { padding: 8px 11px; } .palco, .fita, .trio, .trocas, .lados, .pe, .alto, .filtros { padding-left: 36px; padding-right: 36px; } .placar { right: 36px; }
   .fita > button:nth-of-type(n+5) { display: none; } .botao { padding: 0 20px; } .trilho button { padding: 0 12px; } }

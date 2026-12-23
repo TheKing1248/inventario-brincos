@@ -15,7 +15,7 @@ from datetime import datetime
 
 from inventario import VERSAO, estoque, recuperacao, registro
 from inventario.bastao.leitor import LeitorBastao
-from inventario.bastao.protocolo import extrair_temperatura
+from inventario.bastao.protocolo import conecta_sozinho, extrair_temperatura
 from inventario.interface import acoes, backup, emissao, janelas, textos
 from inventario.interface.acoes import Recado, acao
 from inventario.interface.inicio import preparar_sem_tela
@@ -23,9 +23,11 @@ from inventario.interface.paginas.animais import Animais
 from inventario.interface.paginas.brincos import Brincos
 from inventario.interface.paginas.celular import Celular
 from inventario.interface.paginas.contagem import Contagem
+from inventario.interface.paginas.diferencas import Diferencas
 from inventario.interface.paginas.estoque import Estoque
 from inventario.interface.paginas.fazendas import Fazendas
 from inventario.interface.paginas.identificar import Identificar
+from inventario.interface.paginas.manejo import Manejo
 from inventario.interface.paginas.monitor import Monitor
 from inventario.interface.paginas.resultado import Resultado
 from inventario.interface.paginas.sessoes import Sessoes
@@ -36,13 +38,13 @@ log = logging.getLogger("inventario.app")
 
 IGNORAR_REPETICAO_S = 1.5   # o bastão às vezes repete a mesma leitura em sequência
 
-# as páginas do menu, na ordem dos atalhos Cmd+1 a Cmd+8
+# as páginas do menu, na ordem dos atalhos Cmd+1 a Cmd+9
 PAGINAS = (("entrada", "Entrada"), ("saida", "Saída"), ("conferencia", "Conferência"), ("brincos", "Brincos"),
            ("identificar", "Identificar"), ("transferir", "Transferir"), ("contagem", "Contagem"),
-           ("animais", "Animais"))
+           ("manejo", "Manejo"), ("animais", "Animais"))
 DO_MENU = tuple(p for p, _ in PAGINAS)
-REBANHO = ("identificar", "transferir", "contagem", "animais", "fazendas")
-TRABALHO = (*estoque.MODOS, "identificar", "transferir", "contagem")    # páginas em que se passa o bastão
+REBANHO = ("identificar", "transferir", "contagem", "manejo", "animais", "fazendas")
+TRABALHO = (*estoque.MODOS, "identificar", "transferir", "contagem", "manejo")    # páginas em que se passa o bastão
 
 
 class Programa:
@@ -83,8 +85,8 @@ class Programa:
         self.paginas = {**{modo: self.estoque for modo in estoque.MODOS},
                         "brincos": Brincos(self), "resultado": Resultado(self), "sessoes": Sessoes(self),
                         "monitor": Monitor(self), "identificar": Identificar(self), "transferir": Transferir(self),
-                        "contagem": Contagem(self), "animais": Animais(self), "fazendas": Fazendas(self),
-                        "celular": Celular(self)}
+                        "contagem": Contagem(self), "manejo": Manejo(self), "animais": Animais(self), "fazendas": Fazendas(self),
+                        "celular": Celular(self), "diferencas": Diferencas(self)}
         self._comecar(prep)
 
     def _comecar(self, prep):
@@ -347,7 +349,7 @@ class Programa:
 
     def _dispositivos_encontrados(self, lista):
         bastoes = [d for d in lista if d[3]]
-        if len(bastoes) == 1:
+        if len(bastoes) == 1 and conecta_sozinho(bastoes[0][1]):
             self.conectar_bastao(*bastoes[0][:2])
         elif lista:
             self.abrir_janela(janelas.EscolherBastao(self, lista))
@@ -440,7 +442,7 @@ class Programa:
             return self.registrar_tag(tag, tipo, bruto)
         if self.pagina == "monitor" or self._repetida(tag):
             return None
-        if self.janelas and self.pagina != "contagem":      # a contagem não pode perder animal
+        if self.janelas and self.pagina not in ("contagem", "manejo"):      # não podem perder animal
             self.som("erro")                                # há uma ficha aberta: a leitura não tem para onde ir
             return None
         if self.pagina in REBANHO:

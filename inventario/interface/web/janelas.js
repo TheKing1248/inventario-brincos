@@ -181,13 +181,15 @@ JANELAS.animal = (d, j) => {
   const titulo = h("h2"), direita = h("div"), s = d.sugestoes, c = d.campos;
   let aba = "tempo";
   const rotulos = [["marca_fogo", "Marca de fogo"], ["nome", "Nome"], ["sexo", "Sexo", { opcoes: [["", ""], ...d.sexos] }], ["categoria", "Categoria", { sugestoes: s.categoria }], ["raca", "Raça", { sugestoes: s.raca }], ["pelagem", "Pelagem"],
-    ["nascimento", "Nascimento"], ["origem", "Origem", { sugestoes: s.origem }], ["pasto", "Pasto", { sugestoes: s.pasto }], ["lote", "Lote", { sugestoes: s.lote }], ["observacao", "Observação", { classe: ".inteira" }]];
-  const abas = trilho([["tempo", "Linha do tempo"], ["fazendas", "Fazendas"], ["brincos", "Brincos"]], aba, (a) => { aba = a; desenhar(); });
+    ["nascimento", "Nascimento ou idade", { dica: "03/2025 ou 8 meses" }], ["origem", "Origem", { sugestoes: s.origem }], ["pasto", "Pasto", { sugestoes: s.pasto }], ["lote", "Lote", { sugestoes: s.lote }], ["numero_fertili", "Número no Fertili"], ["observacao", "Observação"]];
+  const ABAS = [["tempo", "Linha do tempo"], ["manejos", "Manejos"], ["fazendas", "Fazendas"], ["brincos", "Brincos"]];
+  const abas = trilho(ABAS, aba, (a) => { aba = a; desenhar(); });
   const corpo = h("div", { style: "margin-top:20px" });
   const item = (titulo, quando, texto) => h("li", h("b", titulo), h("small", quando), texto && h("div", texto));
   function desenhar() {
-    abas.mudar([["tempo", "Linha do tempo"], ["fazendas", "Fazendas"], ["brincos", "Brincos"]], aba);
+    abas.mudar(ABAS, aba);
     corpo.replaceChildren(h("ul.tempo", aba === "tempo" ? d.eventos.map((e) => item(e.nome, e.data, e.texto))
+      : aba === "manejos" ? (d.iatf.length || d.manejos.length ? [d.iatf.map((i) => item(i.nome, "", i.etapas.map(([e, q]) => `${e} ${q || "não feito"}`).join("  ·  "))), d.manejos.map((m) => item(m.nome, m.data, m.texto))] : h("p", "Nenhum manejo ainda."))
       : aba === "fazendas" ? d.fazendas.map((f) => item(f.nome, f.ate ? `${f.desde} a ${f.ate}` : `desde ${f.desde}`, f.pasto && `Pasto ${f.pasto}`))
         : d.brincos.map((b) => item(brinco(b), b.ate ? `até ${b.ate}` : `desde ${b.desde}`, b.motivo))));
   }
@@ -196,8 +198,73 @@ JANELAS.animal = (d, j) => {
   direita.append(abas, corpo);
   return { classe: "largo", el: [titulo, h("div.ficha", forma, direita)], atualizar(novo) {
     d = novo;
-    titulo.replaceChildren(brinco(d.partes), h("small", [`nº ${d.id}`, d.fazenda, d.pasto && `pasto ${d.pasto}`, d.situacao].filter(Boolean).join("  ·  ")));
+    titulo.replaceChildren(brinco(d.partes), h("small", [`nº ${d.id}`, d.categoria, d.idade, d.fazenda, d.pasto && `pasto ${d.pasto}`, d.situacao].filter(Boolean).join("  ·  ")));
     desenhar();
+  } };
+};
+
+JANELAS.completar = (d, j) => ({ classe: "estreito", el: [h("h2", d.total === 1 ? "Completar 1 perfil" : `Completar ${d.total} perfis`), formulario([h("p", "O que ficar vazio não muda."), h("div.forma", { style: "margin-top:16px" },
+  campo("Categoria", "categoria", "", { sugestoes: d.categorias }), campo("Sexo", "sexo", "", { opcoes: [["", "Não mudar"], ...d.sexos] }), campo("Nascimento ou idade", "nascimento", "", { dica: "8 meses" }), campo("Raça", "raca", "", { sugestoes: d.racas }))],
+"Salvar", (v) => j("salvar", v, quieto))] });
+
+JANELAS.manejos = (d, j) => {
+  const tabela = criarTabela({ aoAbrir: (id, l, linha) => abrirMenu(linha, [["Ver os animais", () => j("ver", { manejo_id: id })], ["Continuar este manejo", () => j("continuar", { manejo_id: id })]]), vazio: () => "Nenhum manejo ainda." });
+  return { classe: "largo", el: [h("h2", "Manejos feitos"), h("div.miolo.cheio", tabela)], atualizar(novo) { tabela.atualizar(novo.tabela); } };
+};
+
+JANELAS.animais_do_manejo = (d, j) => {
+  const titulo = h("h2"), abas = trilho([], null, (lista) => j("ver", { lista }));
+  const tabela = criarTabela({ vazio: () => d.lista === "faltando" ? "Não falta nenhum." : "Nenhum animal ainda.", aoAbrir: (id, l, linha) => d.lista === "faltando" ? j("ficha", { linha: id }) : abrirMenu(linha, [["Abrir o perfil", () => j("ficha", { linha: id })], ["Tirar deste manejo", () => j("apagar", { linha: id }), { perigo: true }]]) });
+  return { classe: "largo", el: [titulo, h("div", { style: "margin-top:16px" }, abas), h("div.miolo.cheio", tabela)], atualizar(novo) {
+    d = novo;
+    titulo.textContent = d.titulo;
+    abas.mudar(d.listas.map(([k, nome, n]) => [k, `${nome}  ${n}`]), d.lista);
+    tabela.atualizar(d.tabela);
+  } };
+};
+
+JANELAS.confronto = (d, j) => {
+  const conta = h("p"), abas = trilho([], null, (lista) => j("ver", { lista })), guardar = h("button.botao.forte", { onclick: () => j("guardar") });
+  const fazenda = h("select", { "aria-label": "Fazenda da lista", onchange: () => j("fazenda", { fazenda_id: Number(fazenda.value) || null }) });
+  const tabela = criarTabela({ vazio: () => "Nada aqui.", aoAbrir: (id) => j("ficha", { linha: id }) });
+  return { classe: "largo", el: [h("h2", "Comparar com o Fertili"), conta, h("div", { style: "margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap" }, abas, fazenda), h("div.miolo.cheio", tabela), h("div.botoes", guardar)], atualizar(novo) {
+    d = novo;
+    conta.textContent = `${d.no_fertili} ${d.no_fertili === 1 ? "animal" : "animais"} em ${d.arquivo}`;
+    abas.mudar(d.listas.map(([k, nome, n]) => [k, `${nome}  ${n}`]), d.lista);
+    fazenda.hidden = d.fazendas.length < 2;
+    trocar(fazenda, d.fazendas, () => [h("option", { value: "" }, "Todas as fazendas"), d.fazendas.map((f) => h("option", { value: String(f.id) }, f.nome))]);
+    fazenda.value = String(d.fazenda_id ?? "");
+    guardar.hidden = !d.a_guardar;
+    guardar.textContent = d.a_guardar === 1 ? "Guardar 1 número do Fertili" : `Guardar ${d.a_guardar} números do Fertili`;
+    tabela.atualizar(d.tabela);
+  } };
+};
+
+/** Copia na hora do clique: depois de uma espera, o sistema não deixa mais. */
+function copiar(texto) {
+  const area = h("textarea", { style: "position:fixed;opacity:0" });
+  area.value = texto;
+  document.body.append(area);
+  area.select();
+  const deu = document.execCommand("copy");
+  area.remove();
+  return deu;
+}
+
+JANELAS.lancar_fertili = (d, j) => {
+  const abas = trilho([], null, (lista) => j("ver", { lista }));
+  const tabela = criarTabela({ vazio: () => d.lista === "pendentes" ? "Nada a lançar." : "Nada lançado ainda.", aoAbrir: (id, l, linha) => {
+    const [, manejo, tela, animais] = l.valores, texto = d.colar[id];
+    abrirMenu(linha, d.lista === "pendentes" ? [
+      texto && ["Copiar para o Fertili", () => copiar(texto) ? avisar(`Copiado. No Fertili, cole em Importar ${tela} e salve.`, "ok") : avisar("Não deu para copiar. Use Salvar planilha.", "erro")],
+      texto && ["Salvar planilha…", () => comArquivo("salvar_csv", `Fertili ${tela}`, "", (caminho) => j("planilha", { manejo_id: id, caminho }))],
+      animais > 0 && ["Já lancei no Fertili", () => j("marcar", { manejo_id: id })], "-", ["Ver os animais", () => j("animais", { manejo_id: id })]]
+      : [["Ainda não lancei", () => j("marcar", { manejo_id: id, lancado: false })], ["Ver os animais", () => j("animais", { manejo_id: id })]]);
+  } });
+  return { classe: "largo", el: [h("h2", "Lançar no Fertili"), h("div", { style: "margin-top:16px" }, abas), h("div.miolo.cheio", tabela)], atualizar(novo) {
+    d = novo;
+    abas.mudar(d.listas.map(([k, nome, n]) => [k, `${nome}  ${n}`]), d.lista);
+    tabela.atualizar(d.tabela);
   } };
 };
 

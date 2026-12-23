@@ -242,6 +242,19 @@ class TestTelaBluetooth(ComPrograma):
         self.assertEqual(self.sincronizar()["resposta"]["cor"], "ok")
         self.assertEqual(len(self.db.listar_sessoes()), 1)
 
+    def test_diferenca_na_sincronizacao(self):
+        """A troca termina sem esperar a escolha; o escolhido vai na sincronização seguinte."""
+        self.db.salvar_brinco(self.TAG, status="vendido")
+        d = self.sincronizar()
+        self.assertEqual((d["resposta"]["cor"], d["diferencas"]), ("repetido", 1))
+        ida = json.loads(json.loads(self.celular.rebanho)["conteudo"])
+        self.assertEqual((ida["divergencias"], ida["brincos"][0]["status"]), (1, "vendido"))
+        self.pedir("app.abrir", pagina="diferencas")
+        self.pedir("pagina.manter", id=self.pagina()["pergunta"]["id"], lado="celular")
+        self.sincronizar()
+        ida = json.loads(json.loads(self.celular.rebanho)["conteudo"])
+        self.assertEqual((ida["divergencias"], ida["brincos"][0]["status"]), (0, "ativo"))
+
     def test_cancelar(self):
         self.pedir("pagina.sincronizar")
         self.ate(lambda d: d["codigos"])

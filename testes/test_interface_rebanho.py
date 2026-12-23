@@ -94,7 +94,7 @@ class TestInterfaceRebanho(ComPrograma):
         self.assertIn("15 dígitos", self.painel["frase"])
         self.assertFalse(self.pedir("pagina.gravar", numero="1-2!"))
         self.assertIn("inválido", self.painel["frase"])
-        self.pedir("pagina.gravar", chip=CHIP)
+        self.pedir("pagina.gravar", chip=CHIP, marca="9")
         self.bastao(CHIP)                                       # o mesmo chip de novo
         self.assertEqual((self.painel["cor"], self.painel["frase"]), (textos.REPETIDO, "Já está no animal nº 1"))
         self.assertEqual(self.pagina()["chip"], "")
