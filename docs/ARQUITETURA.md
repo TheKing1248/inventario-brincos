@@ -20,6 +20,7 @@
 As threads:
 
 - **Do Bluetooth:** roda um laço `asyncio` com a biblioteca `bleak`. Procura e conecta ao bastão, recebe as notificações, monta as linhas de texto e extrai o número do brinco. Ela **nunca** mexe na tela nem no banco: só coloca eventos numa fila.
+- **Do cabo USB:** procura a porta serial do bastão a cada segundo e, quando o cabo está ligado, lê as linhas. Só escuta: não envia nada ao bastão. Também só coloca eventos na fila.
 - **"programa"** (`ponte.py`): a única que usa o banco e o estado do programa. Atende os pedidos da página, um de cada vez, e entre eles esvazia a fila do bastão (a cada 50 ms).
 - **Principal:** é da janela do sistema (pywebview, que no Mac usa o WebKit). Não roda nada do programa.
 - **Da página:** o pywebview chama cada método da `Ponte` numa thread nova; o método passa o pedido para a thread "programa" e espera a resposta.
@@ -43,7 +44,9 @@ inventario/
 ├── relatorios.py          monta os relatórios HTML (independe da interface)
 ├── recuperacao.py         marcador de sessão em andamento e registro de travamentos
 ├── bastao/
-│   ├── protocolo.py       como interpretar o texto do bastão (UUIDs, regex, extrair_tag)
+│   ├── protocolo.py       como interpretar o texto do bastão (UUIDs, regex, código de verificação)
+│   ├── leitor.py          LeitorBastao: junta Bluetooth e cabo USB para a interface
+│   ├── conexao_usb.py     LeitorUSB: thread que lê a porta serial do cabo
 │   └── conexao_ble.py     LeitorBLE: thread asyncio, busca, conexão, reconexão
 ├── armazenamento/
 │   ├── esquema.py         tabelas, índices e migrações
@@ -75,10 +78,10 @@ inventario/
 
 ## 3. O caminho de uma leitura, passo a passo
 
-1. **Bastão → Bluetooth.** O bastão lê o chip e envia por notificação BLE (característica `FFE1`) uma linha como `UFDXB    901 025000195597*BBC5\r`. A linha pode chegar em vários pedaços.
-2. **`LeitorBLE._recebeu`** junta os pedaços num buffer e separa as linhas pelo `\r`/`\n`. Se uma linha ficar sem terminador por 0,5 s, ela é processada assim mesmo (`_descarregar`).
-3. **`protocolo.extrair_tag`** descarta o código de verificação depois do `*` e acha os 15 dígitos, `901025000195597`. **`extrair_tipo`** acha o tipo do chip, `FDXB`.
-4. **Fila.** A thread BLE coloca `("bruto", linha)` (para a página Monitor) e `("tag", número, tipo, linha)` na fila.
+1. **Bastão → Bluetooth ou cabo USB.** O bastão lê o chip e envia por notificação BLE (característica `FFE1`) uma linha como `UFDXB    901 025000195597*BBC5\r`. A linha pode chegar em vários pedaços.
+2. **`MontadorDeLinhas`** (usado por `LeitorBLE` e `LeitorUSB`) junta os pedaços e separa as linhas pelo `\r`/`\n`. Se uma linha ficar sem terminador por 0,5 s, ela é processada assim mesmo (`descarregar`).
+3. **`protocolo.problema_da_linha`** confere o código de verificação depois do `*`. Se não bater, a linha vira `("recusada", linha, motivo)`: a tela avisa para passar o bastão de novo e nada é gravado. **`extrair_tag`** acha os 15 dígitos, `901025000195597`. **`extrair_tipo`** acha o tipo do chip, `FDXB`.
+4. **Fila.** A thread coloca `("bruto", linha)` (para a página Monitor) e `("tag", número, tipo, linha)` na fila.
 5. **`Programa.processar_fila`** (thread "programa") retira o evento. Um erro num evento é registrado e mostrado em vermelho, mas **nunca para o laço**: a leitura do bastão continua.
 6. **`Programa.leitura_do_bastao`** entrega a leitura à página que está na tela. Nas páginas do Rebanho ela não vira leitura de estoque. Em Brincos e em Sessões anteriores ela é só consulta. Em Entrada, Saída e Conferência segue para **`Programa.registrar_tag`**:
    - ignora a mesma tag repetida em menos de 1,5 s (o bastão às vezes manda duas vezes);
@@ -188,6 +191,13 @@ Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos n
 - **`_manter_conexao`** é um laço de reconexão: acha o aparelho, conecta, ativa as notificações e espera. Se cair, tenta de novo a cada 2 s.
 - Para descobrir por onde os dados chegam, ele usa o serviço/característica conhecidos (`FFE0`/`FFE1`). Se não existirem, ativa notificação em **todas** as características que notificam, o que facilita suportar outros bastões.
 
+### Cabo USB (`bastao/conexao_usb.py`) e a junção dos dois (`bastao/leitor.py`)
+
+- `LeitorUSB` só abre a porta que o macOS (`ioreg`) diz ser do conversor do bastão (CH340, `1a86:7523`). Outros aparelhos seriais não são tocados. Se não der para conferir, não abre nenhuma.
+- A porta é aberta só para leitura e com exclusividade, em 115200 8N1. Usa apenas a biblioteca padrão do Python (`termios`).
+- `LeitorBastao` é o que a interface usa. Com o cabo e o Bluetooth ligados, a mesma leitura pode chegar pelos dois: só a primeira passa. Enquanto o cabo funciona, a situação do Bluetooth não aparece na tela.
+- A conexão do cabo segue a opção **Conectar ao bastão ao abrir**. **Desconectar o bastão** larga os dois; **Conectar bastão** volta a usar os dois.
+
 ## 7. Interface (`interface/`)
 
 As telas são uma página HTML numa janela própria, aberta pelo **pywebview**. Não há navegador, servidor nem internet: `janela.pagina()` junta estilos, código e fonte num texto só e entrega à janela.
@@ -223,7 +233,7 @@ Os loggers formam uma hierarquia:
 
 | logger | o que registra |
 |---|---|
-| `inventario.bastao` | Bluetooth |
+| `inventario.bastao` | bastão: Bluetooth e cabo USB |
 | `inventario.sql` | banco (cada comando SQL aparece em nível DEBUG, via `set_trace_callback`) |
 | `inventario.estoque` | regras |
 | `inventario.app` | interface |

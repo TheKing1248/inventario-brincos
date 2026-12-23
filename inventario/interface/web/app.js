@@ -80,7 +80,7 @@ function desenharTopo() {
   trocar($("topo"), [atual, c, estado.pagina], () => [
     ...estado.paginas.flatMap(([p, rotulo], i) => [i === 4 && h("hr"), h("button.item" + (p === atual ? ".on" : ""), { onclick: () => acao("app.abrir", { pagina: p }), "aria-current": p === atual ? "page" : null }, rotulo)]),
     h("button.bastao" + (parado ? ".chama" : ""), { title: c.texto, onclick: (e) => parado ? acao("app.procurar_bastao") : abrirMenu(e.currentTarget, [["Procurar outro bastão", () => acao("app.procurar_bastao")], ["Desconectar o bastão", () => acao("app.desconectar_bastao")], ["Ver o que o bastão manda", () => acao("app.abrir", { pagina: "monitor" })]]) },
-      icone("bluetooth", 17, 2.3), h("span", { conectado: "Conectado", procurando: "Procurando…", conectando: "Conectando…" }[c.estado] || "Conectar bastão")),
+      icone(c.cabo ? "cabo" : "bluetooth", 17, 2.3), h("span", { conectado: c.cabo ? "Bastão no cabo" : "Conectado", procurando: "Procurando…", conectando: "Conectando…" }[c.estado] || "Conectar bastão")),
     menuPrincipal = h("button.redondo", { title: "Mais opções", "aria-label": "Mais opções", onclick: abrirMais }, icone("mais", 22, 2.6))]);
 }
 function abrirMais() {

@@ -44,6 +44,10 @@ As telas do Rebanho têm o seu próprio guia: [REBANHO.md](REBANHO.md). O restan
 
 No alto, à direita, aparece se o bastão está conectado. O programa conecta sozinho ao último bastão usado e tenta de novo se ele desligar. Sem conexão, aparece ali o botão **Conectar bastão**. Com o bastão conectado, clique nele para trocar de bastão ou desconectar.
 
+**Pelo cabo USB:** ligue o bastão ao Mac com um cabo que passe dados (alguns só carregam). Não há nada para escolher: no alto aparece **Bastão no cabo**. Se tirar o cabo, o programa segue pelo Bluetooth.
+
+**"Leitura com erro":** cada leitura traz um código que confere o número, como os dois últimos dígitos do CPF. Se o número se corromper no caminho, a conta não bate, o programa avisa em vermelho e **não grava nada**. Passe o bastão de novo no mesmo brinco.
+
 ### O botão •••
 
 No canto direito. Os primeiros itens são os da tela aberta (vários em sequência, planilha, continuar a anterior…). Os outros são sempre os mesmos:
@@ -216,7 +220,7 @@ Detalhes técnicos em [Integridade, backup e recuperação](INTEGRIDADE_E_RECUPE
 
 Em **••• → Modo debug**. Abre uma janela que mostra, ao vivo, tudo o que o programa faz:
 
-- **Bluetooth:** busca, conexão, cada pacote recebido do bastão;
+- **Bastão:** busca e conexão por Bluetooth e pelo cabo, cada pacote recebido;
 - **Banco (SQL):** cada comando executado;
 - **Programa:** cada leitura, decisão, troca de modo, backup, relatório.
 
@@ -242,6 +246,8 @@ Tudo fica na pasta `dados/`, ao lado do programa:
 | Problema | O que fazer |
 |---|---|
 | Bastão não conecta | Ligue o bastão, deixe-o perto do Mac e clique em **Conectar bastão**, no alto. Confira se o Bluetooth do Mac está ligado e se o Terminal tem permissão de Bluetooth (Ajustes do Sistema → Privacidade e Segurança → Bluetooth). |
+| Bastão no cabo, mas não aparece "Bastão no cabo" | Ligue o bastão e troque o cabo por um que também transfira dados. Se você usou **Desconectar o bastão**, clique em **Conectar bastão**. |
+| "Leitura com erro" repetidas vezes | Aproxime o bastão do Mac, ou use o cabo. Com o bastão conectado, clique nele no alto e em **Ver o que o bastão manda**: ali aparece o motivo de cada recusa. |
 | "O programa já está aberto em outra janela" | Já existe uma cópia aberta. Use essa (só uma pode usar o banco por vez). |
 | "O banco de dados tem problemas" | Abra **••• → Backup… → Restaurar…** e escolha o backup mais recente. |
 | A abertura para em "Problema nos dados" | O arquivo do banco está ilegível ou com defeito. Clique em **Restaurar um backup…** ali mesmo e escolha o backup mais recente. Os arquivos com defeito ficam guardados em `dados/banco_com_defeito_<data>/`. |

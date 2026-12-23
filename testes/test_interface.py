@@ -206,6 +206,50 @@ class TestInterface(ComPrograma):
             self.pedir("pagina.apagar", tag="V-AMARELO-203")
         self.assertTrue(self.db.verificar_integridade()["ok"])
 
+    def test_leitura_corrompida_avisa_e_nao_grava(self):
+        def recusada():
+            self.app.fila.put(("recusada", "UFDXB    901 025000195697*BBC5", "o código de verificação não confere"))
+            self.app.processar_fila()
+        self.pedir("app.abrir", pagina="entrada")
+        recusada()
+        self.assertEqual((self.app.painel["cor"], self.app.painel["frase"]), (textos.ERRO, "Leitura com erro"))
+        self.som.assert_called_with("erro")
+        self.assertEqual(self.db.listar_brincos(), [])
+        self.assertIsNone(self.app.sessao_id, "leitura recusada não abre sessão")
+        for pagina in self.app.paginas:
+            with self.subTest(pagina=pagina):
+                self.pedir("app.abrir", pagina=pagina)
+                self.app.aviso = None
+                recusada()
+                tela = self.tela()
+                self.assertEqual(tela["pagina"], pagina)
+                self.assertIn("Leitura com erro", (tela["painel"] or {}).get("frase") or tela["aviso"]["texto"])
+        self.pedir("app.abrir", pagina="entrada")
+        self.pedir("app.editar_brinco")
+        recusada()
+        self.assertIn("Leitura com erro", self.app.aviso["texto"], "com uma ficha por cima, o painel não se vê")
+
+    def test_a_tela_diz_quando_o_bastao_esta_no_cabo(self):
+        self.app._tratar_evento(("status", "conectado", "Conectado pelo cabo USB"))
+        self.assertTrue(self.tela()["conexao"]["cabo"])
+        self.app._tratar_evento(("status", "conectado", "Conectado: RFID_UART"))
+        self.assertFalse(self.tela()["conexao"]["cabo"])
+
+    def test_programa_liga_o_cabo_e_o_bluetooth(self):
+        with mock.patch.object(programa, "LeitorBastao") as leitor:
+            app = programa.Programa()
+            self.addCleanup(app.db.fechar)
+            leitor().ligar_cabo.assert_called_once()
+            leitor().procurar.assert_called_once()
+            app.desconectar_bastao()
+            leitor().desconectar_tudo.assert_called_once()
+            app.config["conectar_auto"] = False
+            app.config.salvar()
+            leitor().ligar_cabo.reset_mock()
+            outro = programa.Programa()
+            self.addCleanup(outro.db.fechar)
+            leitor().ligar_cabo.assert_not_called()
+
     def test_leitura_do_bastao(self):
         app = self.app
         self.pedir("app.abrir", pagina="entrada")

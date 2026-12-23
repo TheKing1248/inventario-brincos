@@ -3,7 +3,7 @@ Totalmente vibecodado, no modelo mais top da Claude, aproveite
 
 Programa para Mac que faz o inventário de brincos de identificação de gado. Ele é feito em Python, com interface gráfica e banco de dados local, e trabalha com dois tipos de brinco:
 
-- **Brincos eletrônicos (com chip):** lidos com um bastão RFID por Bluetooth LE. O número do chip aparece na tela no momento da leitura.
+- **Brincos eletrônicos (com chip):** lidos com um bastão RFID, por Bluetooth LE ou pelo cabo USB. O número do chip aparece na tela no momento da leitura. Testado com o **bastão PecFort CT**, azul e branco ([detalhes](docs/PROTOCOLO_DO_BASTAO.md)).
 - **Brincos visuais (sem chip):** numerados a laser e de várias cores, digitados com cor e número.
 
 ![Tela de Entrada](docs/imagens/entrada.png)
@@ -36,7 +36,8 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 
 ## Recursos
 
-- Conexão automática com o bastão e reconexão sozinha se ele desligar.
+- Conexão automática com o bastão, por **Bluetooth ou cabo USB**, e reconexão sozinha se ele desligar. Pelo cabo, é só ligar.
+- **Conferência do código verificador** de cada leitura: um número que se corrompeu no caminho é recusado, com aviso para passar o bastão de novo.
 - Abre direto na última tela usada; só pergunta algo se o programa caiu no meio de uma sessão ou se o banco tem problema.
 - Lista de brincos com busca, edição e consulta pelo bastão.
 - Importação e exportação de planilhas (CSV que abre direto no Excel).
@@ -52,7 +53,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - **Recuperação após travamento:** retoma a sessão de onde parou, sem perder leituras.
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
 - Telas em HTML numa janela própria do Mac, sem navegador, internet nem servidor.
-- 126 testes automatizados.
+- 146 testes automatizados.
 - Cada versão é publicada em **Releases** com o instalador `.dmg` e o hash SHA-256 dele (lista completa em `SHA256SUMS.txt`).
 - Aplicativo para macOS (`.app` num `.dmg`) e versões numeradas, geradas por um comando só: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
 
@@ -61,7 +62,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 **Requisitos:**
 - macOS;
 - Python 3.10 ou mais novo;
-- um bastão leitor BLE.
+- um bastão leitor BLE. O cabo USB é opcional e não exige instalar nada (testado com o PecFort CT, descrito em [docs/PROTOCOLO_DO_BASTAO.md](docs/PROTOCOLO_DO_BASTAO.md)).
 
 1. Baixe o projeto.
 2. Dê dois cliques em **`Iniciar Inventário.command`**. Na primeira vez ele cria o ambiente (`.venv`) e instala as dependências.
@@ -81,7 +82,7 @@ INVENTARIO_PYTHON=/caminho/do/python3.13 ./Iniciar\ Inventário.command
 |---|---|
 | [Manual do usuário](docs/MANUAL_DO_USUARIO.md) | como usar cada tela e cada recurso, passo a passo |
 | [Arquitetura](docs/ARQUITETURA.md) | como o software funciona por dentro: módulos, fluxo de uma leitura, threads, banco de dados |
-| [Protocolo do bastão](docs/PROTOCOLO_DO_BASTAO.md) | como o bastão foi investigado e o formato dos dados que ele envia |
+| [Protocolo do bastão](docs/PROTOCOLO_DO_BASTAO.md) | como o bastão foi investigado, o formato dos dados que ele envia por Bluetooth e por cabo USB, e o cálculo do código de verificação |
 | [Integridade, backup e recuperação](docs/INTEGRIDADE_E_RECUPERACAO.md) | como os dados são protegidos contra corrupção, perda e travamentos |
 | [Histórico do desenvolvimento](docs/HISTORICO_DO_DESENVOLVIMENTO.md) | tudo o que foi feito, em ordem: decisões, problemas encontrados e correções |
 | [Módulo Rebanho](docs/REBANHO.md) | animais, fazendas, histórico, tela de campo e transferência |

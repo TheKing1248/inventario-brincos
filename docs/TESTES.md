@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **126 testes** e leva cerca de 5 segundos.
+A suíte tem **146 testes** e leva cerca de 10 segundos.
 
 ## O que é coberto
 
@@ -25,6 +25,18 @@ A suíte tem **126 testes** e leva cerca de 5 segundos.
 | `test_rejeita_invalidos` | textos sem número válido devolvem nada |
 | `test_formatar` | exibição `901 025000195597` |
 | `test_reconhece_bastao` | nomes comuns de bastões na busca |
+| `test_codigo_da_linha_real_confere` | o CRC calculado da linha real é `BBC5` |
+| `test_qualquer_caractere_trocado_e_recusado` / `test_linha_cortada_e_recusada_em_qualquer_ponto` | cada caractere trocado, cada corte possível e duas linhas coladas são recusados |
+| `test_bastao_que_nao_manda_codigo_continua_aceito` | linhas de outros bastões, sem código, continuam valendo |
+| `test_eventos_de_cada_linha` / `test_montador_junta_os_pedacos` | o que cada linha gera; a linha `ERROR` do cabo é ignorada; pedaços viram linhas |
+
+### `test_bastao_usb.py`: cabo USB, com uma porta serial simulada
+| Teste | Confere |
+|---|---|
+| `test_le_recusa_e_percebe_o_cabo_saindo` | leitura boa, leitura corrompida, cabo retirado; nenhum byte é enviado ao bastão |
+| `test_so_usa_o_cabo_depois_de_ligar_e_larga_ao_desligar` / `test_porta_que_nao_abre_avisa_uma_vez_so` | quando a porta é usada e o aviso de falha |
+| `test_so_a_porta_do_conversor_do_bastao` / `test_sem_conseguir_conferir_nao_abre_porta_nenhuma` | outros aparelhos seriais não são abertos |
+| `TestLeitorBastao` (6 testes) | a mesma leitura pelos dois caminhos vale uma; a situação mostrada com cabo e Bluetooth juntos |
 
 ### `test_estoque.py`: regras dos modos
 | Teste | Confere |
@@ -81,6 +93,9 @@ A suíte tem **126 testes** e leva cerca de 5 segundos.
 | `test_lista_so_vai_de_novo_quando_muda` | o conteúdo da página só é reenviado quando muda |
 | `test_leitura_do_bastao` | a repetição imediata é ignorada; com uma ficha aberta a leitura não se perde |
 | `test_erro_num_evento_nao_para_a_leitura` | um erro de gravação não interrompe a fila do bastão |
+| `test_leitura_corrompida_avisa_e_nao_grava` | leitura recusada avisa em todas as telas, não grava nada e não abre sessão |
+| `test_a_tela_diz_quando_o_bastao_esta_no_cabo` | a situação do bastão informa quando a conexão é pelo cabo |
+| `test_programa_liga_o_cabo_e_o_bluetooth` | abrir, procurar e desconectar valem para os dois caminhos |
 | `test_apagar_desfaz_a_leitura` | apagar a última e a de um brinco; o criado pela leitura sai do cadastro; saída apagada devolve o brinco com os dados de antes |
 | `test_inserir_em_lote_na_sessao`, `test_brincos_com_letra_digitados_e_em_lote` | prévia da faixa, zeros à esquerda, letras, já lidos, faixa inválida não grava nada |
 | `test_continuar_a_sessao_anterior`, `test_ver_uma_sessao_anterior_nao_mexe_na_atual` | reabrir a última do modo; ver não reabre |

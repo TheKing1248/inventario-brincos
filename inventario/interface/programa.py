@@ -14,7 +14,7 @@ import time
 from datetime import datetime
 
 from inventario import VERSAO, estoque, recuperacao, registro
-from inventario.bastao.conexao_ble import LeitorBLE
+from inventario.bastao.leitor import LeitorBastao
 from inventario.interface import acoes, backup, emissao, janelas, textos
 from inventario.interface.acoes import acao
 from inventario.interface.inicio import preparar_sem_tela
@@ -51,9 +51,9 @@ class Programa:
         self.db = prep.db
         self.inicio_uso = datetime.now()
         self.sessoes_do_uso = []          # sessões abertas ou feitas neste uso (para o relatório geral)
-        self.fila = queue.Queue()         # eventos que a thread do Bluetooth deixa aqui
-        self.ble = LeitorBLE(self.fila) if iniciar_bastao else None
-        self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado"}
+        self.fila = queue.Queue()         # eventos que as threads do bastão (Bluetooth e cabo) deixam aqui
+        self.bastao = LeitorBastao(self.fila) if iniciar_bastao else None
+        self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado", "cabo": False}
         self.recebido = collections.deque(maxlen=500)       # linhas do monitor do bastão
         self.sessao_id = None
         self.ultima_tag = None
@@ -102,7 +102,8 @@ class Programa:
         elif retomada:
             self.finalizar_sessao()
         self._registrar_estado()
-        if self.ble and self.config.get("conectar_auto", True):
+        if self.bastao and self.config.get("conectar_auto", True):
+            self.bastao.ligar_cabo()
             if self.config.get("endereco"):
                 self.conectar_bastao(self.config["endereco"], self.config.get("nome", ""))
             else:
@@ -297,20 +298,20 @@ class Programa:
     # ======================= bastão =======================
     @acao
     def procurar_bastao(self):
-        if self.ble:
-            self.ble.desconectar()
-            self.ble.procurar(8)
+        if self.bastao:
+            self.bastao.desconectar()
+            self.bastao.procurar(8)
 
     def conectar_bastao(self, endereco, nome):
         self.config["endereco"], self.config["nome"] = endereco, nome
         self.config.salvar()
-        if self.ble:
-            self.ble.conectar(endereco)
+        if self.bastao:
+            self.bastao.conectar(endereco)
 
     @acao
     def desconectar_bastao(self):
-        if self.ble:
-            self.ble.desconectar()
+        if self.bastao:
+            self.bastao.desconectar_tudo()
         self.config.pop("endereco", None)
         self.config.salvar()
 
@@ -324,7 +325,7 @@ class Programa:
             self._status("erro", "Nenhum bastão encontrado. Ligue o bastão e tente de novo.")
 
     def _status(self, estado, texto):
-        self.conexao = {"estado": estado, "texto": texto}
+        self.conexao = {"estado": estado, "texto": texto, "cabo": estado == "conectado" and "cabo" in texto}
         self._anotar(f"[{estado}] {texto}")
 
     def _anotar(self, linha):
@@ -333,7 +334,7 @@ class Programa:
             self.mudou()
 
     def processar_fila(self):
-        """Trata os eventos que a thread do Bluetooth deixou na fila. Devolve quantos foram.
+        """Trata os eventos que as threads do bastão deixaram na fila. Devolve quantos foram.
 
         Um erro num evento é registrado e mostrado, mas nunca interrompe o laço: a leitura do
         bastão tem de continuar funcionando."""
@@ -352,7 +353,7 @@ class Programa:
 
     def _tratar_evento(self, ev):
         if ev[0] != "bruto":
-            log.debug("Evento da fila do Bluetooth: %r", ev)
+            log.debug("Evento da fila do bastão: %r", ev)
         if ev[0] == "status":
             self._status(ev[1], ev[2])
         elif ev[0] == "dispositivos":
@@ -362,6 +363,8 @@ class Programa:
             self._anotar(f"recebido: {ev[1]}")
         elif ev[0] == "tag":
             self.leitura_do_bastao(ev[1], ev[2], ev[3])
+        elif ev[0] == "recusada":
+            self.leitura_recusada(ev[2])
 
     # ======================= leituras =======================
     def leitura_do_bastao(self, tag, tipo, bruto):
@@ -384,6 +387,16 @@ class Programa:
             self.abrir("brincos")
         self.som("ok" if self.paginas["brincos"].consultar(tag) else "novo")
         return None
+
+    def leitura_recusada(self, motivo):
+        """O código de verificação não bateu: o número pode estar errado, então nada é gravado."""
+        self._anotar(f"recusada: {motivo}")
+        recado = "Passe o bastão de novo neste brinco. Nada foi gravado."
+        if self.pagina in TRABALHO and not self.janelas:
+            self.mostrar(textos.ERRO, "Leitura com erro", detalhe=recado, som="erro")
+        else:                                   # sem painel à vista
+            self.avisar(f"Leitura com erro. {recado}", textos.ERRO)
+            self.som("erro")
 
     def _repetida(self, tag):
         """O bastão às vezes manda a mesma leitura várias vezes em seguida."""
@@ -624,7 +637,7 @@ class Programa:
         except Exception:
             log.exception("Erro durante o fechamento; fechando assim mesmo")
         # nada daqui para baixo pode impedir a janela de fechar
-        for passo in ((lambda: self.ble and self.ble.encerrar()), self.db.fechar, recuperacao.marcar_fechamento_normal):
+        for passo in ((lambda: self.bastao and self.bastao.encerrar()), self.db.fechar, recuperacao.marcar_fechamento_normal):
             try:
                 passo()
             except Exception:
