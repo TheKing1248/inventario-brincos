@@ -350,6 +350,7 @@ class Programa:
         if len(bastoes) == 1:
             self.conectar_bastao(*bastoes[0][:2])
         elif lista:
+            self._status("desconectado", "Escolha o bastão na lista ou procure de novo.")      # a busca acabou
             self.abrir_janela(janelas.EscolherBastao(self, lista))
         else:
             self._status("erro", "Nenhum bastão encontrado. Ligue o bastão e tente de novo.")
