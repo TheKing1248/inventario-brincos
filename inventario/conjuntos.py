@@ -113,6 +113,8 @@ def receber(banco, c):
         if conhecido is not None and not conhecido["apagado"]:
             apagar(banco, chave)
             return True
+        if conhecido is None:                       # criada e apagada no campo: anotada para o celular parar de mandar
+            _gravar(banco, chave, "", [], apagado=True)
         return False
     if conhecido is not None:
         return False

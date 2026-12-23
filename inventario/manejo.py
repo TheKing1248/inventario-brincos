@@ -195,7 +195,7 @@ def valores_usados(banco, coluna, tipo=None):
     if coluna not in CAMPOS:
         raise ValueError(coluna)
     return [r[0] for r in banco.con.execute(
-        f"SELECT {coluna} FROM manejos WHERE {coluna}<>'' AND (? IS NULL OR tipo=?) GROUP BY {coluna} "
+        f"SELECT {coluna} FROM manejos WHERE {coluna}<>'' AND CASE WHEN ? IS NULL THEN tipo NOT IN ('{LUGAR}', '{TROCA}') ELSE tipo=? END GROUP BY {coluna} "
         "ORDER BY COUNT(*) DESC, MAX(id) DESC", (tipo, tipo))]
 
 
@@ -268,8 +268,8 @@ def protocolos(banco, andando=True):
 def do_animal(banco, animal_id):
     """Todos os manejos de um animal, o mais recente primeiro."""
     return banco.con.execute(
-        """SELECT m.*, i.feito_em, i.tag, i.valor, p.nome AS protocolo, p.chave AS iatf_chave
-           FROM manejo_animais i JOIN manejos m ON m.id=i.manejo_id LEFT JOIN iatf p ON p.id=m.iatf_id
+        """SELECT m.*, i.feito_em, i.tag, i.valor, f.nome AS fazenda, p.nome AS protocolo, p.chave AS iatf_chave
+           FROM manejo_animais i JOIN manejos m ON m.id=i.manejo_id LEFT JOIN fazendas f ON f.id=m.fazenda_id LEFT JOIN iatf p ON p.id=m.iatf_id
            WHERE i.animal_id=? ORDER BY m.data DESC, m.id DESC""", (animal_id,)).fetchall()
 
 

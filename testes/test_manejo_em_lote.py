@@ -2,10 +2,11 @@
 
 import time
 
-from inventario import conjuntos
+from inventario import conjuntos, exportacao
 from inventario import fertili as F
 from inventario import manejo as M
 from inventario import rebanho as R
+from inventario.armazenamento import celular_manejo
 from testes.test_interface import ComPrograma
 from testes.test_manejo import CHIPS, ComBanco
 
@@ -142,6 +143,20 @@ class TestTelaDoTrabalho(ComPrograma):
         self.bastao(self.B)
         self.assertEqual(self.dados["pede"], "")
         self.assertEqual([(t["titulo"], t["atual"]) for t in self.dados["telas"]], [("IATF", False), ("Vacina Raiva", True)])
+
+    def test_ficha_exportacao_e_ida_para_o_celular_com_lote_e_troca(self):
+        self.comecar(LOTE)
+        self.bastao(self.A)
+        a = R.animal_do_brinco(self.db, self.A)
+        self.pedir("pagina.trocar_brinco", animal_id=a["id"], motivo="Estragado")
+        self.bastao(self.B)
+        self.pedir("pagina.finalizar")
+        self.pedir("pagina.ficha", animal_id=a["id"])
+        self.app.janelas[-1].dados()
+        self.assertIn("manejos.csv", exportacao.tabelas(self.db))
+        ida = celular_manejo.exportar(self.db)
+        self.assertIn("Lote Compra · Boa Vista", [m["texto"] for m in ida["manejos_do_animal"][str(a["id"])]])
+        self.assertEqual((ida["sugestoes"]["nomes"], ida["sugestoes"]["motivos"]), ([], []), "nome de lote e motivo de troca não são sugestão")
 
     def test_troca_de_brinco_pela_marca_de_fogo(self):
         a = R.identificar_animal(self.db, self.fazenda, chip=self.A, marca_fogo="77")["animal_id"]
