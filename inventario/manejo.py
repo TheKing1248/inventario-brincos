@@ -528,9 +528,17 @@ def encerrar_iatf(banco, iatf_id):
         banco.con.execute("UPDATE iatf SET encerrado_em=? WHERE id=?", (agora(), iatf_id))
 
 
+def pode_continuar(banco, m):
+    """Uma troca de brinco avulsa não tem lista de manejos: não há o que fazer nos próximos animais."""
+    return m["tipo"] != TROCA or any(x["tipo"] != TROCA for x in do_trabalho(banco, m))
+
+
 def reabrir(banco, manejo_id):
     """Continua um trabalho já finalizado: os próximos animais entram nele."""
-    juntos = [m["id"] for m in do_trabalho(banco, manejo(banco, manejo_id))]
+    m = manejo(banco, manejo_id)
+    if not pode_continuar(banco, m):
+        raise ErroManejo("Uma troca de brinco não se continua. Faça outra em Trocar brinco.")
+    juntos = [x["id"] for x in do_trabalho(banco, m)]
     if any(m["id"] not in juntos for m in abertos(banco)):
         raise ErroManejo("Já há um manejo em andamento. Finalize-o antes de continuar outro.")
     with banco.transacao():

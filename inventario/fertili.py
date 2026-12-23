@@ -249,15 +249,25 @@ def _muco(banco, m, item):
     return M.partes_do_valor(M.MUCO, achado["valor"]) if achado else ("", "")
 
 
+def _itens_da_inseminacao(banco, m):
+    """{animal_id: item da inseminação feita no mesmo trabalho deste muco}. Vazio se m não é de muco."""
+    if m["tipo"] != M.MUCO:
+        return {}
+    return {i["animal_id"]: i for x in M.do_trabalho(banco, m) if tela_de(banco, x) == INSEMINACAO for i in M.itens(banco, x["id"])}
+
+
 def pendentes(banco):
     """Um bloco por manejo finalizado que ainda tem animal por lançar, o mais antigo primeiro.
 
     [{id, tela, linhas, itens, sem_numero, repetidos}]. Quem está sem número do Fertili, ou com um número que
-    está em mais de um animal, fica fora do bloco e continua pendente. tela None: só à mão, sem linhas."""
+    está em mais de um animal, fica fora do bloco e continua pendente. tela None: só à mão, sem linhas.
+    O muco que ainda vai na linha da inseminação não aparece de novo num bloco próprio."""
     repetidos = {n for n, grupo in _agrupar(R.buscar_animais(banco, situacao=None), "numero_fertili").items() if len(grupo) > 1}
     blocos = []
     for m in reversed(M.listar(banco)):
         itens = [i for i in reversed(M.itens(banco, m["id"])) if not i["fertili_em"]] if m["fim"] else []
+        inseminados = _itens_da_inseminacao(banco, m) if itens else {}
+        itens = [i for i in itens if i["animal_id"] not in inseminados or inseminados[i["animal_id"]]["fertili_em"]]
         if not itens:
             continue
         tela = tela_de(banco, m)
@@ -278,15 +288,22 @@ def lancados(banco):
     """Os manejos que já têm animal lançado lá, o mais novo primeiro: [{id, tela, itens}]."""
     blocos = []
     for m in M.listar(banco):
-        itens = [i["id"] for i in M.itens(banco, m["id"]) if i["fertili_em"]]
+        itens = [i for i in M.itens(banco, m["id"]) if i["fertili_em"]]
+        inseminados = _itens_da_inseminacao(banco, m) if itens else {}
+        itens = [i["id"] for i in itens if i["animal_id"] not in inseminados]
         if itens:
             blocos.append({"id": m["id"], "tela": tela_de(banco, m), "itens": itens})
     return blocos
 
 
 def marcar_lancados(banco, itens, lancado=True):
-    """Anota que estes animais de um manejo já foram lançados lá, para não lançar duas vezes."""
+    """Anota que estes animais de um manejo já foram lançados lá, para não lançar duas vezes.
+    O muco vai na linha da inseminação, e por isso é marcado e desmarcado com ela."""
+    marcados = set(itens)
+    mucos = [i["id"] for m in M.listar(banco) if m["tipo"] == M.MUCO
+             for inseminados in [_itens_da_inseminacao(banco, m)] for i in M.itens(banco, m["id"])
+             if i["animal_id"] in inseminados and inseminados[i["animal_id"]]["id"] in marcados]
     with banco.transacao():
         banco.con.executemany("UPDATE manejo_animais SET fertili_em=? WHERE id=?",
-                              [(agora() if lancado else "", i) for i in itens])
+                              [(agora() if lancado else "", i) for i in (*itens, *mucos)])
     log.info("Fertili: %d lançamento(s) %s", len(itens), "marcados" if lancado else "desmarcados")

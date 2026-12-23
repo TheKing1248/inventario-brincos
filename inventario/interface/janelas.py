@@ -527,9 +527,11 @@ class ManejosFeitos(Janela):
     tipo = "manejos"
 
     def dados(self):
-        return {"tabela": tabela(("Data", "Manejo", "Animais", "Fazenda", "Detalhe"), [
+        feitos = M.listar(self.db)
+        return {"nao_continuam": [m["id"] for m in feitos if not M.pode_continuar(self.db, m)],
+                "tabela": tabela(("Data", "Manejo", "Animais", "Fazenda", "Detalhe"), [
             (m["id"], (dia_br(m["data"]), M.titulo(m), m["animais"], m["fazenda"], M.descrever(m).partition(" · ")[2]),
-             "") for m in M.listar(self.db)])}
+             "") for m in feitos])}
 
     @acao
     def ver(self, manejo_id):

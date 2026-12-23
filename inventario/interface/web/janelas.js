@@ -230,8 +230,8 @@ JANELAS.completar = (d, j) => ({ classe: "estreito", el: [h("h2", d.total === 1 
 "Salvar", (v) => j("salvar", v, quieto))] });
 
 JANELAS.manejos = (d, j) => {
-  const tabela = criarTabela({ aoAbrir: (id, l, linha) => abrirMenu(linha, [["Ver os animais", () => j("ver", { manejo_id: id })], ["Continuar este manejo", () => j("continuar", { manejo_id: id })]]), vazio: () => "Nenhum manejo ainda." });
-  return { classe: "largo", el: [h("h2", "Manejos feitos"), h("div.miolo.cheio", tabela)], atualizar(novo) { tabela.atualizar(novo.tabela); } };
+  const tabela = criarTabela({ aoAbrir: (id, l, linha) => abrirMenu(linha, [["Ver os animais", () => j("ver", { manejo_id: id })], !d.nao_continuam.includes(id) && ["Continuar este manejo", () => j("continuar", { manejo_id: id })]].filter(Boolean)), vazio: () => "Nenhum manejo ainda." });
+  return { classe: "largo", el: [h("h2", "Manejos feitos"), h("div.miolo.cheio", tabela)], atualizar(novo) { d = novo; tabela.atualizar(d.tabela); } };
 };
 
 JANELAS.animais_do_manejo = (d, j) => {

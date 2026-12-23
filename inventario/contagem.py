@@ -122,7 +122,10 @@ def resumo(banco, contagem_id):
     if c["fim"]:
         return {k: c[k] or 0 for k in ("esperados", "contados", "faltando", "de_fora", "sem_animal")}
     lidos = itens(banco, contagem_id)
-    return {"esperados": len(esperados(banco, contagem_id)),
+    # quem foi contado e depois teve baixa estava ali: continua contado, e portanto entre os esperados
+    na_lista = {a["id"] for a in esperados(banco, contagem_id)}
+    sairam = sum(1 for i in lidos if i["resultado"] == CONTADO and i["animal_id"] not in na_lista)
+    return {"esperados": len(na_lista) + sairam,
             "contados": sum(1 for i in lidos if i["resultado"] == CONTADO),
             "faltando": len(faltando(banco, contagem_id)),
             "de_fora": sum(1 for i in lidos if i["resultado"] in DE_FORA),

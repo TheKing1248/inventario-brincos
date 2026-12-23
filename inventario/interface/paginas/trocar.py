@@ -20,7 +20,7 @@ class Trocar(Pagina):
 
     def _largar(self):
         self.animal_id = None               # quem espera o brinco novo
-        self.feito = None                   # {item_id, animal_id} da última troca, para desfazer
+        self.feito = None                   # {item_id, animal_id, novo} da última troca, para desfazer
         self.voltar = None                  # a página de onde se veio
 
     def banco_trocado(self):
@@ -87,6 +87,9 @@ class Trocar(Pagina):
             self._trocar(tag)
             return
         animal = R.animal_do_brinco(self.db, tag)
+        if animal is not None and self.feito and self.feito["animal_id"] == animal["id"]:
+            self._mostrar_feito(animal)     # conferir o brinco recém-posto não começa outra troca
+            return
         if animal is None:
             self.app.mostrar_brinco(textos.ERRO, "Primeiro ache o animal", tag, "Este brinco não está em nenhum.", "erro")
             return
@@ -99,10 +102,13 @@ class Trocar(Pagina):
         except ValueError as e:             # o animal continua à espera do brinco certo
             self.app.mostrar_brinco(textos.ERRO, "Brinco não trocado", novo, str(e), "erro")
             return False
-        self.feito, self.animal_id = {"item_id": item_id, "animal_id": animal["id"]}, None
-        novo_escrito = f"Brinco novo: {ID.formatar(novo)}"
-        self.app.mostrar_animal(textos.OK, "Brinco trocado", R.animal(self.db, animal["id"]), som="ok", detalhe=novo_escrito)
+        self.feito, self.animal_id = {"item_id": item_id, "animal_id": animal["id"], "novo": novo}, None
+        self._mostrar_feito(R.animal(self.db, animal["id"]))
         return True
+
+    def _mostrar_feito(self, animal):
+        self.app.mostrar_animal(textos.OK, "Brinco trocado", animal, som="ok",
+                                detalhe=f"Brinco novo: {ID.formatar(self.feito['novo'])}")
 
     @acao
     def cancelar(self):

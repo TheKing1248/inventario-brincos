@@ -784,6 +784,12 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 - escore e tônus vão de 1 a 5: o Fertili não mostra a escala dele, então isso precisa ser confirmado;
 - financeiro, ração e áreas ficaram de fora, porque não são dados do animal.
 
-**Como foi conferido:** 361 testes (1 pulado), em Linux, 9 deles novos; um banco do esquema 3 aberto por esta versão, com os dados iguais e a integridade certa; e as telas em Chromium, em 1000×632.
+**Como foi conferido:** 365 testes (1 pulado), em Linux, 13 deles novos; um banco do esquema 3 aberto por esta versão, com os dados iguais e a integridade certa; e as telas em Chromium, em 1000×632.
+
+**Revisão antes de instalar:** falhas corrigidas, com teste para cada uma:
+- passar o bastão no brinco recém-posto começava outra troca do mesmo animal. Agora só o mostra, e **Desfazer** continua valendo;
+- a baixa de um animal já contado deixava a contagem aberta com um esperado a menos. Quem foi contado continua contado;
+- o muco que vai na linha da inseminação aparecia de novo para lançar à mão no Fertili. Agora ele é marcado junto com ela;
+- **Continuar este manejo** não aparece mais numa troca de brinco avulsa, que não tem lista de manejos.
 
 **Não instalado.** Falta conferir no Mac, com o bastão real e o celular.

@@ -72,6 +72,48 @@ class TestModos(ComPrograma):
         self.assertEqual(R.animal(self.db, a)["chip"], CHIPS[0])
         self.assertIsNotNone(C.aberta(self.db))
 
+    def test_conferir_o_brinco_novo_nao_comeca_outra_troca(self):
+        a = self.animal(CHIPS[0])
+        self.pedir("app.abrir", pagina="trocar")
+        self.bastao(CHIPS[0])
+        self.bastao(CHIPS[1])
+        self.app.esquecer_repeticao()
+        self.bastao(CHIPS[1])
+        self.assertFalse(self.pagina()["escolhido"])
+        self.assertTrue(self.pagina()["pode_desfazer"])
+        self.bastao(CHIPS[2])               # um brinco solto não entra no animal
+        self.assertEqual(R.animal(self.db, a)["chip"], CHIPS[1])
+        self.pedir("pagina.desfazer")
+        self.assertEqual(R.animal(self.db, a)["chip"], CHIPS[0])
+
+    def test_baixa_de_animal_ja_contado(self):
+        a, b, _ = (self.animal(c) for c in CHIPS[:3])
+        contagem = C.iniciar(self.db, self.fazenda)
+        C.registrar_chip(self.db, contagem, CHIPS[0])
+        C.registrar_chip(self.db, contagem, CHIPS[1])
+        R.mudar_situacao(self.db, a, "vendido")
+        C.rever(self.db, contagem)
+        certo = {"esperados": 3, "contados": 2, "faltando": 1, "de_fora": 0, "sem_animal": 0}
+        self.assertEqual(C.resumo(self.db, contagem), certo)
+        R.mudar_situacao(self.db, a, "rebanho")
+        self.assertEqual(C.resumo(self.db, contagem), certo, "voltar ao rebanho não conta duas vezes")
+        R.mudar_situacao(self.db, b, "morto")
+        self.assertEqual(C.finalizar(self.db, contagem), certo)
+
+    def test_troca_avulsa_nao_se_continua(self):
+        a = self.animal(CHIPS[0])
+        M.trocar_avulso(self.db, R.animal(self.db, a), CHIPS[1], M.PERDIDO)
+        troca = M.listar(self.db)[0]["id"]
+        with self.assertRaises(M.ErroManejo):
+            M.reabrir(self.db, troca)
+        self.assertIsNone(M.aberto(self.db))
+        self.pedir("app.abrir", pagina="manejo")
+        self.pedir("pagina.iniciar", tipo="vacina", fazenda_id=self.fazenda, produto="Raiva")
+        self.bastao(CHIPS[1])
+        M.trocar_avulso(self.db, R.animal(self.db, a), CHIPS[2], M.PERDIDO)
+        self.pedir("pagina.finalizar")
+        self.assertEqual([m["id"] for m in M.listar(self.db) if not M.pode_continuar(self.db, m)], [troca])
+
     def test_registros_do_fertili(self):
         a = self.animal(CHIPS[0], numero_fertili="A1")
         for tipo, campos, valor, por_extenso in (
@@ -117,6 +159,26 @@ class TestModos(ComPrograma):
         self.pedir("pagina.finalizar")
         linhas = next(b["linhas"] for b in fertili.pendentes(self.db) if b["tela"] == fertili.INSEMINACAO)
         self.assertEqual(linhas[0][4:6], ("Limpo", "Sim"))
+        # o muco não aparece de novo à parte, e segue a inseminação ao marcar e desmarcar
+        telas = lambda blocos: [b["tela"] for b in blocos]
+        self.assertNotIn(None, telas(fertili.pendentes(self.db)))
+        inseminacao = next(b for b in fertili.pendentes(self.db) if b["tela"] == fertili.INSEMINACAO)
+        fertili.marcar_lancados(self.db, inseminacao["itens"])
+        self.assertEqual(telas(fertili.pendentes(self.db)), [fertili.IMPLANTE])
+        self.assertEqual(telas(fertili.lancados(self.db)), [fertili.INSEMINACAO])
+        fertili.marcar_lancados(self.db, inseminacao["itens"], lancado=False)
+        self.assertEqual(telas(fertili.lancados(self.db)), [])
+        self.assertNotIn(None, telas(fertili.pendentes(self.db)))
+
+    def test_muco_sem_inseminacao_fica_para_lancar_a_mao(self):
+        self.animal(CHIPS[0], numero_fertili="A1")
+        self.pedir("app.abrir", pagina="manejo")
+        self.pedir("pagina.outro")
+        self.pedir("pagina.iniciar", tipo=M.MUCO, fazenda_id=self.fazenda)
+        self.bastao(CHIPS[0])
+        self.pedir("pagina.responder", valor=["Limpo", "Sim"])
+        self.pedir("pagina.finalizar")
+        self.assertEqual([b["tela"] for b in fertili.pendentes(self.db)], [None])
 
     def test_dar_baixa_e_voltar(self):
         a = self.animal(CHIPS[0], marca_fogo="77")
