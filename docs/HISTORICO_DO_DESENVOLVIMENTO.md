@@ -812,4 +812,6 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Como foi conferido:** 377 testes (1 pulado), em Linux, 12 deles novos; um banco do esquema 4 aberto por esta versão, com os dados iguais; e as telas em Chromium, em 1000×632 e 1440×860. A ida e volta com o código do aplicativo 0.14 passou em simulação, por arquivo e por Bluetooth, com ponto alterado e apagado aqui.
 
-**Não instalado.** Falta conferir no Mac e num celular de verdade, no campo.
+**Instalado** no MacBook Air em 29/12/2026, às 16h52, no commit `1617c07`: 377 testes (1 pulado) no Mac, banco do esquema 3 ao 5, integridade e contagens conferidas, com backup antes.
+
+**Falta conferir:** a conexão com o bastão nesta versão, a sincronização com o aplicativo 0.14 e a marcação de pontos num celular de verdade, no campo.
