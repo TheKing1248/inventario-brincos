@@ -6,7 +6,7 @@ Dê dois cliques em **`Iniciar Inventário.command`**. Uma janela do Terminal se
 
 > **Por que pelo Terminal?** No macOS, só programas com permissão de Bluetooth podem falar com o bastão. Essa permissão é dada ao app Terminal, não ao Python. Por isso o atalho abre o programa por ele. Não feche a janela do Terminal enquanto usa o programa.
 
-Por um instante a tela mostra o carregamento: ela confere o selo do banco, abre o banco e verifica a integridade. Se estiver tudo certo, aparecem os dois botões da tela inicial, sem perguntar nada.
+Por um instante a tela mostra o carregamento: ela confere o selo do banco, abre o banco e verifica a integridade. Se estiver tudo certo, aparecem os três botões da tela inicial, sem perguntar nada.
 
 ### Se o programa tinha fechado sozinho
 
@@ -25,12 +25,13 @@ A tela de abertura também para se o banco estiver com defeito, e oferece **Rest
 
 ![Tela inicial](imagens/inicio.png)
 
-O programa abre com dois botões:
+O programa abre com três botões:
 
 - **Estoque de brincos:** os brincos que ainda não estão no gado.
 - **Manejo com gado:** os animais que já têm brinco.
+- **Pontos da fazenda:** os cochos, porteiras e cercas marcados com o GPS do celular.
 
-O modo abre na última tela usada nele. Se um manejo, uma contagem ou uma sessão ficou aberta, o botão avisa e leva direto para ela. **Início**, no alto à esquerda, volta aos dois botões (Cmd+0). Ler um brinco na tela inicial só mostra a ficha dele.
+O modo abre na última tela usada nele. Se um manejo, uma contagem ou uma sessão ficou aberta, o botão avisa e leva direto para ela. **Início**, no alto à esquerda, volta aos três botões (Cmd+0). Ler um brinco na tela inicial só mostra a ficha dele.
 
 No alto fica o **menu** do modo, com uma palavra para cada tarefa. O teclado também serve: **Cmd+1** em diante, na ordem do menu.
 
@@ -44,6 +45,8 @@ No alto fica o **menu** do modo, com uma palavra para cada tarefa. O teclado tam
 | Cmd+6 | | **Transferir** |
 
 ![Tela de Entrada](imagens/entrada.png)
+
+**Pontos da fazenda** tem uma tela só, e por isso não está na tabela. Ver [PONTOS.md](PONTOS.md).
 
 As telas do gado têm o seu próprio guia: [REBANHO.md](REBANHO.md), e [MANEJO.md](MANEJO.md) para os manejos. O restante deste manual trata do estoque.
 
@@ -73,7 +76,7 @@ O **ícone do celular**, no alto à direita, abre a troca com o aplicativo Andro
 
 **Sincronizar** faz tudo por Bluetooth, sem arquivo. No celular, toque em **••• → Sincronizar por Bluetooth**. Confira se os 4 números são os mesmos nas duas telas, clique em **É este** e toque em **Permitir** no celular. O programa traz o que foi feito no campo e depois leva o rebanho atualizado. Verde: os dois lados conferiram e gravaram. Amarelo com "Entrou, mas o rebanho não foi": a conexão caiu no meio; sincronize de novo, que nada se repete. O bastão pode continuar conectado.
 
-**Por arquivo:** **Levar arquivo** grava o arquivo para o celular, com os animais e os brincos, e **Trazer arquivo** recebe as entradas, saídas, conferências e contagens feitas no campo. O programa confere o arquivo inteiro antes de usar. Se ele se corrompeu no caminho, a tela fica vermelha e nada muda: envie de novo. Ver [INTEGRACAO_COM_O_CELULAR.md](INTEGRACAO_COM_O_CELULAR.md).
+**Por arquivo:** **Levar arquivo** grava o arquivo para o celular, com os animais e os brincos, e **Trazer arquivo** recebe as entradas, saídas, conferências, contagens, manejos e pontos feitos no campo. O programa confere o arquivo inteiro antes de usar. Se ele se corrompeu no caminho, a tela fica vermelha e nada muda: envie de novo. Ver [INTEGRACAO_COM_O_CELULAR.md](INTEGRACAO_COM_O_CELULAR.md).
 
 **Escolher o que manter:** se a mesma informação mudou no celular e no computador, a tela fica amarela. Clique em **Escolher o que manter**. Aparece uma diferença por vez: o brinco ou o animal, o valor e a data de cada lado. Clique no que deve ficar. **Escolher depois** passa para a próxima; até a escolha, vale o que está no computador, e a tela **Celular** continua mostrando quantas faltam. No fim, sincronize de novo, ou leve o arquivo, para o celular ficar igual.
 

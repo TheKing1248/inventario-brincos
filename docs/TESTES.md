@@ -13,7 +13,7 @@ Os testes **nunca mexem nos dados reais**:
 - cada teste de interface usa um banco novo e não abre janela: ele pede as mesmas ações que a página pede e confere o que ela receberia;
 - sons e a abertura de arquivos no Finder são simulados.
 
-A suíte tem **365 testes** e leva cerca de 25 segundos.
+A suíte tem **377 testes** e leva cerca de 25 segundos.
 
 ## O que é coberto
 
@@ -222,6 +222,22 @@ IATF começada no campo, etapa já lançada aqui, arquivo errado que não muda n
 ### `test_revisao.py`: defeitos achados na revisão geral (36 testes)
 
 Cada teste repete um defeito listado em [REVISAO_GERAL.md](REVISAO_GERAL.md): backup e restauração, estoque, contagem e rebanho, planilhas, celular, bastão e relatórios. Todos falhavam antes da correção, menos um, que guarda uma regra que não podia mudar.
+
+### `test_pontos.py`: pontos da fazenda
+| Teste | Confere |
+|---|---|
+| `test_o_ponto_chega_uma_vez_so` | importar de novo não duplica |
+| `test_fazenda_do_ponto` | fazenda conhecida, criada no campo e a que não existe mais aqui |
+| `test_ponto_com_erro_fica_de_fora_e_os_outros_entram` | coordenada, data, precisão ou chave impossível |
+| `test_apagado_aqui_nao_volta_e_o_celular_fica_sabendo` | o ponto apagado não volta, e a chave dele vai ao celular |
+| `test_o_que_foi_corrigido_aqui_fica` | a correção feita aqui vale sobre o que o celular manda |
+| `test_relogio_adiantado` | data no futuro conta como a da importação |
+| `test_aplicativo_anterior_continua_entrando` | arquivo do formato 6, sem pontos |
+| `test_banco_do_esquema_anterior_ganha_a_tabela` | banco do esquema 4 atualizado sem perder dados |
+| `test_inicio_celular_e_mapa` | o botão da tela inicial, o resultado da importação e o mapa com os filtros |
+| `test_ficha_do_ponto` | corrigir, apagar e abrir no Google Maps |
+| `test_bastao_na_tela_dos_pontos_so_consulta` | uma leitura do bastão ali não grava nada |
+| `test_exportar` | os arquivos para o Google Earth e para o Excel |
 
 ## Observações
 

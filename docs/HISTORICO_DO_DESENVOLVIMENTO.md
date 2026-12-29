@@ -793,3 +793,23 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 - **Continuar este manejo** não aparece mais numa troca de brinco avulsa, que não tem lista de manejos.
 
 **Não instalado.** Falta conferir no Mac, com o bastão real e o celular.
+
+## 52. Pontos da fazenda, marcados com o GPS do celular (29/12/2026)
+
+**Pedido:** marcar pontos por GPS no aplicativo, com opções rápidas (cocho de água, cocho de ração, porteiras e outras), e receber esses pontos no programa do computador.
+
+**O que mudou**
+- **Celular (0.14):** terceiro botão na tela inicial, **Pontos da fazenda**, com oito tipos a um toque e **Outro…** para o resto.
+- **Computador:** o mesmo terceiro botão, com mapa, lista, filtros por tipo e fazenda, ficha de cada ponto e exportação para o Google Earth e o Excel. Guia: [PONTOS.md](PONTOS.md).
+- **Troca:** formato 7, por Bluetooth ou arquivo. Exige o aplicativo 0.14. Banco no esquema 5: tabela nova `pontos`.
+
+**Decisões**
+- o celular espera o GPS chegar a 10 metros de erro, avisa quando ficou pior e não marca com mais de 50;
+- depois de enviado, o ponto só muda no computador, para não haver divergência;
+- o lugar não se edita aqui: marca-se outro ponto;
+- o mapa é desenhado pelo programa, sem internet. A foto de satélite fica a um clique, no Google Maps;
+- a cerca é um ponto, e não uma linha.
+
+**Como foi conferido:** 377 testes (1 pulado), em Linux, 12 deles novos; um banco do esquema 4 aberto por esta versão, com os dados iguais; e as telas em Chromium, em 1000×632 e 1440×860. A ida e volta com o código do aplicativo 0.14 passou em simulação, por arquivo e por Bluetooth, com ponto alterado e apagado aqui.
+
+**Não instalado.** Falta conferir no Mac e num celular de verdade, no campo.

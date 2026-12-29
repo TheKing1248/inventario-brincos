@@ -66,13 +66,13 @@ Uma pergunta por vez, com o valor e a data de cada lado. Só há pergunta quando
 Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
 
 ```json
-{"formato": "rebanho-para-o-celular", "versao": 6, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
+{"formato": "rebanho-para-o-celular", "versao": 7, "sha256": "…", "conteudo": "{\"fazendas\": …}"}
 ```
 
 | Arquivo | `formato` | Conteúdo |
 |---|---|---|
-| Ida | `rebanho-para-o-celular` | `edicoes_recebidas` e `divergencias`; `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou; `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes` |
-| Volta | `celular-para-o-computador` | `sessoes`, com as `leituras` de cada uma; `cadastros`, com as informações extras; `contagens`, com os `itens`; `iatfs`, `manejos`, com os `animais`; `perfis` |
+| Ida | `rebanho-para-o-celular` | `edicoes_recebidas` e `divergencias`; `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou; `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes`; `pontos` e `pontos_apagados` |
+| Volta | `celular-para-o-computador` | `sessoes`, com as `leituras` de cada uma; `cadastros`, com as informações extras; `contagens`, com os `itens`; `iatfs`, `manejos`, com os `animais`; `perfis`; `pontos` |
 
 ### Manejos e perfis (versão 4)
 
@@ -127,7 +127,7 @@ A versão 5 acrescentou dois tipos de manejo e as listas. Um programa da versão
 
 ### Mais registros (versão 6)
 
-Os campos não mudaram: a versão 6 só acrescentou tipos, que um programa da versão 5 recusaria. Aqui, os arquivos de volta das versões 3 a 5 continuam aceitos; o de ida é sempre da 6.
+Os campos não mudaram: a versão 6 só acrescentou tipos, que um programa da versão 5 recusaria. Aqui, os arquivos de volta das versões 3 a 6 continuam aceitos; o de ida é sempre da 7.
 
 `valor` com mais de uma parte vem separado por ` / `. A parte vazia no meio é `-`, e as vazias do fim não vão.
 
@@ -143,6 +143,25 @@ Os campos não mudaram: a versão 6 só acrescentou tipos, que um programa da ve
 | `ordenha` | | quilos de até três ordenhas, de 0 a 80: `8 / 6,5`. A primeira é obrigatória |
 
 Texto tem no máximo 60 letras, sem `/`. Cio, aborto, castração e desmame são do tipo `outro`, com esse `nome`. Os dados de registro do perfil (pai, mãe, RGD e outros) e a baixa são feitos só no computador; a `situacao` do animal já ia na ida.
+
+### Pontos da fazenda (versão 7)
+
+```json
+"pontos": [{"chave": "4669f88b17a34f3fb3ca5547aa393eb4", "tipo": "Cocho de água", "observacao": "Arrumar a boia",
+            "fazenda": "Boa Vista", "latitude": -15.8005, "longitude": -47.8612, "precisao": 4.2,
+            "marcado_em": "2026-12-29 08:00:00"}]
+```
+
+| Campo | Conteúdo |
+|---|---|
+| `chave` | 32 letras ou números, de 0 a 9 e de a a f, criada no celular. É ela que evita o ponto repetido |
+| `tipo` | um dos tipos de `inventario/pontos.py` ou o que foi escrito, com até 40 letras |
+| `observacao`, `fazenda` | podem faltar |
+| `fazenda_nova` | na volta, `true` se a fazenda foi criada no campo |
+| `latitude`, `longitude` | graus, WGS 84, negativos ao sul e a oeste |
+| `precisao` | erro estimado pelo GPS, em metros |
+
+Na ida, `pontos` traz todos os que estão aqui, e `pontos_apagados`, as chaves dos que o celular deve tirar. As regras estão em [PONTOS.md](PONTOS.md).
 
 ### Edições e diferenças (versão 4)
 
