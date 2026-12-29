@@ -40,7 +40,9 @@ def _conferir(pausa):
     _esperar(lambda: webview.windows and webview.windows[0].events.loaded.is_set(), "a janela carregar")
     tela = webview.windows[0]
     texto = lambda: tela.evaluate_js("document.body.innerText") or ""      # noqa: E731
-    _esperar(lambda: "Entrada" in texto() and "Animais" in texto(), "o menu aparecer")
+    _esperar(lambda: "Estoque de brincos" in texto() and "Manejo com gado" in texto(), "a tela inicial aparecer")
+    tela.evaluate_js("window.pywebview.api.chamar('app.abrir', {pagina: 'entrada'})")
+    _esperar(lambda: "Entrada" in texto() and "Conferência" in texto(), "o menu do estoque aparecer")
     # a ida e volta completa: a página pede, o programa grava no banco e a tela muda
     tela.evaluate_js(f"window.pywebview.api.chamar('pagina.inserir', {{texto: '{CHIP}'}}).then(r => window.resposta = r)")
     _esperar(lambda: tela.evaluate_js("window.resposta"), "o programa responder à página")

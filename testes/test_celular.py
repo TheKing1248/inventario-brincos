@@ -285,7 +285,9 @@ class TestRebanhoNoCelular(ComPrograma):
         self.pedir("app.levar_para_o_celular", caminho=caminho)
         self.assertEqual((self.pagina()["resposta"]["cor"], self.pagina()["resposta"]["titulo"]), ("ok", "4 animais"))
         self.pedir("pagina.mostrar_arquivo")
-        self.assertIn(caminho if sys.platform == "darwin" else self.pasta, " ".join(self.abriu.call_args[0][0]))
+        comando = self.abriu.call_args[0][0]        # no Windows é um texto só; nos outros, uma lista
+        self.assertIn(self.pasta if sys.platform == "linux" else caminho,
+                      comando if isinstance(comando, str) else " ".join(comando))
         with open(caminho, encoding="utf-8") as f:
             envelope = json.load(f)
         self.assertEqual(envelope["sha256"], celular.verificacao(envelope["formato"], envelope["versao"], envelope["conteudo"]))

@@ -6,6 +6,7 @@ import queue
 import shutil
 import sqlite3
 import stat
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -129,6 +130,7 @@ class TestBackup(ComBanco):
         with open(copia, "rb") as f:
             self.assertEqual(f.read(20)[18:20], b"\x01\x01")
 
+    @unittest.skipIf(sys.platform == "win32", "o Windows não tem permissões 0600: lá vale a pasta do usuário")
     def test_banco_e_backup_so_para_o_dono(self):
         copia, _ = self.db.backup(self.caminho("bk"))
         for arquivo in (self.db.caminho, copia):
