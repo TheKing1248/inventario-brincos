@@ -36,3 +36,7 @@ PASTA_RELATORIOS_PADRAO = os.path.join(PASTA_DADOS, "relatorios")
 
 def garantir_pasta_dados():
     os.makedirs(PASTA_DADOS, exist_ok=True)
+    try:
+        os.chmod(PASTA_DADOS, 0o700)        # só o dono abre a pasta
+    except OSError:
+        pass

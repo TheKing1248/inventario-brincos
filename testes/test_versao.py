@@ -38,7 +38,7 @@ class TestVersao(unittest.TestCase):
     def test_pasta_de_dados(self):
         self.assertEqual(caminhos.pasta_de_dados(False, {}), os.path.join(caminhos.PASTA_PROJETO, "dados"))
         empacotado = caminhos.pasta_de_dados(True, {})
-        self.assertTrue(empacotado.endswith("Library/Application Support/Inventário de Brincos"))
+        self.assertTrue(empacotado.replace(os.sep, "/").endswith("Library/Application Support/Inventário de Brincos"))
         self.assertEqual(caminhos.pasta_de_dados(True, {"INVENTARIO_DADOS": "/x"}), "/x")
 
 

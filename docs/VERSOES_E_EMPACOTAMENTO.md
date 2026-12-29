@@ -17,7 +17,7 @@ Antes de começar, ele traz as alterações que estiverem no GitHub e ainda não
 1. **Testes:** roda a suíte inteira. Se um teste falhar, para aqui e nada muda.
 2. **Número:** troca `VERSAO` em `inventario/__init__.py` e anota a mudança no topo de [VERSOES.md](../VERSOES.md).
 3. **Empacotamento:** o PyInstaller gera `dist/Inventario de Brincos.app`.
-4. **Autoteste:** o aplicativo empacotado é executado com `--autoteste`. Ele confere que as janelas (Tk), o banco de dados e a parte de Bluetooth vieram dentro do pacote, e que a versão é a esperada. A assinatura do aplicativo também é conferida.
+4. **Autoteste:** o aplicativo empacotado é executado com `--autoteste`. Ele confere que a janela, as telas, o banco de dados e a parte de Bluetooth vieram dentro do pacote, e que a versão é a esperada. A assinatura do aplicativo também é conferida.
 5. **Instalador e hash:** monta `versoes/Inventario-de-Brincos-<versão>.dmg`, calcula o hash SHA-256 dele, grava `<instalador>.dmg.sha256` ao lado e anota o hash em `SHA256SUMS.txt`.
 6. **Git:** faz o commit de tudo o que estava alterado, cria a etiqueta `v<versão>` e envia ao GitHub. Com `--sem-enviar`, fica só no computador.
 
@@ -88,13 +88,13 @@ Para publicar de novo uma versão já gerada: `.venv/bin/python ferramentas/assi
 | Aplicativo empacotado | `~/Library/Application Support/Inventário de Brincos/` |
 | Pelo código (`Iniciar Inventário.command`) | `dados/`, dentro do projeto |
 
-São duas pastas separadas, com bancos separados. O botão **📁 Banco de dados** do programa sempre mostra a que está em uso.
+São duas pastas separadas, com bancos separados. Em **••• → Backup… → Detalhes do banco de dados** o programa mostra a que está em uso.
 
 ## Limites
 
 - **Só chip Apple (M1 em diante).** O Python usado para empacotar é `arm64`. Para Mac com Intel é preciso empacotar num Mac Intel ou com um Python "universal2".
 - **Sem assinatura da Apple.** A assinatura é local ("ad hoc"). Em outro Mac, a primeira abertura mostra o aviso de desenvolvedor não identificado. Libera-se uma vez em Ajustes do Sistema → Privacidade e Segurança → **Abrir Mesmo Assim**. Para tirar o aviso é preciso uma conta de desenvolvedor da Apple (assinatura e autenticação).
-- **O arquivo do aplicativo não tem acento** (`Inventario de Brincos.app`). O Tcl/Tk embutido não abre a partir de um caminho com letra acentuada. Pelo mesmo motivo, não instale o aplicativo dentro de uma pasta com acento no nome.
+- **O arquivo do aplicativo não tem acento** (`Inventario de Brincos.app`). Até a versão 2 era uma exigência das telas em Tk. O nome foi mantido para a versão nova substituir a instalada.
 - **Os instaladores não entram no histórico do git** (as pastas `build/`, `dist/` e `versoes/` são ignoradas), para o repositório não inchar. Eles ficam anexados à página de cada versão no GitHub (aba **Releases**), junto com o hash.
 
 ## Arquivos do empacotamento

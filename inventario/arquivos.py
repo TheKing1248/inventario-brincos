@@ -5,6 +5,22 @@ import os
 import tempfile
 
 
+def mesmo_arquivo(a, b):
+    """True se os dois caminhos levam ao mesmo arquivo, mesmo por um atalho."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return os.path.abspath(a) == os.path.abspath(b)
+
+
+def so_para_o_dono(caminho):
+    """Outros usuários do computador não leem o arquivo. Pen drive pode não aceitar permissões: aí fica como está."""
+    try:
+        os.chmod(caminho, 0o600)
+    except OSError:
+        pass
+
+
 def gravar_json_atomico(caminho, dados):
     """Grava num arquivo temporário e só então troca pelo definitivo.
 

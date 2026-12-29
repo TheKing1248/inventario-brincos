@@ -192,7 +192,7 @@ def relatorio_contagem(banco, contagem_id):
     linha = lambda a: (a["id"], formatar(a["chip"]) if a["chip"] else "", formatar(a["visual"]) if a["visual"] else "",
                        a["marca_fogo"], rebanho.SEXOS.get(a["sexo"], ""), a["raca"], a["categoria"], a["lote"], a["pasto"])
     corpo += "<h2>Faltando (deveriam estar ali e não foram lidos)</h2>" + _tabela(
-        colunas, [linha(a) for a in C.faltando(banco, contagem_id) if a], numericas=(0,))
+        colunas, [linha(a) for a in C.faltando(banco, contagem_id)], numericas=(0,))
     lidos = C.itens(banco, contagem_id)
     corpo += "<h2>Lidos fora do esperado</h2>" + _tabela(
         ("Animal ou chip", "Situação", "Detalhe", "Lido em"),
@@ -209,7 +209,10 @@ def salvar(conteudo, pasta, nome):
     """Grava o relatório e devolve o caminho. O nome recebe data e hora para não sobrescrever."""
     os.makedirs(pasta, exist_ok=True)
     seguro = "".join(c if c.isalnum() or c in "-_" else "_" for c in nome)
-    caminho = os.path.join(pasta, f"{datetime.now():%Y-%m-%d_%H%M%S}_{seguro}.html")
+    base = os.path.join(pasta, f"{datetime.now():%Y-%m-%d_%H%M%S}_{seguro}")
+    caminho, n = base + ".html", 2
+    while os.path.exists(caminho):              # dois relatórios no mesmo segundo
+        caminho, n = f"{base}_{n}.html", n + 1
     with open(caminho, "w", encoding="utf-8") as f:
         f.write(conteudo)
     log.info("Relatório gerado: %s", caminho)

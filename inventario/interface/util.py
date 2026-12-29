@@ -2,14 +2,18 @@
 
 import logging
 import os
+import shutil
 import subprocess
 import sys
+import webbrowser
 from datetime import datetime
-from tkinter import filedialog
-
-from inventario.interface.tema import SONS
 
 log = logging.getLogger("inventario.app")
+
+# os sons que já vêm em cada sistema
+SONS_MAC = {"ok": "Glass", "repetido": "Tink", "novo": "Hero", "erro": "Basso"}
+SONS_WINDOWS = {"ok": "ding", "repetido": "notify", "novo": "chimes", "erro": "chord"}
+SONS_LINUX = {"ok": "complete", "repetido": "message", "novo": "bell", "erro": "dialog-error"}
 
 
 def data_br(data):
@@ -22,27 +26,37 @@ def data_br(data):
         return data
 
 
-def abrir_no_finder(caminho, selecionar=True):
+def dia_br(data):
+    """'2026-12-11' (com ou sem hora) -> '11/12/2026'"""
+    return f"{data[8:10]}/{data[5:7]}/{data[:4]}" if data else ""
+
+
+def mostrar_arquivo(caminho, selecionar=True):
     """Abre o gerenciador de arquivos no caminho (com o arquivo selecionado, se for o caso)."""
-    log.info("Abrindo no Finder: %s", caminho)
+    log.info("Abrindo a pasta ou o arquivo: %s", caminho)
     if sys.platform == "darwin":
         subprocess.Popen(["open", "-R", caminho] if selecionar else ["open", caminho])
     elif sys.platform.startswith("win"):
-        subprocess.Popen(["explorer", f"/select,{caminho}"] if selecionar else ["explorer", caminho])
+        subprocess.Popen(f'explorer /select,"{caminho}"' if selecionar else ["explorer", caminho])
     else:
         subprocess.Popen(["xdg-open", os.path.dirname(caminho) if selecionar else caminho])
 
 
-def tocar_som(root, tipo):
-    caminho = f"/System/Library/Sounds/{SONS[tipo]}.aiff"
-    if sys.platform == "darwin" and os.path.exists(caminho):
-        subprocess.Popen(["afplay", caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def abrir_no_navegador(endereco):
+    webbrowser.open(endereco)
+
+
+def tocar_som(tipo):
+    """Toca sem esperar terminar. Sem o arquivo do som ou sem quem o toque, fica calado."""
+    if sys.platform == "win32":
+        import winsound
+        caminho = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Media", SONS_WINDOWS[tipo] + ".wav")
+        if os.path.exists(caminho):
+            winsound.PlaySound(caminho, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+        return
+    if sys.platform == "darwin":
+        tocador, caminho = "afplay", f"/System/Library/Sounds/{SONS_MAC[tipo]}.aiff"
     else:
-        root.bell()
-
-
-def pedir_arquivo_csv(nome):
-    """Pergunta onde salvar uma planilha. Devolve o caminho ou ''."""
-    return filedialog.asksaveasfilename(title="Salvar planilha", defaultextension=".csv",
-                                        initialfile=f"{nome} {datetime.now():%Y-%m-%d %H%M}.csv",
-                                        filetypes=[("Planilha CSV (abre no Excel)", "*.csv")])
+        tocador, caminho = "paplay", f"/usr/share/sounds/freedesktop/stereo/{SONS_LINUX[tipo]}.oga"
+    if os.path.exists(caminho) and shutil.which(tocador):
+        subprocess.Popen([tocador, caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

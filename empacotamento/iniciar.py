@@ -2,7 +2,7 @@
 
     --versao      mostra a versão e sai
     --autoteste   confere se tudo o que o programa precisa veio dentro do aplicativo
-                  (janelas, banco de dados, Bluetooth) e sai com 0 se estiver certo.
+                  (janela, telas, banco de dados, Bluetooth) e sai com 0 se estiver certo.
                   É usado por ferramentas/nova_versao.py logo depois de empacotar.
 """
 
@@ -12,22 +12,19 @@ import sys
 def _autoteste():
     import os
     import tempfile
-    import tkinter
 
     os.environ["INVENTARIO_DADOS"] = tempfile.mkdtemp()
     import bleak.backends.corebluetooth.scanner    # noqa: F401  (a parte de Bluetooth do macOS)
     from inventario import VERSAO, caminhos
     from inventario.armazenamento.banco import Banco
-    from inventario.interface import janela_principal  # noqa: F401
-    raiz = tkinter.Tk()
-    raiz.withdraw()
-    tk = raiz.tk.call("info", "patchlevel")
-    raiz.destroy()
+    from inventario.interface import janela
+    import webview.platforms.cocoa                 # noqa: F401  (a janela do macOS)
+    telas = len(janela.pagina())
     banco = Banco(os.path.join(os.environ["INVENTARIO_DADOS"], "t.db"))
     banco.salvar_brinco("901025000000001")
     integro = banco.verificar_integridade()["ok"]
     banco.fechar()
-    print(f"autoteste: versão {VERSAO}, Tk {tk}, banco {'íntegro' if integro else 'COM PROBLEMA'}, "
+    print(f"autoteste: versão {VERSAO}, telas {telas // 1024} KB, banco {'íntegro' if integro else 'COM PROBLEMA'}, "
           f"empacotado={caminhos.EMPACOTADO}")
     return 0 if integro and caminhos.EMPACOTADO else 1
 
@@ -38,5 +35,5 @@ if "--versao" in sys.argv:
 elif "--autoteste" in sys.argv:
     sys.exit(_autoteste())
 else:
-    from inventario.interface.janela_principal import main
+    from inventario.interface.janela import main
     main()
