@@ -91,6 +91,7 @@ A tela do bastão mostra algo como "LF RFID Reader", versão 4.55 (texto lido em
 | Produto informado pelo USB | `USB Serial` (sem fabricante nem número de série) |
 | Porta no macOS | `/dev/cu.usbserial-120` no teste (o número pode mudar) |
 | Driver | `AppleUSBCHCOM`, do próprio macOS |
+| Porta nos outros sistemas | `COM3`, `COM4`… no Windows (driver CH340); `/dev/ttyUSB0`… no Linux. Ainda não testado com o bastão real |
 
 Cada leitura chega no mesmo formato do Bluetooth, seguida de uma linha `ERROR`:
 

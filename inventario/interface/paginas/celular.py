@@ -14,7 +14,7 @@ from inventario.celular_bluetooth import TrocaBluetooth
 from inventario.interface import textos
 from inventario.interface.acoes import Recado, acao
 from inventario.interface.paginas import Pagina
-from inventario.interface.util import abrir_no_finder
+from inventario.interface.util import mostrar_arquivo
 
 log = logging.getLogger("inventario.app")
 
@@ -236,6 +236,6 @@ class Celular(Pagina):
     @acao
     def mostrar_arquivo(self):
         if self.arquivo and os.path.exists(self.arquivo):
-            abrir_no_finder(self.arquivo)
+            mostrar_arquivo(self.arquivo)
         else:
             raise Recado("O arquivo não está mais onde foi gravado.")

@@ -86,14 +86,21 @@ class Banco:
     def __init__(self, caminho):
         self.caminho = caminho
         self.con = sqlite3.connect(caminho)
+        try:
+            self._preparar()
+        except BaseException:
+            self.con.close()        # no Windows, um arquivo aberto não pode ser trocado pelo backup
+            raise
+
+    def _preparar(self):
         self.con.row_factory = sqlite3.Row
         # compara o que foi digitado com o que está gravado, sem ligar para espaços, traços e maiúsculas
         self.con.create_function("normalizar", 1, identificacao.normalizar_numero, deterministic=True)
-        so_para_o_dono(caminho)
+        so_para_o_dono(self.caminho)
         self._guardar_copia_antes_de_atualizar()
         # cada comando SQL executado aparece no modo debug
         self.con.set_trace_callback(lambda sql: log.isEnabledFor(logging.DEBUG) and log.debug(sql.strip()))
-        log.info("Banco aberto: %s", caminho)
+        log.info("Banco aberto: %s", self.caminho)
         self.con.execute("PRAGMA journal_mode=WAL")
         self._profundidade = 0
         aplicar_esquema(self.con)

@@ -26,6 +26,8 @@ log = logging.getLogger("inventario.bastao")
 UUID_SERVICO = "0000ffe0-0000-1000-8000-00805f9b34fb"
 UUID_DADOS = "0000ffe1-0000-1000-8000-00805f9b34fb"
 NOME_CONHECIDO = "RFID_UART"        # o único aparelho em que os pedidos foram conferidos
+CONVERSOR_USB = (0x1A86, 0x7523)     # fabricante e produto do CH340 que vem no bastão (cabo USB)
+VELOCIDADE_USB = 115200
 NOMES_BASTAO = ("rfid", "uart", "eid", "fdx", "hdx", "reader", "stick", "allflex",
                 "tru", "xrs", "gallagher", "agrident", "datamars")
 

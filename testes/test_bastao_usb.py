@@ -4,7 +4,8 @@ import os
 import plistlib
 import queue
 import subprocess
-import termios
+import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -12,12 +13,20 @@ import testes  # noqa: F401
 from inventario.bastao import conexao_usb as U
 from inventario.bastao.leitor import LeitorBastao
 
+WINDOWS = sys.platform == "win32"
+if WINDOWS:
+    from inventario.bastao import porta_windows as P
+else:
+    import termios
+    from inventario.bastao import porta_unix as P
+
 LINHA = "UFDXB    901 025000195597*BBC5"
 DO_CABO = (LINHA + "\r\r\nERROR\r\n").encode()          # exatamente como o bastão real manda
 TAG = ("tag", "901025000195597", "FDXB", LINHA)
 RUIM = ("recusada", "x", "motivo")
 
 
+@unittest.skipIf(WINDOWS, "a porta de mentira (pty) não existe no Windows")
 class TestLeitorUSB(unittest.TestCase):
     def setUp(self):
         self.fila = queue.Queue()
@@ -79,14 +88,15 @@ class TestLeitorUSB(unittest.TestCase):
             self.fila.get(timeout=0.2)
 
 
+@unittest.skipIf(WINDOWS, "só no macOS e no Linux")
 class TestProcurarPortas(unittest.TestCase):
     BASTAO, OUTRO = "/dev/cu.usbserial-120", "/dev/cu.usbserial-9"
 
     def procurar(self, arvore):
         saida = mock.Mock(stdout=plistlib.dumps(arvore) if arvore is not None else b"")
-        with mock.patch.object(U.glob, "glob", side_effect=[[self.OUTRO, self.BASTAO], []]), \
-                mock.patch.object(U.subprocess, "run", return_value=saida):
-            return U.procurar_portas()
+        with mock.patch.object(P.glob, "glob", side_effect=[[self.OUTRO, self.BASTAO], []]), \
+                mock.patch.object(P.subprocess, "run", return_value=saida):
+            return P._procurar_no_mac()
 
     @staticmethod
     def aparelho(produto, porta):
@@ -102,9 +112,60 @@ class TestProcurarPortas(unittest.TestCase):
         self.assertEqual(self.procurar(None), [])
 
     def test_sem_conseguir_conferir_nao_abre_porta_nenhuma(self):
-        with mock.patch.object(U.glob, "glob", side_effect=[[self.OUTRO], []]), \
-                mock.patch.object(U.subprocess, "run", side_effect=subprocess.TimeoutExpired("ioreg", 5)):
-            self.assertEqual(U.procurar_portas(), [])
+        with mock.patch.object(P.glob, "glob", side_effect=[[self.OUTRO], []]), \
+                mock.patch.object(P.subprocess, "run", side_effect=subprocess.TimeoutExpired("ioreg", 5)):
+            self.assertEqual(P._procurar_no_mac(), [])
+
+
+    def test_no_linux_so_a_porta_do_conversor_do_bastao(self):
+        raiz = os.path.realpath(tempfile.mkdtemp())
+        for nome, produto in (("ttyUSB0", "7523"), ("ttyUSB1", "0001")):
+            aparelho = os.path.join(raiz, "usb", nome + "-aparelho")
+            os.makedirs(os.path.join(aparelho, "1-1:1.0", nome))
+            os.makedirs(os.path.join(raiz, "tty", nome))
+            os.symlink(os.path.join(aparelho, "1-1:1.0", nome), os.path.join(raiz, "tty", nome, "device"))
+            for arquivo, valor in (("idVendor", "1a86"), ("idProduct", produto)):
+                with open(os.path.join(aparelho, arquivo), "w") as f:
+                    f.write(valor + "\n")
+        realpath = os.path.realpath
+        with mock.patch.object(P.glob, "glob", return_value=["/dev/ttyUSB1", "/dev/ttyUSB0", "/dev/ttyUSB9"]), \
+                mock.patch.object(P.os.path, "realpath",
+                                  side_effect=lambda c: realpath(c.replace("/sys/class/tty", raiz + "/tty"))):
+            self.assertEqual(P._procurar_no_linux(), ["/dev/ttyUSB0"])
+
+
+@unittest.skipUnless(WINDOWS, "só no Windows")
+class TestPortaWindows(unittest.TestCase):
+    """O leitor inteiro, com a biblioteca da porta serial de mentira."""
+
+    def test_so_a_porta_do_conversor_do_bastao(self):
+        portas = [mock.Mock(device=d, vid=v, pid=p) for d, v, p in
+                  (("COM1", None, None), ("COM9", 0x1A86, 0x0001), ("COM4", 0x1A86, 0x7523))]
+        with mock.patch.object(P.list_ports, "comports", return_value=portas):
+            self.assertEqual(P.procurar_portas(), ["COM4"])
+
+    def test_le_e_percebe_o_cabo_saindo(self):
+        fila, chegou = queue.Queue(), bytearray(DO_CABO)
+
+        def ler(n):
+            if not chegou:
+                raise P.serial.SerialException("cabo fora")
+            parte = bytes(chegou[:n])
+            del chegou[:n]
+            return parte
+        porta = mock.Mock(read=ler)
+        type(porta).in_waiting = mock.PropertyMock(side_effect=lambda: min(len(chegou), 7))
+        with mock.patch.object(P.serial, "Serial", return_value=porta):
+            leitor = U.LeitorUSB(fila, procurar=lambda: ["COM4"])
+            leitor.ligar()
+            eventos = [fila.get(timeout=3) for _ in range(5)]
+            leitor.encerrar()
+            leitor._thread.join(3)
+        self.assertEqual(eventos[0], ("status", "conectado", "Conectado pelo cabo USB"))
+        self.assertEqual(eventos[1:4], [("bruto", LINHA), TAG, ("bruto", "ERROR")])
+        self.assertEqual(eventos[4][1], "desconectado")
+        porta.write.assert_not_called()
+        porta.close.assert_called()
 
 
 class TestLeitorBastao(unittest.TestCase):

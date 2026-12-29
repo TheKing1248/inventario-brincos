@@ -1,0 +1,4 @@
+# o Windows só lê direito arquivos .bat com fim de linha CRLF; o git não pode trocar
+*.bat -text
+*.sh text eol=lf
+*.command text eol=lf
