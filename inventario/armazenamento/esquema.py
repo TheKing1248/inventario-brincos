@@ -218,6 +218,20 @@ CREATE TABLE IF NOT EXISTS edicoes_recebidas (
     valores      TEXT NOT NULL,               -- os campos que vieram, em JSON
     recebida_em  TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS pontos (
+    id           INTEGER PRIMARY KEY,
+    chave        TEXT NOT NULL UNIQUE,        -- a mesma no computador e no celular
+    tipo         TEXT NOT NULL,               -- Cocho de água, Porteira… ou o que foi escrito: ver inventario/pontos.py
+    observacao   TEXT NOT NULL DEFAULT '',
+    fazenda_id   INTEGER REFERENCES fazendas(id),   -- vazio = sem fazenda
+    latitude     REAL NOT NULL,               -- graus, WGS 84; negativa ao sul
+    longitude    REAL NOT NULL,               -- graus, WGS 84; negativa a oeste
+    precisao     REAL NOT NULL,               -- em metros, dita pelo GPS do celular
+    marcado_em   TEXT NOT NULL,
+    recebido_em  TEXT NOT NULL,
+    alterado_em  TEXT,                        -- a última mudança feita aqui
+    apagado      INTEGER NOT NULL DEFAULT 0   -- 1 = apagado; a linha fica, para ele não voltar do celular
+);
 """
 
 # Colunas acrescentadas depois da primeira versão: (tabela, coluna, definição)
@@ -242,7 +256,7 @@ MIGRACOES = [
                                                   "registro", "sisbov")),
 ]
 
-VERSAO_DO_ESQUEMA = 4       # aumente ao mudar tabelas ou colunas
+VERSAO_DO_ESQUEMA = 5       # aumente ao mudar tabelas ou colunas
 MAIS_NOVO = "este banco foi gravado por uma versão mais nova do programa. Atualize o programa para usá-lo"
 
 

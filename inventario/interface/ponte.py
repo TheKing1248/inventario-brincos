@@ -22,6 +22,7 @@ from inventario.interface import acoes, janelas
 from inventario.interface.acoes import Recado
 from inventario.interface.inicio import Inicio
 from inventario.interface.programa import Programa
+from inventario.pontos import ErroPonto
 from inventario.rebanho import ErroRebanho
 
 log = logging.getLogger("inventario.app")
@@ -105,7 +106,7 @@ class Ponte:
                     valor = self._programa.executar(nome, dados)
                 else:
                     valor = acoes.executar(self._inicio, nome.removeprefix("inicio."), dados)
-            except (Recado, ErroRebanho) as e:
+            except (Recado, ErroRebanho, ErroPonto) as e:
                 erro = str(e)
             except Exception as e:
                 log.exception("Erro na ação %s", nome)
@@ -133,6 +134,7 @@ class Ponte:
             "abrir_celular": (FileDialog.OPEN, ("Arquivo do celular (*.json;*.csv)", "Todos os arquivos (*.*)")),
             "salvar_json": (FileDialog.SAVE, ("Arquivo para o celular (*.json)",)),
             "salvar_zip": (FileDialog.SAVE, ("Pacote de planilhas (*.zip)",)),
+            "salvar_kml": (FileDialog.SAVE, ("Mapa do Google Earth (*.kml)",)),
             "salvar_csv": (FileDialog.SAVE, planilha), "salvar_log": (FileDialog.SAVE, ("Texto (*.log)",)),
             "pasta": (FileDialog.FOLDER, ())}[tipo]
         if modo == FileDialog.SAVE:

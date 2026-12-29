@@ -309,3 +309,13 @@ JANELAS.contagens = (d, j) => {
   const tabela = criarTabela({ aoAbrir: (id) => j("relatorio", { contagem_id: id }), vazio: () => "Nenhuma contagem ainda." });
   return { classe: "largo", el: [h("h2", "Contagens anteriores"), h("p", "Clique numa para ver o relatório."), h("div.miolo.cheio", tabela)], atualizar(novo) { tabela.atualizar(novo.tabela); } };
 };
+
+JANELAS.ponto = (d, j) => {
+  if (!d.tipo) return { classe: "estreito", el: [h("h2", "Este ponto não existe mais")] };
+  const fazendas = [["", "Sem fazenda"], ...d.fazendas.map((f) => [String(f.id), f.nome])];
+  return { classe: "estreito", el: [h("h2", h("i.bolinha", { style: `background:${d.cor}` }), d.tipo), h("p", d.marcado), formulario([h("div.forma",
+    campo("O que é", "tipo", d.tipo, { sugestoes: d.tipos, classe: ".inteira" }), campo("Observação", "observacao", d.observacao, { classe: ".inteira" }),
+    campo("Fazenda", "fazenda_id", String(d.fazenda_id ?? ""), { opcoes: fazendas, classe: ".inteira" })),
+  h("p.lugar", h("span", d.coordenadas), h("button.ligacao", { type: "button", onclick: () => j("ver_no_mapa") }, "Ver no Google Maps"))], "Salvar", (v) => j("salvar", v, quieto),
+  h("button.botao.apagar", { type: "button", onclick: async () => { if (await confirmar("Apagar este ponto?", SEM_VOLTA, "Apagar", true)) j("apagar"); } }, "Apagar…"))] };
+};

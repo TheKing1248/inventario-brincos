@@ -24,7 +24,7 @@ class TestModos(ComPrograma):
 
     def test_cada_modo_tem_so_as_paginas_dele(self):
         self.pedir("app.abrir", pagina="inicio")
-        self.assertEqual([m["modo"] for m in self.pagina()["modos"]], ["estoque", "gado"])
+        self.assertEqual([m["modo"] for m in self.pagina()["modos"]], ["estoque", "gado", "campo"])
         self.pedir("app.escolher_modo", modo="estoque")
         self.assertEqual([p for p, _ in self.tela()["paginas"]], ["entrada", "saida", "conferencia", "brincos"])
         self.pedir("app.abrir", pagina="inicio")

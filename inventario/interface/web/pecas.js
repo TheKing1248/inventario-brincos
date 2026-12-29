@@ -274,3 +274,110 @@ function criarTabela(opcoes) {
   new ResizeObserver(desenharLinhas).observe(corpo);
   return el;
 }
+
+// ---------- mapa ----------
+const RAIO_DA_TERRA = 6371008.8;        // metros
+/** O maior de 1, 2, 5, 10, 20… que cabe no limite: o tamanho da régua. */
+function medidaRedonda(limite) {
+  const base = 10 ** Math.floor(Math.log10(limite));
+  return [5, 2, 1].map((n) => n * base).find((n) => n <= limite);
+}
+const distancia = (m) => m >= 1000 ? `${(m / 1000).toLocaleString("pt-BR")} km` : `${m} m`;
+
+/**
+ * Mapa em escala, desenhado aqui mesmo: funciona sem internet e as coordenadas não saem do computador.
+ * Arrastar move, a roda do mouse aproxima. pontos: [{id, tipo, cor, observacao, latitude, longitude}]
+ */
+function criarMapa(aoAbrir) {
+  const NS = "http://www.w3.org/2000/svg", MARGEM = [110, 56], ESCALA_MAXIMA = 12;
+  const s = (nome, atributos, ...filhos) => {
+    const e = document.createElementNS(NS, nome);
+    for (const [k, v] of Object.entries(atributos)) e.setAttribute(k, v);
+    e.append(...filhos);
+    return e;
+  };
+  const desenho = s("svg", { role: "group", "aria-label": "Mapa dos pontos" }), regua = h("div.regua", h("i"), h("span"));
+  const botao = (sinal, titulo, f) => h("button", { type: "button", title: titulo, "aria-label": titulo, onclick: f }, sinal);
+  const el = h("div.mapa", desenho, h("div.norte", { title: "O norte fica para cima" }, "N"), regua,
+    h("div.zoom", botao("+", "Aproximar", () => aproximar(1.6)), botao("−", "Afastar", () => aproximar(1 / 1.6)), botao("Ver tudo", "Mostrar todos os pontos", () => { enquadrar(); desenhar(); })));
+  const medir = document.createElement("canvas").getContext("2d");
+  let pontos = [], centro = { x: 0, y: 0 }, escala = 1, solto = true, arrasto = null, moveu = false, marca = null;
+  const largura = () => el.clientWidth, altura = () => el.clientHeight;
+
+  /** Latitude e longitude viram metros a leste e ao sul do meio dos pontos. Numa fazenda, a curva da Terra não aparece. */
+  function projetar(lista) {
+    if (!lista.length) return [];
+    const grau = Math.PI / 180, meio = (c) => (Math.min(...lista.map((p) => p[c])) + Math.max(...lista.map((p) => p[c]))) / 2;
+    const lat0 = meio("latitude"), lon0 = meio("longitude"), cos = Math.cos(lat0 * grau);
+    return lista.map((p) => ({ ...p, x: (p.longitude - lon0) * grau * RAIO_DA_TERRA * cos, y: (lat0 - p.latitude) * grau * RAIO_DA_TERRA }));
+  }
+  function enquadrar() {
+    if (!pontos.length || !largura()) return;
+    const xs = pontos.map((p) => p.x), ys = pontos.map((p) => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    centro = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+    escala = Math.min((largura() - 2 * MARGEM[0]) / Math.max(x1 - x0, 60), (altura() - 2 * MARGEM[1]) / Math.max(y1 - y0, 60), ESCALA_MAXIMA);
+    solto = true;
+  }
+  function aproximar(fator, px = largura() / 2, py = altura() / 2) {
+    const nova = Math.min(ESCALA_MAXIMA, Math.max(escala * fator, 1e-5)), dx = px - largura() / 2, dy = py - altura() / 2;
+    centro = { x: centro.x + dx / escala - dx / nova, y: centro.y + dy / escala - dy / nova };
+    escala = nova;
+    solto = false;
+    desenhar();
+  }
+  function desenhar() {
+    if (el.hidden || !largura()) return;
+    const L = largura(), A = altura();
+    desenho.setAttribute("viewBox", `0 0 ${L} ${A}`);
+    const visiveis = pontos.map((p) => ({ p, x: (p.x - centro.x) * escala + L / 2, y: (p.y - centro.y) * escala + A / 2 })).filter((v) => v.x > -20 && v.y > -20 && v.x < L + 20 && v.y < A + 20);
+    medir.font = "600 15px Archivo, sans-serif";
+    const ocupado = visiveis.map((v) => [v.x - 11, v.y - 11, v.x + 11, v.y + 11]);
+    const cabe = (c, i) => c[0] > 4 && c[1] > 4 && c[2] < L - 4 && c[3] < A - 4 && !ocupado.some((o, k) => k !== i && c[0] < o[2] && c[2] > o[0] && c[1] < o[3] && c[3] > o[1]);
+    desenho.replaceChildren(...visiveis.map(({ p, x, y }, i) => {
+      let nome = p.observacao || p.tipo;
+      if (nome.length > 26) nome = nome.slice(0, 25).trimEnd() + "…";
+      const w = medir.measureText(nome).width + 4;
+      const lugar = [[x + 15, y - 10, "start", x + 17, y + 5], [x - 15 - w, y - 10, "end", x - 17, y + 5], [x - w / 2, y - 34, "middle", x, y - 19], [x - w / 2, y + 14, "middle", x, y + 29]]
+        .map(([cx, cy, ...resto]) => [[cx, cy, cx + w, cy + 20], ...resto]).find(([c]) => cabe(c, i));
+      if (lugar) ocupado.push(lugar[0]);
+      const inteiro = [p.tipo, p.observacao].filter(Boolean).join(": ");
+      const g = s("g", { class: "ponto", role: "button", tabindex: "0", "aria-label": inteiro }, s("title", {}, inteiro), s("circle", { cx: x, cy: y, r: 22, class: "alvo" }), s("circle", { cx: x, cy: y, r: 10, fill: p.cor }));
+      if (lugar) g.append(s("text", { x: lugar[2], y: lugar[3], "text-anchor": lugar[1] }, nome));
+      g.addEventListener("click", () => { if (!moveu) aoAbrir(p.id); });
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter") aoAbrir(p.id); });
+      return g;
+    }));
+    const m = medidaRedonda(150 / escala);
+    regua.firstChild.style.width = `${m * escala}px`;
+    regua.lastChild.textContent = distancia(m);
+  }
+  desenho.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    aproximar(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.005)), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  // o movimento é ouvido na página: redesenhar o mapa no meio não pode soltar o que está sendo arrastado
+  desenho.addEventListener("pointerdown", (e) => { if (e.button === 0) { arrasto = { x: e.clientX, y: e.clientY, cx: centro.x, cy: centro.y }; moveu = false; } });
+  const mover = (e) => {
+    if (!arrasto) return;
+    if (!el.isConnected || !e.buttons) { arrasto = null; return; }
+    if (!moveu && Math.hypot(e.clientX - arrasto.x, e.clientY - arrasto.y) < 5) return;
+    moveu = true;
+    solto = false;
+    centro = { x: arrasto.cx - (e.clientX - arrasto.x) / escala, y: arrasto.cy - (e.clientY - arrasto.y) / escala };
+    desenhar();
+  };
+  desenho.addEventListener("pointerdown", () => { addEventListener("pointermove", mover); addEventListener("pointerup", () => { arrasto = null; removeEventListener("pointermove", mover); }, { once: true }); });
+  new ResizeObserver(() => { if (solto) enquadrar(); desenhar(); }).observe(el);
+  el.atualizar = (novos) => {
+    const atual = JSON.stringify(novos);
+    if (atual === marca) return;
+    marca = atual;
+    const ids = (l) => l.map((p) => p.id).sort().join();
+    const mudaram = ids(novos) !== ids(pontos);
+    pontos = projetar(novos);
+    if (mudaram) enquadrar();                       // corrigir uma observação não tira o mapa do lugar
+    desenhar();
+  };
+  return el;
+}

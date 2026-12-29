@@ -13,6 +13,7 @@ from inventario import contagem as C
 from inventario import idade
 from inventario import identificacao as ID
 from inventario import manejo as M
+from inventario import pontos as P
 from inventario import rebanho as R
 from inventario.armazenamento import integridade
 from inventario.armazenamento.planilhas import exportar_csv
@@ -20,7 +21,7 @@ from inventario.bastao.protocolo import extrair_tag
 from inventario.interface import backup, emissao, textos
 from inventario.interface.acoes import Recado, acao
 from inventario.interface.paginas import opcoes_de_fazenda, tabela
-from inventario.interface.util import abrir_no_finder, data_br, dia_br
+from inventario.interface.util import abrir_no_finder, abrir_no_navegador, data_br, dia_br
 
 log = logging.getLogger("inventario.app")
 
@@ -421,6 +422,44 @@ class Fazenda(Janela):
         self.fechar()
         if self.ao_salvar:
             self.ao_salvar(novo)
+
+
+class FichaDoPonto(Janela):
+    """Um ponto da fazenda: o que é, a observação e onde fica."""
+    tipo = "ponto"
+
+    def __init__(self, app, ponto_id):
+        super().__init__(app)
+        self.ponto_id = ponto_id
+
+    def dados(self):
+        p = P.ponto(self.db, self.ponto_id)
+        if p is None:                           # um backup restaurado, por exemplo
+            return {}
+        usados = [t for t, _n in P.tipos_usados(self.db)]
+        return {"tipo": p["tipo"], "cor": P.cor(p["tipo"]), "observacao": p["observacao"], "fazenda_id": p["fazenda_id"],
+                "fazendas": opcoes_de_fazenda(self.db), "tipos": list(dict.fromkeys((*P.TIPOS, *P.OUTROS, *usados))),
+                "coordenadas": "  ".join(P.coordenadas(p)),
+                "marcado": f"Marcado em {data_br(p['marcado_em'])}, precisão de {textos.precisao(p['precisao'])}"}
+
+    @acao
+    def salvar(self, tipo="", observacao="", fazenda_id=""):
+        P.salvar(self.db, self.ponto_id, tipo, observacao, int(fazenda_id) if fazenda_id else None)
+        self.fechar()
+
+    @acao
+    def apagar(self):
+        """A tela já pediu a confirmação."""
+        P.apagar(self.db, [self.ponto_id])
+        self.fechar()
+        self.app.avisar("Ponto apagado")
+
+    @acao
+    def ver_no_mapa(self):
+        """Abre o Google Maps no navegador: é a única hora em que as coordenadas saem do computador, e a pedido."""
+        p = P.ponto(self.db, self.ponto_id)
+        if p is not None:
+            abrir_no_navegador(P.endereco_no_mapa(p))
 
 
 class TransferirAnimais(Janela):

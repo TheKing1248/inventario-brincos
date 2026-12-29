@@ -87,6 +87,11 @@ def verificar_consistencia(con):
          "SELECT COUNT(*) FROM eventos_animal WHERE animal_id NOT IN (SELECT id FROM animais)", ()),
         ("leitura(s) de contagem ligadas a uma contagem que não existe",
          "SELECT COUNT(*) FROM contagem_itens WHERE contagem_id NOT IN (SELECT id FROM contagens)", ()),
+        ("ponto(s) com coordenadas impossíveis",
+         "SELECT COUNT(*) FROM pontos WHERE typeof(latitude)<>'real' OR typeof(longitude)<>'real' "
+         "OR ABS(latitude)>90 OR ABS(longitude)>180", ()),
+        ("ponto(s) de uma fazenda que não existe",
+         "SELECT COUNT(*) FROM pontos WHERE fazenda_id IS NOT NULL AND fazenda_id NOT IN (SELECT id FROM fazendas)", ()),
         ("contagem(ns) de uma fazenda que não existe",
          "SELECT COUNT(*) FROM contagens WHERE fazenda_id NOT IN (SELECT id FROM fazendas)", ()),
         ("contagens abertas ao mesmo tempo além da primeira",

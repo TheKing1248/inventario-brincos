@@ -33,6 +33,7 @@ from inventario.interface.paginas.identificar import Identificar
 from inventario.interface.paginas.inicio import Inicio
 from inventario.interface.paginas.manejo import Manejo
 from inventario.interface.paginas.monitor import Monitor
+from inventario.interface.paginas.pontos import Pontos
 from inventario.interface.paginas.resultado import Resultado
 from inventario.interface.paginas.sessoes import Sessoes
 from inventario.interface.paginas.transferir import Transferir
@@ -43,11 +44,12 @@ log = logging.getLogger("inventario.app")
 
 IGNORAR_REPETICAO_S = 1.5   # o bastão às vezes repete a mesma leitura em sequência
 
-# Os dois modos do programa, escolhidos na tela inicial, e as páginas do menu de cada um, na ordem dos atalhos Cmd+1, 2, 3…
-ESTOQUE, GADO = "estoque", "gado"       # brincos que ainda não estão num animal; animais que já têm brinco
+# Os três modos do programa, escolhidos na tela inicial, e as páginas do menu de cada um, na ordem dos atalhos Cmd+1, 2, 3…
+ESTOQUE, GADO, CAMPO = "estoque", "gado", "campo"   # brincos fora dos animais; animais que já têm brinco; pontos da fazenda
 MENU = {ESTOQUE: (("entrada", "Entrada"), ("saida", "Saída"), ("conferencia", "Conferência"), ("brincos", "Brincos")),
         GADO: (("contagem", "Contagem"), ("manejo", "Manejo"), ("trocar", "Trocar brinco"), ("animais", "Animais"),
-               ("identificar", "Identificar"), ("transferir", "Transferir"))}
+               ("identificar", "Identificar"), ("transferir", "Transferir")),
+        CAMPO: (("pontos", "Pontos"),)}
 MODO_DA_PAGINA = {**{p: modo for modo, paginas in MENU.items() for p, _ in paginas},
                   "resultado": ESTOQUE, "sessoes": ESTOQUE, "fazendas": GADO}     # as outras servem aos dois
 REBANHO = tuple(p for p, modo in MODO_DA_PAGINA.items() if modo == GADO)
@@ -73,7 +75,7 @@ class Programa:
         self.finalizada = None            # sessão que acabou de ser finalizada (para "Ver relatório")
         self.ultima_verificacao = ""
         self.pagina = None
-        self.modo_do_programa = None      # ESTOQUE, GADO ou None na tela inicial
+        self.modo_do_programa = None      # ESTOQUE, GADO, CAMPO ou None na tela inicial
         self.painel = {}
         self.aviso = None                 # recado curto que some sozinho
         self.janelas = []                 # fichas e janelinhas abertas, a de cima por último
@@ -94,7 +96,7 @@ class Programa:
                         "brincos": Brincos(self), "resultado": Resultado(self), "sessoes": Sessoes(self),
                         "monitor": Monitor(self), "identificar": Identificar(self), "transferir": Transferir(self),
                         "contagem": Contagem(self), "manejo": Manejo(self), "animais": Animais(self), "fazendas": Fazendas(self),
-                        "celular": Celular(self), "diferencas": Diferencas(self)}
+                        "celular": Celular(self), "diferencas": Diferencas(self), "pontos": Pontos(self)}
         self._comecar(prep)
 
     def _comecar(self, prep):
@@ -202,7 +204,7 @@ class Programa:
         return guardada if guardada in dict(MENU[modo]) else MENU[modo][0][0]
 
     def em_andamento(self):
-        """{modo: (página, nome do trabalho que ficou aberto) ou None}"""
+        """{modo: (página, nome do trabalho que ficou aberto) ou None}. Os pontos são marcados no celular."""
         do_estoque = do_gado = None
         if self.sessao_id:
             modo = self.db.sessao(self.sessao_id)["modo"] or "conferencia"
@@ -211,7 +213,7 @@ class Programa:
             do_gado = "manejo", "Manejo"
         elif C.aberta(self.db) is not None:
             do_gado = "contagem", "Contagem"
-        return {ESTOQUE: do_estoque, GADO: do_gado}
+        return {ESTOQUE: do_estoque, GADO: do_gado, CAMPO: None}
 
     @acao
     def escolher_modo(self, modo):

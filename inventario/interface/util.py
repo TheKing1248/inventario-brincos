@@ -4,6 +4,7 @@ import logging
 import os
 import subprocess
 import sys
+import webbrowser
 from datetime import datetime
 
 log = logging.getLogger("inventario.app")
@@ -36,6 +37,10 @@ def abrir_no_finder(caminho, selecionar=True):
         subprocess.Popen(["explorer", f"/select,{caminho}"] if selecionar else ["explorer", caminho])
     else:
         subprocess.Popen(["xdg-open", os.path.dirname(caminho) if selecionar else caminho])
+
+
+def abrir_no_navegador(endereco):
+    webbrowser.open(endereco)
 
 
 def tocar_som(tipo):

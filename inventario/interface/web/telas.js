@@ -261,14 +261,15 @@ TELAS.celular = () => {
     atualizar(d) {
       levar.texto.textContent = d.animais ? `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}` : `${milhar(d.brincos)} ${d.brincos === 1 ? "brinco" : "brincos"}`;
       cartoes.hidden = d.trocando;
-      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.trocando, d.codigos, d.diferencas], () => [
+      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.pontos, d.trocando, d.codigos, d.diferencas], () => [
         d.diferencas > 0 && !d.trocando && h("button.on", { onclick: () => acao("app.abrir", { pagina: "diferencas" }) }, "Escolher o que manter"),
         d.codigos.map((codigo) => h("button.on", { onclick: () => pagina("escolher", { codigo }) }, d.codigos.length === 1 ? "É este" : codigo)),
         d.trocando && h("button", { onclick: () => pagina("cancelar") }, "Cancelar"),
         d.arquivo && h("button", { onclick: () => pagina("mostrar_arquivo") }, "Mostrar o arquivo"),
         d.leituras && h("button", { onclick: () => acao("app.abrir", { pagina: "sessoes" }) }, "Ver as sessões"),
         d.contagens && h("button", { onclick: () => acao("app.abrir", { pagina: "contagem" }) }, "Ver as contagens"),
-        d.manejos && h("button", { onclick: async () => { await acao("app.abrir", { pagina: "manejo" }); pagina("anteriores"); } }, "Ver os manejos")]);
+        d.manejos && h("button", { onclick: async () => { await acao("app.abrir", { pagina: "manejo" }); pagina("anteriores"); } }, "Ver os manejos"),
+        d.pontos && h("button", { onclick: () => acao("app.abrir", { pagina: "pontos" }) }, "Ver os pontos")]);
       ver.hidden = !ver.childElementCount;
       painel.mostrar(d.resposta);
     },
@@ -769,3 +770,47 @@ TELAS.fazendas = () => {
     tabela.atualizar(d.tabela);
   } };
 };
+
+// ======================= Pontos da fazenda =======================
+TELAS.pontos = () => {
+  let d;
+  const filtrar = (mudanca) => pagina("filtrar", { tipo: d.tipo, fazenda_id: d.fazenda_id, ...mudanca });
+  const legenda = h("div.legenda"), fazenda = h("select", { "aria-label": "Fazenda", onchange: () => filtrar({ fazenda_id: Number(fazenda.value) || null }) });
+  const vista = trilho([], null, (v) => pagina("ver", { vista: v }));
+  const tabela = criarTabela({ aoAbrir: (id) => pagina("abrir", { ponto_id: id }), acoes: (ids) => [["Apagar…", () => apagar(ids), ".forte"]] });
+  const mapa = criarMapa((id) => pagina("abrir", { ponto_id: id }));
+  const nada = h("div.vazio");
+  async function apagar(ids) {
+    const n = ids.length;
+    if (await confirmar(n === 1 ? "Apagar este ponto?" : `Apagar ${n} pontos?`, SEM_VOLTA, n === 1 ? "Apagar" : `Apagar ${n}`, true)) pagina("apagar", { ids });
+  }
+  const el = lista(tabela, [legenda]), folha = el.at(-1);
+  el[0].append(h("div.fim.filtros", fazenda, vista));
+  folha.append(mapa, nada);
+  return {
+    el,
+    get tabela() { return d?.vista === "lista" ? tabela : null; },
+    atualizar(dados) {
+      d = dados;
+      el.titulo(milhar(d.total), d.total === 1 ? "ponto" : "pontos");
+      const total = d.tipos.reduce((n, t) => n + t.total, 0);
+      trocar(legenda, [d.tipos, d.tipo], () => d.tipos.length > 1 && [["", "Todos", null, total], ...d.tipos.map((t) => [t.tipo, t.tipo, t.cor, t.total])].map(([tipo, nome, cor, n]) =>
+        h("button" + (tipo === d.tipo ? ".on" : ""), { "aria-pressed": String(tipo === d.tipo), onclick: () => filtrar({ tipo }) }, cor && h("i.bolinha", { style: `background:${cor}` }), nome, h("small", n))));
+      fazenda.hidden = d.fazendas.length < 2 || !total;
+      trocar(fazenda, d.fazendas, () => [h("option", { value: "" }, "Todas as fazendas"), d.fazendas.map((f) => h("option", { value: String(f.id) }, f.nome))]);
+      fazenda.value = String(d.fazenda_id ?? "");
+      vista.hidden = !total;
+      vista.mudar([["mapa", "Mapa"], ["lista", "Lista"]], d.vista);
+      folha.classList.toggle("escura", d.vista === "mapa" || !d.total);
+      nada.hidden = d.total > 0;
+      trocar(nada, [total > 0], () => total ? "Nenhum ponto nesta fazenda." : [h("b", "Nenhum ponto ainda"), "Marque no celular, em Pontos da fazenda, e depois sincronize."]);
+      tabela.hidden = !d.total || d.vista !== "lista";
+      mapa.hidden = !d.total || d.vista !== "mapa";
+      tabela.atualizar(d.tabela);
+      mapa.atualizar(d.pontos);
+    },
+    menu: () => d.total > 0 && [["Exportar para o Google Earth…", () => comArquivo("salvar_kml", "pontos da fazenda", "", (caminho) => pagina("exportar_kml", { caminho }))],
+      ["Exportar para planilha…", () => comArquivo("salvar_csv", "pontos da fazenda", "", (caminho) => pagina("exportar", { caminho }))]],
+  };
+};
+const SEM_VOLTA = "Sai do mapa daqui e, na próxima sincronização, também do celular.";

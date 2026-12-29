@@ -1,7 +1,7 @@
 """Troca de dados com o aplicativo Android (repositório app-bastao), que é a extensão deste programa no campo.
 
     exportar_rebanho()   leva fazendas, animais e o estoque de brincos, para trabalhar no curral
-    importar()           traz do celular as sessões, as informações extras, as contagens e os manejos finalizados
+    importar()           traz do celular as sessões, as informações extras, as contagens, os manejos finalizados e os pontos
 
 Os dois arquivos são JSON: um envelope com o conteúdo, em texto, e o SHA-256 dele. Se um byte mudar no
 caminho, a conta não bate e o arquivo é recusado. O formato está em docs/INTEGRACAO_COM_O_CELULAR.md.
@@ -28,6 +28,10 @@ Regras das contagens:
     - animal ou fazenda que o celular cadastrou no campo é cadastrado aqui, se ainda não existir;
     - a contagem aparece em "Contagens anteriores", já finalizada.
 
+Regras dos pontos marcados com o GPS (inventario/pontos.py):
+    - ponto que já está aqui, mesmo apagado ou alterado, fica como está;
+    - ponto com erro é ignorado; o de fazenda que não existe mais aqui entra sem fazenda.
+
 O que mudou no campo fica com a data do campo; se o relógio do celular está adiantado, com a da importação.
 Antes de importar, uma cópia do banco vai para PASTA_DAS_COPIAS, ao lado dele. Importar o mesmo arquivo de novo
 não muda nada, e o arquivo de ida diz ao celular o que já chegou.
@@ -42,6 +46,7 @@ from datetime import datetime
 from inventario import contagem as C
 from inventario import estoque as E
 from inventario import identificacao as ID
+from inventario import pontos as P
 from inventario import rebanho as R
 from inventario.armazenamento import celular_manejo
 from inventario.armazenamento import divergencias as D
@@ -55,8 +60,9 @@ CAMPOS = ("numero_visual", "descricao", "local", "observacao")
 PREFIXO_DA_SESSAO = "Celular: "
 PASTA_DAS_COPIAS, MANTER_COPIAS = "antes_do_celular", 10
 
-FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 6
-ACEITAS = (3, 4, 5, 6)            # a 4 acrescentou os manejos e os perfis; a 5, as listas, o lote e a troca de brinco; a 6, o parto e outros
+FORMATO_IDA, FORMATO_VOLTA, VERSAO = "rebanho-para-o-celular", "celular-para-o-computador", 7
+# a 4 acrescentou os manejos e os perfis; a 5, as listas, o lote e a troca de brinco; a 6, o parto e outros; a 7, os pontos
+ACEITAS = (3, 4, 5, 6, 7)
 CAMPOS_DO_ANIMAL = ("chip", "visual", "marca_fogo", "nome", "sexo", "categoria", "raca", "nascimento", "fazenda_id", "lote",
                     "pasto", "situacao", "atualizado_em")
 CAMPOS_DO_BRINCO = ("tag", "numero_visual", "descricao", "lote", "local", "observacao", "status", "atualizado_em")
@@ -108,7 +114,7 @@ def exportar_rebanho(banco, caminho):
         "contagens_recebidas": [dict(c) for c in contagens],
         "edicoes_recebidas": [r[0] for r in banco.con.execute("SELECT chave FROM edicoes_recebidas")],
         "divergencias": len(D.pendentes(banco)),
-        **celular_manejo.exportar(banco)}))
+        **celular_manejo.exportar(banco), **P.para_o_celular(banco)}))
     log.info("Exportado para o celular: %s, %d animal(is), %d brinco(s)", caminho, len(animais), len(brincos))
     return len(animais), len(brincos)
 
@@ -116,11 +122,11 @@ def exportar_rebanho(banco, caminho):
 # ------------------------- celular -> computador -------------------------
 def importar(banco, caminho):
     """Importa o arquivo. Tudo ou nada. Devolve quantos: brincos lidos, sessões e contagens novas, animais
-    cadastrados, leituras sem_efeito (este banco não aceitou a mudança), divergencias (à espera da escolha) e
+    cadastrados, pontos novos, leituras sem_efeito (este banco não aceitou a mudança), divergencias (à espera da escolha) e
     linhas ignoradas (com erro)."""
     conteudo = _abrir(caminho)
     banco.backup(os.path.join(os.path.dirname(banco.caminho), PASTA_DAS_COPIAS), manter=MANTER_COPIAS, automatico=True)
-    total = dict.fromkeys(("brincos", "sessoes", "contagens", "animais", "manejos", "perfis", "sem_efeito",
+    total = dict.fromkeys(("brincos", "sessoes", "contagens", "animais", "manejos", "perfis", "pontos", "sem_efeito",
                            "divergencias", "ignoradas"), 0)
     # como estava aqui antes deste arquivo: o que ele mesmo mudar não é diferença entre os dois lados
     fichas = {c.get("tag"): banco.brinco(c.get("tag") or "") for c in conteudo["cadastros"]}
@@ -132,6 +138,7 @@ def importar(banco, caminho):
         for c in conteudo["contagens"]:
             _importar_contagem(banco, c, total, trocas)
         celular_manejo.importar(banco, conteudo, ultimo_animal, total, trocas)
+        _importar_pontos(banco, conteudo.get("pontos") or (), total)
     log.info("Importado do celular %s: %s", caminho, total)
     return total
 
@@ -383,6 +390,23 @@ def _achar_animal(banco, chip, visual, marca_fogo, numero, trocas=None, quando="
     if len(ids) == 1:
         return ids[0]
     return numero if numero in ids else None      # marca repetida: só o número interno desempata
+
+
+def _importar_pontos(banco, pontos, total):
+    for p in pontos:
+        fazenda_id, nome = None, _limpo(p.get("fazenda")) if isinstance(p, dict) else ""
+        if nome and P.confiavel(p) and not P.ja_recebido(banco, p["chave"]):
+            linha = R.fazenda_chamada(banco, nome)
+            if linha is not None:
+                fazenda_id = linha["id"]
+            elif p.get("fazenda_nova"):
+                fazenda_id = R.salvar_fazenda(banco, nome)
+        entrou = P.receber(banco, p, fazenda_id)
+        if entrou is None:
+            total["ignoradas"] += 1
+            log.warning("Ponto do celular ignorado: %r", p)
+        elif entrou:
+            total["pontos"] += 1
 
 
 def _gravar_item(banco, contagem_id, item, nome, onde):

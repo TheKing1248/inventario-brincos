@@ -105,3 +105,8 @@ def resultado_de_apagar(situacao, restam):
 
 def plural(n, um, varios):
     return f"{n} {um if n == 1 else varios}"
+
+
+def precisao(metros):
+    """4.2 -> '4 m': até onde o ponto pode estar do lugar marcado."""
+    return f"{max(1, round(metros))} m"

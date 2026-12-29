@@ -72,7 +72,7 @@ class TestSessoesDoCelular(unittest.TestCase):
         r = self.importar(sessao("entrada", linha(self.A, lote="L1", local="Curral"), linha(self.B, "08:05:00"),
                                  linha(self.NUMERADO, "08:06:00"), nome="Compra"))
         self.assertEqual(r, {"brincos": 3, "sessoes": 1, "contagens": 0, "animais": 0, "manejos": 0,
-                             "perfis": 0, "sem_efeito": 0, "divergencias": 0, "ignoradas": 0})
+                             "perfis": 0, "pontos": 0, "sem_efeito": 0, "divergencias": 0, "ignoradas": 0})
         self.assertEqual(self.resultados(), ["adicionado", "readicionado", "adicionado"])
         a = self.db.brinco(self.A)
         self.assertEqual((a["status"], a["lote"], a["local"], a["atualizado_em"]), ("ativo", "L1", "Curral", "2026-12-20 08:00:00"))
