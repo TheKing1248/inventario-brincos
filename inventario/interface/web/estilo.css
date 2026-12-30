@@ -77,6 +77,16 @@ body[data-cor="repetido"] .fita .t-repetido, body[data-cor="erro"] .fita .t-erro
   display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .fita .lado button:hover { background: var(--carta); filter: none; }
 
+/* ---------- venda ---------- */
+.combinado { display: flex; flex-wrap: wrap; gap: 8px 34px; margin-top: 14px; padding: 12px 20px; border-radius: 16px; background: var(--carta); font-size: 23px; font-weight: 680; text-align: left; width: fit-content; }
+.combinado:hover { filter: brightness(1.1); }
+.combinado small { display: block; font-size: 14px; font-weight: 520; color: var(--suave); }
+.balanca { min-width: 190px; height: 62px; border-radius: 16px; background: #ffffff14; padding: 7px 18px; color: #fff; flex: none; }
+.balanca b { display: block; font-size: 25px; font-weight: 740; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.balanca b.sem { font-size: 19px; }
+.balanca small { font-size: 13.5px; color: #ffffffb8; }
+.balanca.firme { background: #14a35a; } .balanca.firme small { color: #fff; }
+
 .pe { flex: none; background: var(--pe); color: #fff; display: flex; align-items: center; gap: 12px; padding: 22px 56px; transition: background-color .16s ease-out; }
 .pe .campo { width: 330px; flex: 0 1 330px; height: 62px; border-radius: 16px; background: var(--campo); padding: 0 20px; font-size: 24px; font-weight: 640; text-transform: uppercase; }
 .pe .campo::placeholder { color: #ffffff9c; font-weight: 500; text-transform: none; }

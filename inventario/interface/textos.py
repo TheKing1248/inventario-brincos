@@ -1,5 +1,7 @@
 """Cor, som e frase de cada resultado. A cor é só um nome; o tom exato fica em web/estilo.css."""
 
+from decimal import ROUND_HALF_UP, Decimal
+
 from inventario import contagem as C
 from inventario import estoque as E
 from inventario import idade
@@ -86,6 +88,12 @@ def quem_e(a):
     """O que mais ajuda a reconhecer o animal, além do que já está grande na tela: "Vaca · 4 anos · marca 77 · lote Dez"."""
     marca = f"marca {a['marca_fogo']}" if a["marca_fogo"] and a["visual"] else ""
     return "  ·  ".join(p for p in (a["categoria"], idade.por_extenso(a["nascimento"]), marca, a["lote"] and f"lote {a['lote']}") if p)
+
+
+def em_kg(kg):
+    """Decimal('16402.5') -> '16.402,5'"""
+    kg = Decimal(str(kg)).quantize(Decimal("0.1"), ROUND_HALF_UP)
+    return f"{kg:,.1f}".replace(",", " ").replace(".", ",").replace(" ", ".").removesuffix(",0")
 
 
 def temperatura(graus):

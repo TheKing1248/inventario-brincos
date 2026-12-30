@@ -30,6 +30,10 @@ def gerar_contagem(app, contagem_id, abrir_depois=None):
     return _salvar(app, relatorios.relatorio_contagem(app.db, contagem_id), f"contagem_{contagem_id}", abrir_depois)
 
 
+def gerar_venda(app, venda_id, abrir_depois=None):
+    return _salvar(app, relatorios.relatorio_venda(app.db, venda_id), f"venda_{venda_id}", abrir_depois)
+
+
 def gerar_geral(app, verificacao=None, selo=None, abrir_depois=None):
     html = relatorios.relatorio_geral(app.db, app.inicio_uso, app.sessoes_do_uso, verificacao, selo,
                                       app.config.get("ultimo_backup"))

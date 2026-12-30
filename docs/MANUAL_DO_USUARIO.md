@@ -49,12 +49,13 @@ No alto fica o **menu** do modo, com uma palavra para cada tarefa. O teclado tam
 | Cmd+4 | **Brincos** | **Animais** |
 | Cmd+5 | | **Identificar** |
 | Cmd+6 | | **Transferir** |
+| Cmd+7 | | **Vender** |
 
 ![Tela de Entrada](imagens/entrada.png)
 
 **Pontos da fazenda** tem uma tela só, e por isso não está na tabela. Ver [PONTOS.md](PONTOS.md).
 
-As telas do gado têm o seu próprio guia: [REBANHO.md](REBANHO.md), e [MANEJO.md](MANEJO.md) para os manejos. O restante deste manual trata do estoque.
+As telas do gado têm o seu próprio guia: [REBANHO.md](REBANHO.md), [MANEJO.md](MANEJO.md) para os manejos e [VENDA.md](VENDA.md) para a venda com balança. O restante deste manual trata do estoque.
 
 **A leitura do bastão vai para a tela que está aberta.** Em Entrada, o brinco entra; em Saída, ele sai; em Brincos, o programa só mostra o brinco e não muda nada.
 
@@ -239,6 +240,8 @@ Os relatórios são arquivos HTML. Abrem no navegador e podem ser impressos ou s
   - quantidades por situação, tipo, lote, local e cor;
   - **lista de todos os brincos cadastrados**;
   - integridade, selo SHA-256 e último backup.
+
+- **Romaneio da venda** (botão **Ver romaneio**, depois de finalizar, ou em Vendas feitas): comprador, preço, totais e um animal por linha, com o peso e o valor.
 
 Nem finalizar uma sessão nem fechar o programa fazem pergunta.
 
