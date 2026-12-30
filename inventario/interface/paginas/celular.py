@@ -87,7 +87,7 @@ class Celular(Pagina):
         partes = [textos.plural(animais, "animal", "animais"), textos.plural(brincos, "brinco", "brincos")]
         titulo, resto = partes if animais else partes[::-1]
         self._responder(textos.OK, "Arquivo pronto", titulo,
-                        f"E mais {resto}. Envie-o ao celular. Lá, toque em ••• e em Receber arquivo do computador.")
+                        f"E mais {resto}. Envie-o ao celular. Lá, toque em •••, em Computador e em Receber arquivo do computador.")
 
     def trazer(self, caminho):
         self._livre()
@@ -124,7 +124,11 @@ class Celular(Pagina):
             partes.append(textos.plural(r["pontos"], "ponto", "pontos"))
         if r["perfis"]:
             partes.append(textos.plural(r["perfis"], "perfil completado", "perfis completados"))
-        titulo = partes[0] if partes else "Nada de novo"
+        if partes:                              # a tela inicial conta o que chegou, no mesmo dia
+            self.app.config["chegou_quando"] = f"{datetime.now():%d/%m/%Y %H:%M}"
+            self.app.config["chegou_texto"] = ", ".join(partes)
+            self.app.config["chegou_manejos"] = bool(r["manejos"])
+        titulo = partes[0] if partes else "Nada novo"
         detalhe = f"E mais {', '.join(partes[1:])}." if len(partes) > 1 else ""
         if r["animais"]:
             novos = textos.plural(r["animais"], "animal cadastrado", "animais cadastrados")
@@ -162,7 +166,7 @@ class Celular(Pagina):
         self.trocando = True
         if self._bluetooth is None:
             self._bluetooth = TrocaBluetooth(self.app.fila)
-        self._responder(textos.ESPERA, "", "Procurando…", "No celular, toque em ••• e em Sincronizar por Bluetooth.")
+        self._responder(textos.ESPERA, "", "Procurando…", "No celular, toque em Sincronizar.")
         self._bluetooth.procurar()
 
     @acao
