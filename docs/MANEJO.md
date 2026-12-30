@@ -72,7 +72,8 @@ Quem já passou não muda quando a lista muda. Ler de novo o mesmo animal també
 - **Manejo com pergunta** (pesagem, diagnóstico, parto e outros)**:** o animal só é gravado depois da resposta. Ler outro antes disso deixa o anterior sem gravar, e a tela avisa. **Pular** desiste do animal que está na tela.
 - **Data anterior:** mude a data para lançar o que já foi feito. Data futura é recusada.
 - **Engano:** `Cmd+Z` tira o último animal. Para tirar outro, clique nele.
-- **Continuar depois:** **Histórico** (na tela de escolher o manejo, ou em **••• → Histórico de manejos**), clique no manejo e em **Continuar este manejo**. Se o programa fechar no meio, ele continua de onde parou.
+- **Histórico:** botão **Histórico** na tela de escolher o manejo, ou **••• → Histórico de manejos**. É uma tela, com os dias de curral à esquerda e o dia escolhido à direita. Em cima, **Tudo**, **Vacina**, **Pesagem** e os outros tipos já usados filtram a lista. O dia mostra quantos animais passaram, o peso médio, prenhas e vazias, e cada animal com o que recebeu. **Faltaram N** mostra quem é do mesmo lote e não passou: vale para os lotes em que pelo menos a metade passou, e só nos 7 dias seguintes, porque usa o lote de hoje. Clicar num animal, ou passar o bastão nele, abre a ficha, com o último peso, o ganho entre as duas últimas pesagens e um cartão por dia. **Editar** abre a ficha completa.
+- **Continuar depois:** no **Histórico**, clique no dia e em **Continuar**. Se o programa fechar no meio, ele continua de onde parou.
 
 ## 2. IATF
 

@@ -66,7 +66,9 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - **Fertili 360:** compara o rebanho com a lista exportada de lá e prepara cada manejo para copiar e colar na tela de importação dele. O programa não acessa o site.
 - **Venda de gado com balança:** o animal passa na balança, o brinco é lido e o peso entra sozinho. Lê a Datamars / Tru-Test **S3** pelo cabo USB; sem ela, o peso é digitado. Preço por arroba, por kg vivo ou por cabeça, com os totais na hora, romaneio e baixa de todos ao finalizar. Ainda não testada com a balança de verdade. Ver [docs/VENDA.md](docs/VENDA.md).
 - **Baixa de animal** (morte, venda ou desaparecimento), com data e motivo, e volta ao rebanho se foi engano. Dá para dar baixa em **vários de uma vez**.
-- **Histórico de manejos** num botão da tela de Manejo; o que foi feito junto (vacinas e pesagem do mesmo dia) aparece como um manejo só.
+- **Histórico de manejos** como tela do programa: um cartão por **dia de curral** (o que foi feito junto, vacinas e pesagem do mesmo dia, é um só), com o número de animais em destaque e filtro por tipo (Vacina, Pesagem…). Clicar no dia mostra o resumo (animais, peso médio, prenhas e vazias), cada animal com o que recebeu e **quem faltou do lote**. Clicar num animal, ou passar o bastão nele, abre a **ficha**: último peso, quanto ganhou e tudo o que já recebeu, por data.
+- **Fim do manejo com resumo:** ao finalizar, o painel diz quantos passaram, o peso médio e quem faltou do lote, com os botões **Faltaram N** e **Ver o dia**.
+- A tela inicial avisa **o que chegou do celular** no dia.
 - **Avisos no Início:** etapa de IATF atrasada e backup atrasado. O bastão que cai ou fica com pouca bateria avisa na tela.
 - **Celular e backup no mesmo lugar:** a tela do ícone do celular também abre o backup e mostra a última troca.
 - Histórico de sessões, que podem ser reabertas.
