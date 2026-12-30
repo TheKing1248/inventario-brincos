@@ -164,6 +164,35 @@ JANELAS.debug = (d, j) => {
   aoFechar: () => { viva = false; } };
 };
 
+JANELAS.atualizacao = (d, j) => {
+  const miolo = h("div.miolo");
+  let fechando = false;
+  async function fechar() {
+    if (fechando) return;
+    fechando = true;
+    const erro = await ponte().fechar_para_atualizar();
+    fechando = false;
+    if (erro) avisar(erro, "erro");
+  }
+  function desenhar() {
+    const ocupado = d.estado === "procurando" || d.estado === "baixando" || d.estado === "pronta";
+    miolo.replaceChildren(...[
+      h("p", { style: "font-size:19px;margin:0" }, d.nova ? `Versão ${d.nova} disponível. Aqui está a ${d.atual}.` : d.estado === "procurando" ? "Procurando no GitHub…" : d.procurada ? `Você já está na versão mais nova (${d.atual}).` : `Versão instalada: ${d.atual}.`),
+      d.nova && d.novidades.length ? h("ul", { style: "margin:16px 0 0;padding-left:22px;font-size:17px;line-height:1.45" }, d.novidades.map((n) => h("li", n))) : null,
+      d.erro ? h("p", { style: "margin:16px 0 0;color:var(--erro, #ffb4a8)" }, d.erro) : null,
+      d.nova && d.impedimento ? h("p", { style: "margin:16px 0 0" }, d.impedimento) : null,
+      d.estado === "baixando" ? h("p", { style: "margin:16px 0 0" }, `Baixando e conferindo (${d.tamanho})…`) : null,
+      d.estado === "pronta" ? h("p", { style: "margin:16px 0 0" }, "Conferido. O programa vai fechar e abrir de novo, já atualizado.") : null,
+      h("div.botoes", { style: "margin-top:20px" }, ...[
+        d.nova && !d.impedimento ? h("button.botao.forte", { disabled: ocupado, onclick: () => j("atualizar") }, "Atualizar agora") : null,
+        h("button.botao", { disabled: ocupado, onclick: () => j("procurar") }, "Procurar de novo")].filter(Boolean)),
+      h("div", { style: "margin-top:20px" }, chave("Procurar sozinho uma vez por dia", d.sozinha, () => j("alternar"))),
+      h("p.caminho", { style: "margin-top:14px" }, "O arquivo baixado é conferido (SHA-256) antes da troca. Os dados não são tocados, e uma cópia do banco é guardada antes.")].filter(Boolean));
+    if (d.estado === "pronta") fechar();
+  }
+  return { el: [h("h2", "Atualização"), miolo], atualizar(novo) { d = novo; desenhar(); } };
+};
+
 JANELAS.backup_falhou = (d, j) => ({ classe: "estreito", el: [h("h2", "O backup não foi feito"), h("div.miolo", h("p", "O programa ia fechar, mas o backup automático falhou. A pasta do backup está ligada ao computador?"), h("div.caminho", { style: "margin-top:12px" }, d.erro)),
   h("div.botoes", h("button.botao", { onclick: () => ponte().fechar_mesmo_assim() }, "Fechar sem backup"), h("button.botao.forte.fim", { onclick: () => j("fechar") }, "Voltar"))] });
 

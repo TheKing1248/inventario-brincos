@@ -1,9 +1,16 @@
 # Versões
 
 Cada versão tem um número `GRANDE.RECURSO.CORRECAO`, uma etiqueta no git (`v1.2.3`) e um instalador para macOS.
-As entradas são escritas por `ferramentas/nova_versao.py`. Como gerar uma versão: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md).
+Desde a 3.0.0, quem monta e publica cada versão é o GitHub, e o programa instalado se atualiza sozinho. Como publicar uma versão: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md).
 
 <!-- versões novas entram aqui -->
+
+## 3.0.0 (30/12/2026)
+
+- **O programa se atualiza pelo GitHub:** uma vez por dia ele procura versão nova. Se há, o Início mostra **Atualizar para a versão…**. Um clique baixa, confere o arquivo (SHA-256), troca o programa e abre de novo. Os dados não são tocados, e uma cópia do banco é guardada antes.
+- **••• → Procurar versão nova…** procura na hora e mostra o que mudou.
+- Esta é a primeira versão numerada com tudo o que entrou desde a 2.1.0: as telas novas, o cabo USB, a troca com o celular, o manejo, os dois modos, os pontos da fazenda e o pente fino de 30/12/2026.
+- Cada versão passa a ser montada, testada e publicada pelo GitHub, sem depender do Mac.
 
 ## 2.1.0 (12/12/2026)
 

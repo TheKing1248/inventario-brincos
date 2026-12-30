@@ -9,11 +9,13 @@ deve mostrar, e executar() faz o que ela pediu.
 
 import collections
 import logging
+import os
 import queue
+import threading
 import time
 from datetime import datetime
 
-from inventario import VERSAO, estoque, recuperacao, registro
+from inventario import VERSAO, atualizacao, caminhos, estoque, recuperacao, registro
 from inventario import contagem as C
 from inventario import manejo as M
 from inventario import rebanho as R
@@ -86,6 +88,8 @@ class Programa:
         self._saindo = False
         self._conteudo_n = 1              # muda quando o conteúdo da tela muda (ver estado)
         self._conteudo = (0, None)
+        # nova: o versao.json publicado; estado: "", procurando, baixando, pronta; app: o .app novo, já conferido
+        self.atualizacao = {"nova": None, "estado": "", "erro": "", "app": None, "procurada": False}
 
         c = self.config
         self.modo = c.get("modo", "conferencia") if c.get("modo") in estoque.MODOS else "conferencia"
@@ -254,6 +258,93 @@ class Programa:
         if janela in self.janelas:
             self.janelas.remove(janela)
             self.mudou()
+
+    # ======================= atualização pelo GitHub =======================
+    def depois_de_abrir(self):
+        """Chamado uma vez, com a janela de verdade no ar: percebe que acabou de ser atualizado e procura versão nova."""
+        anterior = self.config.get("versao_em_uso")
+        if anterior != VERSAO:
+            self.config["versao_em_uso"] = VERSAO
+            self.config.salvar()
+            if anterior and atualizacao.troca_sozinho():
+                atualizacao.limpar_depois_de_atualizar()
+                self.avisar(f"Programa atualizado para a versão {VERSAO}")
+        ultima = self.config.get("atualizacao_procurada_em", 0)
+        if self.config.get("procurar_atualizacao", True) and time.time() - ultima > atualizacao.HORAS_ENTRE_BUSCAS * 3600:
+            self.procurar_atualizacao()
+
+    def procurar_atualizacao(self, procurar=atualizacao.procurar):
+        """Pergunta ao GitHub, sem travar a tela. A resposta chega pela fila."""
+        if self.atualizacao["estado"]:
+            return
+        self.atualizacao.update(estado="procurando", erro="")
+
+        def trabalho():
+            try:
+                self.fila.put(("atualizacao", "achada", procurar()))
+            except atualizacao.ErroAtualizacao as e:
+                self.fila.put(("atualizacao", "falha", str(e)))
+            except Exception as e:                      # nunca derruba o programa
+                log.exception("Erro ao procurar versão nova")
+                self.fila.put(("atualizacao", "falha", f"Não deu para procurar: {e}"))
+        threading.Thread(target=trabalho, name="atualizacao", daemon=True).start()
+
+    def baixar_atualizacao(self, baixar=atualizacao.baixar, abrir=atualizacao.abrir_pacote):
+        """Baixa, confere e abre o pacote numa pasta à parte. Nada é trocado ainda."""
+        nova = self.atualizacao["nova"]
+        if nova is None or self.atualizacao["estado"]:
+            return
+        motivo = atualizacao.impedimento(nova)
+        if motivo:
+            raise Recado(motivo)
+        self.atualizacao.update(estado="baixando", erro="")
+
+        def trabalho():
+            try:
+                self.fila.put(("atualizacao", "baixada", abrir(baixar(nova), nova)))
+            except atualizacao.ErroAtualizacao as e:
+                self.fila.put(("atualizacao", "falha", str(e)))
+            except Exception as e:
+                log.exception("Erro ao baixar a versão nova")
+                self.fila.put(("atualizacao", "falha", f"O download falhou: {e}"))
+        threading.Thread(target=trabalho, name="atualizacao", daemon=True).start()
+
+    def _sobre_a_atualizacao(self, tipo, valor):
+        a = self.atualizacao
+        estava, a["estado"] = a["estado"], ""
+        if tipo == "falha":
+            a["erro"] = valor
+            log.warning("Atualização: %s", valor)
+        elif tipo == "achada":
+            a.update(procurada=True, erro="", nova=valor if atualizacao.e_nova(valor) else None)
+            self.config["atualizacao_procurada_em"] = int(time.time())
+            self.config.salvar()
+            log.info("Versão publicada: %s (aqui: %s)", valor["versao"], VERSAO)
+        elif tipo == "baixada" and estava == "baixando":
+            a.update(estado="pronta", app=valor)
+        self.mudou()
+
+    def armar_troca(self, preparar=atualizacao.preparar_troca):
+        """A tela vai fechar o programa para atualizar. Guarda uma cópia do banco e deixa a troca armada.
+        Devolve None, ou o motivo de não poder trocar."""
+        a = self.atualizacao
+        if a["estado"] != "pronta" or not a["app"]:
+            return "A versão nova ainda não foi baixada."
+        try:
+            self.db.backup(os.path.join(caminhos.PASTA_DADOS, "antes_de_atualizar"), manter=3, automatico=True)
+            preparar(a["app"])
+        except Exception as e:
+            log.exception("Não deu para armar a troca")
+            a.update(estado="", erro=str(e))
+            self.mudou()
+            return str(e)
+        return None
+
+    @acao
+    def abrir_atualizacao(self, procurar=False):
+        if procurar:
+            self.procurar_atualizacao()
+        self.abrir_janela(janelas.Atualizacao(self))
 
     @acao
     def abrir_backup(self):
@@ -459,6 +550,8 @@ class Programa:
             self._sobre_o_bastao(ev[1])
         elif ev[0] == "guardadas":
             self._sobre_as_guardadas(ev[1], ev[2])
+        elif ev[0] == "atualizacao":
+            self._sobre_a_atualizacao(ev[1], ev[2])
         elif ev[0] == "celular":
             self.paginas["celular"].evento_bluetooth(*ev[1:])
             self.mudou()

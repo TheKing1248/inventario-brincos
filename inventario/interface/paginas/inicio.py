@@ -31,7 +31,7 @@ class Inicio(Pagina):
              "total": textos.plural(P.contar(self.db), "ponto", "pontos"), "aberto": ""}]}
 
     def _avisos(self, registros):
-        """No máximo dois, e só quando há o que fazer: [{texto, acao, dados}]."""
+        """No máximo dois, mais o da versão nova, e só quando há o que fazer: [{texto, acao, dados}]."""
         avisos = []
         for p in M.protocolos(self.db):
             etapa = M.proxima_etapa(M.etapas(self.db, p["id"]))
@@ -44,7 +44,11 @@ class Inicio(Pagina):
         if registros and (dias is None or dias >= DIAS_SEM_BACKUP):
             avisos.append({"texto": "Nenhum backup feito ainda" if dias is None else f"Último backup há {dias} dias",
                            "acao": "app.abrir_backup", "dados": {}})
-        return avisos[-2:]
+        avisos = avisos[-2:]
+        nova = self.app.atualizacao["nova"]
+        if nova:
+            avisos.insert(0, {"texto": f"Atualizar para a versão {nova['versao']}", "acao": "app.abrir_atualizacao", "dados": {}})
+        return avisos[:3]
 
     def _dias_sem_backup(self):
         try:

@@ -1,0 +1,73 @@
+# A cada versão nova do código na main, monta o aplicativo do Mac, testa, calcula o SHA-256 e publica em Releases,
+# com o versao.json que o programa instalado lê para se atualizar (inventario/atualizacao.py).
+# Nos ramos de trabalho (claude/**), só monta e testa: o pacote fica nos artefatos da execução, e nada é publicado.
+#
+# Publicar uma versão: mudar VERSAO em inventario/__init__.py, pôr a entrada dela em VERSOES.md e mandar para a main.
+name: Publicar o programa do Mac
+
+on:
+  push:
+    branches: [main, "claude/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar-${{ github.ref }}
+
+jobs:
+  publicar:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Há versão nova?
+        id: versao
+        run: |
+          v=$(python3 ferramentas/publicar.py versao)
+          echo "numero=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then echo "falta=nao" >> "$GITHUB_OUTPUT"; else echo "falta=sim" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v6
+        if: steps.versao.outputs.falta == 'sim'
+        with:
+          python-version: "3.12"
+      - name: Preparar
+        if: steps.versao.outputs.falta == 'sim'
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -q -r requirements-dev.txt
+      - name: Testes
+        if: steps.versao.outputs.falta == 'sim'
+        run: .venv/bin/python -m unittest discover -s testes -t .
+      - name: Montar o aplicativo
+        if: steps.versao.outputs.falta == 'sim'
+        run: |
+          .venv/bin/python -m PyInstaller --noconfirm --log-level WARN empacotamento/inventario.spec
+          app="dist/Inventario de Brincos.app"
+          "$app/Contents/MacOS/Inventario de Brincos" --autoteste | tee autoteste.txt
+          grep -q "versão ${{ steps.versao.outputs.numero }}," autoteste.txt
+          codesign --verify --deep --strict "$app"
+      - name: Empacotar
+        if: steps.versao.outputs.falta == 'sim'
+        run: |
+          v=${{ steps.versao.outputs.numero }}
+          mkdir sai
+          pacote="sai/Inventario-de-Brincos-$v-$(uname -m).zip"
+          ditto -c -k --keepParent "dist/Inventario de Brincos.app" "$pacote"
+          python3 ferramentas/publicar.py preparar "$pacote" sai
+          # O que o programa instalado vai fazer com o pacote: abrir e perguntar a versão.
+          mkdir confere && ditto -x -k "$pacote" confere
+          test "$("confere/Inventario de Brincos.app/Contents/MacOS/Inventario de Brincos" --versao)" = "$v"
+          cat sai/versao.json
+      - uses: actions/upload-artifact@v5
+        if: steps.versao.outputs.falta == 'sim'
+        with:
+          name: programa-do-mac
+          path: sai/
+      - name: Publicar em Releases
+        if: steps.versao.outputs.falta == 'sim' && github.ref == 'refs/heads/main'
+        run: |
+          v=${{ steps.versao.outputs.numero }}
+          gh release create "v$v" --target "$GITHUB_SHA" --title "Inventário de Brincos $v" --notes-file sai/notas.md --latest sai/*.zip sai/versao.json

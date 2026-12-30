@@ -8,7 +8,7 @@ import os
 import threading
 from datetime import datetime
 
-from inventario import estoque, fertili, registro
+from inventario import VERSAO, atualizacao, estoque, fertili, registro
 from inventario import contagem as C
 from inventario import idade
 from inventario import identificacao as ID
@@ -389,6 +389,31 @@ class Debug(Janela):
         super().fechar()
         if self.app.config.get("debug"):
             self.app.alternar_debug()
+
+
+class Atualizacao(Janela):
+    """A versão instalada, a publicada no GitHub e o botão de atualizar."""
+    tipo = "atualizacao"
+
+    def dados(self):
+        a, nova = self.app.atualizacao, self.app.atualizacao["nova"]
+        return {"atual": VERSAO, "nova": nova["versao"] if nova else "", "novidades": nova["novidades"] if nova else [],
+                "tamanho": f"{nova['tamanho'] / 1024 / 1024:.0f} MB" if nova else "", "estado": a["estado"], "erro": a["erro"],
+                "procurada": a["procurada"], "impedimento": atualizacao.impedimento(nova) if nova else "",
+                "sozinha": self.app.config.get("procurar_atualizacao", True)}
+
+    @acao
+    def procurar(self):
+        self.app.procurar_atualizacao()
+
+    @acao
+    def atualizar(self):
+        self.app.baixar_atualizacao()
+
+    @acao
+    def alternar(self):
+        self.app.config["procurar_atualizacao"] = not self.app.config.get("procurar_atualizacao", True)
+        self.app.config.salvar()
 
 
 class BackupFalhou(Janela):

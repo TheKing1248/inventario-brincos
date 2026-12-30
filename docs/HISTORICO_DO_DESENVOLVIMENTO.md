@@ -851,3 +851,21 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **O que mudou:** a lista completa, com o julgamento das decisões e os limites, está em [REVISAO_2026-12-30.md](REVISAO_2026-12-30.md). O banco (esquema 5) e o arquivo de troca (formato 7) não mudaram. O par no celular é o aplicativo 0.18.
 
 **Como foi conferido:** 397 testes, 16 deles novos (`testes/test_pente_fino.py`), telas abertas em navegador de teste e troca simulada com o aplicativo. Nada foi testado em aparelho de verdade.
+
+## 55. O programa do Mac se atualiza pelo GitHub (30/12/2026)
+
+**Pedido:** "coloque no Mac o mesmo esquema de atualização pelo GitHub" que o aplicativo do celular ganhou no mesmo dia.
+
+**O que mudou:**
+- `inventario/atualizacao.py`: lê o `versao.json` da última versão publicada, baixa o pacote, confere tamanho e SHA-256, confere que é o programa na versão anunciada e que abre neste Mac, e arma a troca. Um roteiro de shell espera o programa fechar, troca o aplicativo e o reabre; se falhar, o anterior volta;
+- `.github/workflows/publicar.yml` e `ferramentas/publicar.py`: a cada versão nova na `main`, o GitHub testa, monta, empacota e publica em Releases. Nos ramos de trabalho, só monta e testa;
+- na tela: o aviso **Atualizar para a versão…** no Início, a janela **Atualização** e **••• → Procurar versão nova…**;
+- o programa passou a **3.0.0**, a primeira versão numerada com as telas novas e tudo o que veio depois da 2.1.0.
+
+**Decisões:**
+- o pacote fica em Releases, e não dentro do repositório: são dezenas de MB por versão;
+- o download usa o `curl` do macOS, que confia nos certificados do sistema; o Python empacotado nem sempre os acha;
+- os dados já ficavam fora do aplicativo, então a troca não os toca. Mesmo assim, uma cópia do banco é guardada antes;
+- só o aplicativo empacotado se troca. Pela pasta baixada, o programa só avisa.
+
+**Como foi conferido:** 15 testes novos (`testes/test_atualizacao.py`), inclusive o roteiro da troca rodando de verdade com pastas de teste: troca, falha com volta do anterior, nomes com espaço e aspas. O GitHub montou o aplicativo num Mac de verdade a partir do ramo. A troca num Mac com o programa aberto ainda não foi vista.
