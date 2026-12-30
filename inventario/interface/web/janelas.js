@@ -355,3 +355,24 @@ JANELAS.ponto = (d, j) => {
   h("p.lugar", h("span", d.coordenadas), h("button.ligacao", { type: "button", onclick: () => j("ver_no_mapa") }, "Ver no Google Maps"))], "Salvar", (v) => j("salvar", v, quieto),
   h("button.botao.apagar", { type: "button", onclick: async () => { if (await confirmar("Apagar este ponto?", SEM_VOLTA, "Apagar", true)) j("apagar"); } }, "Apagar…"))] };
 };
+
+JANELAS.combinado = (d, j) => {
+  if (d.fechada) return { classe: "estreito", el: [h("h2", "Esta venda já foi finalizada")] };
+  const preco = camposDoPreco(d);
+  return { el: [h("h2", "Combinado da venda"), formulario([h("div.forma", campo("Comprador", "comprador", d.comprador, { sugestoes: d.compradores, classe: ".inteira" }), preco.el, campo("Data", "data", d.data), campo("GTA ou nota", "documento", d.documento),
+    campo("Observação", "observacao", d.observacao, { classe: ".inteira" }))], "Salvar", (v) => j("salvar", { ...v, tipo: preco.tipo() }, quieto))] };
+};
+
+JANELAS.animais_da_venda = (d, j) => {
+  const titulo = h("h2");
+  const corrigir = (id) => abrirLocal("Qual é o peso?", (fechar) => formulario([campo("Peso em kg", "peso", "", { classe: ".grande" })], "Salvar", async (v) => { const r = await j("corrigir_peso", { linha: id, ...v }, quieto); if (!r.erro) fechar(); return r; }), "estreito");
+  const tabela = criarTabela({ vazio: () => "Nenhum animal ainda.", aoAbrir: (id, l, linha) => abrirMenu(linha, [["Abrir o perfil", () => j("ficha", { linha: id })], d.aberta && ["Digitar o peso…", () => corrigir(id)], d.aberta && ["Tirar da venda", () => j("tirar", { linha: id }), { perigo: true }]].filter(Boolean)) });
+  return { classe: "largo", el: [titulo, h("div.miolo.cheio", tabela)], atualizar(novo) { d = novo; titulo.textContent = d.titulo; tabela.atualizar(d.tabela); } };
+};
+
+JANELAS.vendas = (d, j) => {
+  const tabela = criarTabela({ vazio: () => "Nenhuma venda ainda.", aoAbrir: (id, l, linha) => abrirMenu(linha, [["Ver romaneio", () => j("relatorio", { venda_id: id })], ["Ver os animais", () => j("ver", { venda_id: id })],
+    ["Exportar para planilha…", () => comArquivo("salvar_csv", "Venda de gado", "", (caminho) => j("planilha", { venda_id: id, caminho }))],
+    !d.abertas.includes(id) && ["Reabrir para corrigir…", async () => { if (await confirmar("Reabrir esta venda?", "Os animais voltam ao rebanho até você finalizar de novo.", "Reabrir")) j("reabrir", { venda_id: id }); }]].filter(Boolean)) });
+  return { classe: "largo", el: [h("h2", "Vendas feitas"), h("div.miolo.cheio", tabela)], atualizar(novo) { d = novo; tabela.atualizar(d.tabela); } };
+};

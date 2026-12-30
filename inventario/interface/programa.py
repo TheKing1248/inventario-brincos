@@ -19,6 +19,8 @@ from inventario import VERSAO, atualizacao, caminhos, estoque, recuperacao, regi
 from inventario import contagem as C
 from inventario import manejo as M
 from inventario import rebanho as R
+from inventario import venda as V
+from inventario.balanca.conexao_usb import BalancaUSB
 from inventario.bastao.leitor import LeitorBastao
 from inventario.bastao.protocolo import conecta_sozinho, extrair_temperatura
 from inventario.interface import acoes, backup, emissao, janelas, textos
@@ -40,6 +42,7 @@ from inventario.interface.paginas.resultado import Resultado
 from inventario.interface.paginas.sessoes import Sessoes
 from inventario.interface.paginas.transferir import Transferir
 from inventario.interface.paginas.trocar import Trocar
+from inventario.interface.paginas.venda import Venda
 from inventario.interface.util import tocar_som
 
 log = logging.getLogger("inventario.app")
@@ -50,12 +53,12 @@ IGNORAR_REPETICAO_S = 1.5   # o bastão às vezes repete a mesma leitura em sequ
 ESTOQUE, GADO, CAMPO = "estoque", "gado", "campo"   # brincos fora dos animais; animais que já têm brinco; pontos da fazenda
 MENU = {ESTOQUE: (("entrada", "Entrada"), ("saida", "Saída"), ("conferencia", "Conferência"), ("brincos", "Brincos")),
         GADO: (("contagem", "Contagem"), ("manejo", "Manejo"), ("trocar", "Trocar brinco"), ("animais", "Animais"),
-               ("identificar", "Identificar"), ("transferir", "Transferir")),
+               ("identificar", "Identificar"), ("transferir", "Transferir"), ("venda", "Vender")),
         CAMPO: (("pontos", "Pontos"),)}
 MODO_DA_PAGINA = {**{p: modo for modo, paginas in MENU.items() for p, _ in paginas},
                   "resultado": ESTOQUE, "sessoes": ESTOQUE, "fazendas": GADO}     # as outras servem aos dois
 REBANHO = tuple(p for p, modo in MODO_DA_PAGINA.items() if modo == GADO)
-TRABALHO = (*estoque.MODOS, "identificar", "transferir", "contagem", "manejo", "trocar")    # páginas em que se passa o bastão
+TRABALHO = (*estoque.MODOS, "identificar", "transferir", "contagem", "manejo", "trocar", "venda")    # páginas em que se passa o bastão
 
 
 class Programa:
@@ -70,6 +73,8 @@ class Programa:
         self.bastao = LeitorBastao(self.fila) if iniciar_bastao else None
         self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado", "cabo": False, "bateria": None,
                         "responde": False, "caiu": False}
+        self.balanca = BalancaUSB(self.fila) if iniciar_bastao else None       # só ligada na página Vender
+        self.balanca_situacao = {"estado": "desconectado", "texto": "Balança desligada"}
         self._desligando = False            # a pessoa mandou desconectar: não é queda
         self.recebido = collections.deque(maxlen=500)       # linhas do monitor do bastão
         self.sessao_id = None
@@ -101,7 +106,7 @@ class Programa:
                         "brincos": Brincos(self), "resultado": Resultado(self), "sessoes": Sessoes(self),
                         "monitor": Monitor(self), "identificar": Identificar(self), "transferir": Transferir(self),
                         "contagem": Contagem(self), "manejo": Manejo(self), "animais": Animais(self), "fazendas": Fazendas(self),
-                        "celular": Celular(self), "diferencas": Diferencas(self), "pontos": Pontos(self)}
+                        "celular": Celular(self), "diferencas": Diferencas(self), "pontos": Pontos(self), "venda": Venda(self)}
         self._comecar(prep)
 
     def _comecar(self, prep):
@@ -142,6 +147,7 @@ class Programa:
         return {"fase": "pronto", "versao_programa": VERSAO, "pagina": self.pagina,
                 "modo": self.modo_do_programa, "paginas": MENU.get(self.modo_do_programa, ()),
                 "trabalho": trabalho, "painel": self.painel if trabalho else None, "conexao": self.conexao,
+                "balanca": pagina.balanca() if self.pagina == "venda" else None,
                 "som": self.config.get("som", True), "conectar_auto": self.config.get("conectar_auto", True),
                 "debug": self.config.get("debug", False), "aviso": self.aviso,
                 "conteudo_n": n, "conteudo": None if conhecido == n else conteudo}
@@ -214,7 +220,9 @@ class Programa:
         if self.sessao_id:
             modo = self.db.sessao(self.sessao_id)["modo"] or "conferencia"
             do_estoque = modo, textos.MODOS[modo][0]
-        if M.aberto(self.db) is not None:
+        if V.aberta(self.db) is not None:
+            do_gado = "venda", "Venda"
+        elif M.aberto(self.db) is not None:
             do_gado = "manejo", "Manejo"
         elif C.aberta(self.db) is not None:
             do_gado = "contagem", "Contagem"
@@ -240,6 +248,8 @@ class Programa:
             self.modo = pagina
         self.pagina = pagina
         self.modo_do_programa = None if pagina == "inicio" else MODO_DA_PAGINA.get(pagina, self.modo_do_programa)
+        if self.balanca:                    # a porta só fica ocupada enquanto se vende
+            self.balanca.ligar() if pagina == "venda" else self.balanca.desligar()
         self.aguardar()
         self.paginas[pagina].ao_abrir()
         modo = MODO_DA_PAGINA.get(pagina)
@@ -533,7 +543,7 @@ class Programa:
                 self.mostrar(textos.ERRO, "Erro ao gravar a leitura", detalhe=f"{e}. Leia o brinco de novo.", som="erro")
 
     def _tratar_evento(self, ev):
-        if ev[0] != "bruto":
+        if ev[0] not in ("bruto", "peso"):
             log.debug("Evento da fila do bastão: %r", ev)
         if ev[0] == "status":
             self._status(ev[1], ev[2])
@@ -552,9 +562,25 @@ class Programa:
             self._sobre_as_guardadas(ev[1], ev[2])
         elif ev[0] == "atualizacao":
             self._sobre_a_atualizacao(ev[1], ev[2])
+        elif ev[0] == "balanca":
+            self._sobre_a_balanca(ev[1], ev[2])
+        elif ev[0] == "peso":
+            if self.pagina == "venda":
+                if self.balanca_situacao["estado"] != "conectado":
+                    self._sobre_a_balanca("conectado", "Balança no cabo USB")
+                self.paginas["venda"].peso_lido(ev[1])
         elif ev[0] == "celular":
             self.paginas["celular"].evento_bluetooth(*ev[1:])
             self.mudou()
+
+    def _sobre_a_balanca(self, estado, texto):
+        caiu = self.balanca_situacao["estado"] == "conectado" and estado != "conectado"
+        self.balanca_situacao = {"estado": estado, "texto": texto}
+        if caiu:
+            self.paginas["venda"].balanca_caiu()
+            if self.pagina == "venda" and estado != "desconectado":
+                self.avisar("A balança desconectou. Digite o peso ou confira o cabo.", textos.ERRO)
+                self.som("erro")
 
     # ======================= leituras =======================
     def leitura_do_bastao(self, tag, tipo, bruto):
@@ -580,7 +606,7 @@ class Programa:
             return self.registrar_tag(tag, tipo, bruto)
         if self.pagina == "monitor" or self._repetida(tag):
             return None
-        if self.janelas and self.pagina not in ("contagem", "manejo"):      # não podem perder animal
+        if self.janelas and self.pagina not in ("contagem", "manejo", "venda"):      # não podem perder animal
             self.som("erro")                                # há uma ficha aberta: a leitura não tem para onde ir
             return None
         if self.pagina in REBANHO:
@@ -853,7 +879,7 @@ class Programa:
         except Exception:
             log.exception("Erro durante o fechamento; fechando assim mesmo")
         # nada daqui para baixo pode impedir a janela de fechar
-        for passo in ((lambda: self.bastao and self.bastao.encerrar()), self.paginas["celular"].encerrar, self.db.fechar, recuperacao.marcar_fechamento_normal):
+        for passo in ((lambda: self.balanca and self.balanca.desligar()), (lambda: self.bastao and self.bastao.encerrar()), self.paginas["celular"].encerrar, self.db.fechar, recuperacao.marcar_fechamento_normal):
             try:
                 passo()
             except Exception:

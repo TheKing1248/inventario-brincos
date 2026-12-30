@@ -852,7 +852,29 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Como foi conferido:** 397 testes, 16 deles novos (`testes/test_pente_fino.py`), telas abertas em navegador de teste e troca simulada com o aplicativo. Nada foi testado em aparelho de verdade.
 
-## 55. O programa do Mac se atualiza pelo GitHub (30/12/2026)
+## 55. Venda de gado com a balança S3 (30/12/2026)
+
+**Pedido:** uma opção para vender gado, ligada à balança Datamars S3, no celular e no computador.
+
+**O que foi feito no computador:**
+- página **Vender**, com comprador, preço por arroba, kg ou cabeça, totais, romaneio, planilha, reabrir e cancelar;
+- leitura da S3 pelo cabo USB, só enquanto a página está aberta;
+- uma trava para o peso de um animal nunca entrar no seguinte;
+- recebimento das vendas feitas no celular;
+- banco no esquema 6, com duas tabelas novas. O formato da troca continua o 7, com um campo opcional.
+
+**Decisões**
+- o animal entra na venda pela leitura do brinco, e o peso vem depois. O contrário perderia animal quando a balança falhasse;
+- a baixa só acontece ao finalizar, em todos ou em nenhum;
+- o preço vale para a venda inteira. Dois preços são duas vendas.
+
+**Fontes:** o componente ACBrBAL, de código aberto, para o cabo. Os manuais do fabricante estão num fórum que não os liberou, e nada foi baixado.
+
+**Como foi conferido:** 422 testes, em Linux, e as telas em Chromium, com balança e bastão simulados.
+
+**Falta conferir:** tudo com a balança de verdade, no Mac. Guia: [VENDA.md](VENDA.md).
+
+## 56. O programa do Mac se atualiza pelo GitHub (30/12/2026)
 
 **Pedido:** "coloque no Mac o mesmo esquema de atualização pelo GitHub" que o aplicativo do celular ganhou no mesmo dia.
 

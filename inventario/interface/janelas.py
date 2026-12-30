@@ -14,7 +14,9 @@ from inventario import idade
 from inventario import identificacao as ID
 from inventario import manejo as M
 from inventario import pontos as P
+from inventario import preco as PRECO
 from inventario import rebanho as R
+from inventario import venda as V
 from inventario.armazenamento import integridade
 from inventario.armazenamento.planilhas import exportar_csv
 from inventario.bastao.protocolo import extrair_tag
@@ -847,3 +849,97 @@ class ContagensAnteriores(Janela):
     @acao
     def relatorio(self, contagem_id):
         emissao.gerar_contagem(self.app, contagem_id, abrir_depois=True)
+
+
+# ======================= venda =======================
+class CombinadoDaVenda(Janela):
+    """Comprador, documento, data e preço da venda aberta."""
+    tipo = "combinado"
+
+    def dados(self):
+        v, config = V.aberta(self.db), self.app.config
+        if v is None:
+            return {"fechada": True}
+        preco = PRECO.abrir(v["preco"])
+        return {"comprador": v["comprador"], "documento": v["documento"], "data": dia_br(v["data"]), "observacao": v["observacao"],
+                "tipo": preco.tipo if preco else config.get("venda_tipo", PRECO.ARROBA), "tipos": list(PRECO.NOMES.items()),
+                "preco": PRECO.reais(preco.centavos).removeprefix("R$ ") if preco else "",
+                "rendimento": PRECO.guardar(preco).rpartition(":")[2] if preco and preco.rendimento is not None
+                else config.get("venda_rendimento", PRECO.RENDIMENTO_PADRAO), "compradores": V.compradores(self.db)}
+
+    @acao
+    def salvar(self, tipo, preco="", rendimento="", data="", **campos):
+        from inventario.interface.paginas.venda import ler_preco      # aqui dentro: a página usa este módulo
+        combinado = ler_preco(tipo, preco, rendimento)
+        V.alterar(self.db, V.aberta(self.db)["id"], combinado, data, **campos)
+        self.app.paginas["venda"].lembrar_preco(combinado)
+        self.fechar()
+        self.app.avisar("Combinado gravado. Vale para todos os animais desta venda.")
+
+
+class AnimaisDaVenda(Janela):
+    tipo = "animais_da_venda"
+
+    def __init__(self, app, venda_id):
+        super().__init__(app)
+        self.venda_id = venda_id
+
+    def dados(self):
+        v = V.venda(self.db, self.venda_id)
+        if v is None:
+            return {"titulo": "Venda cancelada", "aberta": False, "tabela": tabela(("",), [])}
+        preco = PRECO.abrir(v["preco"])
+        linhas = []
+        for i in V.itens(self.db, self.venda_id):
+            valor = V.valor_do_item(preco, i)
+            linhas.append((i["id"], (textos.partes_do_animal(i), i["kg"] or "sem peso", PRECO.reais(valor) if valor is not None else "",
+                                     i["categoria"], i["lote"], data_br(i["passou_em"])[11:]), "" if i["kg"] else "repetido"))
+        return {"titulo": textos.plural(len(linhas), "animal na venda", "animais na venda"), "aberta": not v["fim"],
+                "tabela": tabela(("Animal", "Peso (kg)", "Valor", "Categoria", "Lote", "Hora"), linhas)}
+
+    @acao
+    def ficha(self, linha):
+        i = V.item(self.db, linha)
+        if i is not None:
+            self.app.abrir_ficha(i["animal_id"])
+
+    @acao
+    def corrigir_peso(self, linha, peso):
+        self.app.paginas["venda"].digitar_peso(peso, linha)
+
+    @acao
+    def tirar(self, linha):
+        self.app.paginas["venda"].apagar(linha)
+
+
+class VendasFeitas(Janela):
+    tipo = "vendas"
+
+    def dados(self):
+        linhas = []
+        for v in V.listar(self.db):
+            r = V.resumo(self.db, v["id"])
+            linhas.append((v["id"], (dia_br(v["data"]), v["comprador"] or "sem comprador", r["animais"], textos.em_kg(r["kg"]),
+                                     PRECO.reais(r["valor"]) if r["valor"] is not None else "", v["fazenda"],
+                                     "" if v["fim"] else "em andamento"), ""))
+        return {"tabela": tabela(("Data", "Comprador", "Animais", "Peso (kg)", "Valor", "Fazenda", "Situação"), linhas),
+                "abertas": [v["id"] for v in V.listar(self.db) if not v["fim"]]}
+
+    @acao
+    def ver(self, venda_id):
+        self.app.abrir_janela(AnimaisDaVenda(self.app, venda_id))
+
+    @acao
+    def relatorio(self, venda_id):
+        emissao.gerar_venda(self.app, venda_id, abrir_depois=True)
+
+    @acao
+    def planilha(self, venda_id, caminho):
+        from inventario.interface.paginas.venda import linhas_da_planilha
+        exportar_csv(caminho, ("data", "comprador", "documento", "fazenda", "brinco numerado", "chip", "marca de fogo", "categoria",
+                               "peso kg", "valor", "preço"), list(linhas_da_planilha(self.db, venda_id)))
+        self.app.avisar("Planilha salva")
+
+    @acao
+    def reabrir(self, venda_id):
+        self.app.paginas["venda"].continuar(venda_id)

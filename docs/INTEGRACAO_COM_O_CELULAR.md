@@ -71,8 +71,8 @@ Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
 
 | Arquivo | `formato` | Conteúdo |
 |---|---|---|
-| Ida | `rebanho-para-o-celular` | `edicoes_recebidas` e `divergencias`; `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou; `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes`; `pontos` e `pontos_apagados` |
-| Volta | `celular-para-o-computador` | `sessoes`, com as `leituras` de cada uma; `cadastros`, com as informações extras; `contagens`, com os `itens`; `iatfs`, `manejos`, com os `animais`; `perfis`; `pontos` |
+| Ida | `rebanho-para-o-celular` | `edicoes_recebidas` e `divergencias`; `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou; `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes`; `pontos` e `pontos_apagados`; `vendas_recebidas` |
+| Volta | `celular-para-o-computador` | `sessoes`, com as `leituras` de cada uma; `cadastros`, com as informações extras; `contagens`, com os `itens`; `iatfs`, `manejos`, com os `animais`; `perfis`; `pontos`; `vendas` |
 
 ### Manejos e perfis (versão 4)
 
@@ -162,6 +162,22 @@ Texto tem no máximo 60 letras, sem `/`. Cio, aborto, castração e desmame são
 | `precisao` | erro estimado pelo GPS, em metros |
 
 Na ida, `pontos` traz todos os que estão aqui, e `pontos_apagados`, as chaves dos que o celular deve tirar. As regras estão em [PONTOS.md](PONTOS.md).
+
+### Vendas (campo opcional da versão 7)
+
+O número do formato não mudou: quem não conhece o campo troca o resto normalmente, e o celular guarda a venda até o computador dizer que a recebeu.
+
+```json
+"vendas": [{"chave": "7f1c…", "fazenda": "Modelo", "fazenda_nova": false, "fazenda_numero": 1, "comprador": "Frigorífico Exemplo",
+  "documento": "", "preco": "arroba:32000:50", "data": "2026-12-30", "observacao": "",
+  "inicio": "2026-12-30 08:00:00", "fim": "2026-12-30 09:10:00",
+  "animais": [{"animal": 12, "chip": "901025000010100", "visual": "", "marca_fogo": "210", "kg": "402,5", "da_balanca": true,
+               "passou_em": "2026-12-30 08:05:00", "linha_do_bastao": ""}]}]
+```
+
+- `preco`: `arroba:centavos:rendimento`, `kg:centavos`, `cabeca:centavos` ou vazio;
+- `kg` com vírgula; vazio quando o animal foi sem peso;
+- só vão as vendas finalizadas. O computador dá a baixa e responde em `vendas_recebidas`, com as chaves. As regras estão em [VENDA.md](VENDA.md).
 
 ### Edições e diferenças (versão 4)
 

@@ -322,7 +322,8 @@ def desfazer_identificacao(banco, feito):
     outros = banco.con.execute(
         "SELECT COUNT(*) FROM eventos_animal WHERE animal_id=? AND tipo NOT IN (?,?)",
         (animal_id, ENTRADA, IDENTIFICACAO)).fetchone()[0]
-    if outros or banco.con.execute("SELECT 1 FROM contagem_itens WHERE animal_id=?", (animal_id,)).fetchone():
+    if outros or banco.con.execute("SELECT 1 FROM contagem_itens WHERE animal_id=? UNION SELECT 1 FROM venda_animais WHERE animal_id=?",
+                                   (animal_id, animal_id)).fetchone():
         raise ErroRebanho(f"O animal nº {animal_id} já tem histórico (transferência, contagem, manejo ou correção) "
                           "e não pode mais ser apagado por aqui.")
     with banco.transacao():

@@ -28,6 +28,11 @@ Regras das contagens:
     - animal ou fazenda que o celular cadastrou no campo é cadastrado aqui, se ainda não existir;
     - a contagem aparece em "Contagens anteriores", já finalizada.
 
+Regras das vendas (inventario/venda.py):
+    - só chegam as finalizadas; a que já está aqui, mesmo reaberta ou cancelada, fica como está;
+    - os animais recebem a baixa "vendido", com o peso e o valor; o que aqui consta como morto ou sumido fica como está;
+    - o campo "vendas" é opcional: um programa ou aplicativo sem ele continua trocando o resto.
+
 Regras dos pontos marcados com o GPS (inventario/pontos.py):
     - ponto que já está aqui, mesmo apagado ou alterado, fica como está;
     - ponto com erro é ignorado; o de fazenda que não existe mais aqui entra sem fazenda.
@@ -47,7 +52,9 @@ from inventario import contagem as C
 from inventario import estoque as E
 from inventario import identificacao as ID
 from inventario import pontos as P
+from inventario import preco as PRECO
 from inventario import rebanho as R
+from inventario import venda as V
 from inventario.armazenamento import celular_manejo
 from inventario.armazenamento import divergencias as D
 from inventario.armazenamento.banco import agora
@@ -114,6 +121,7 @@ def exportar_rebanho(banco, caminho):
         "contagens_recebidas": [dict(c) for c in contagens],
         "edicoes_recebidas": [r[0] for r in banco.con.execute("SELECT chave FROM edicoes_recebidas")],
         "divergencias": len(D.pendentes(banco)),
+        "vendas_recebidas": V.chaves_recebidas(banco),
         **celular_manejo.exportar(banco), **P.para_o_celular(banco)}))
     log.info("Exportado para o celular: %s, %d animal(is), %d brinco(s)", caminho, len(animais), len(brincos))
     return len(animais), len(brincos)
@@ -126,7 +134,7 @@ def importar(banco, caminho):
     linhas ignoradas (com erro)."""
     conteudo = _abrir(caminho)
     banco.backup(os.path.join(os.path.dirname(banco.caminho), PASTA_DAS_COPIAS), manter=MANTER_COPIAS, automatico=True)
-    total = dict.fromkeys(("brincos", "sessoes", "contagens", "animais", "manejos", "perfis", "pontos", "sem_efeito",
+    total = dict.fromkeys(("brincos", "sessoes", "contagens", "animais", "manejos", "perfis", "pontos", "vendas", "sem_efeito",
                            "divergencias", "ignoradas"), 0)
     # como estava aqui antes deste arquivo: o que ele mesmo mudar não é diferença entre os dois lados
     fichas = {c.get("tag"): banco.brinco(c.get("tag") or "") for c in conteudo["cadastros"]}
@@ -138,6 +146,8 @@ def importar(banco, caminho):
         for c in conteudo["contagens"]:
             _importar_contagem(banco, c, total, trocas)
         celular_manejo.importar(banco, conteudo, ultimo_animal, total, trocas)
+        for v in conteudo.get("vendas") or ():
+            _importar_venda(banco, v, total, trocas)
         _importar_pontos(banco, conteudo.get("pontos") or (), total)
     log.info("Importado do celular %s: %s", caminho, total)
     return total
@@ -394,6 +404,65 @@ def _achar_animal(banco, chip, visual, marca_fogo, numero, trocas=None, quando="
         return numero
     vivos = [i for i, situacao in ids.items() if situacao == "rebanho"]     # a marca de um vendido pode ser usada de novo
     return vivos[0] if len(vivos) == 1 else None
+
+
+def _importar_venda(banco, v, total, trocas):
+    """Grava uma venda finalizada no celular e dá baixa nos animais dela, se ela ainda não está aqui."""
+    chave, inicio, fim = v.get("chave"), v.get("inicio"), v.get("fim")
+    try:
+        dia, preco = datetime.strptime(v.get("data") or "", "%Y-%m-%d").strftime("%Y-%m-%d"), PRECO.abrir(v.get("preco") or "")
+        if not isinstance(chave, str) or not chave or not _data_valida(inicio) or not _data_valida(fim):
+            raise ValueError("sem chave ou sem data")
+    except (TypeError, ValueError) as e:
+        raise ErroCelular("Uma venda chegou incompleta. Nada foi importado. Envie de novo do celular.") from e
+    if V.ja_recebida(banco, chave):
+        return
+    comprador = _limpo(v.get("comprador"))
+    fazenda_id, _nome = _fazenda(banco, comprador or dia, v, "A venda")
+    venda_id = banco.con.execute(
+        "INSERT INTO vendas (chave, fazenda_id, comprador, documento, preco, data, observacao, inicio, fim) VALUES (?,?,?,?,?,?,?,?,?)",
+        (chave, fazenda_id, comprador, _limpo(v.get("documento")), PRECO.guardar(preco), min(dia, agora()[:10]),
+         _limpo(v.get("observacao")), inicio, fim)).lastrowid
+    total["vendas"] += 1
+    vistos = set()
+    for item in v.get("animais") or ():
+        animal_id = _animal_da_venda(banco, item, fazenda_id, total, trocas)
+        if animal_id is None or animal_id in vistos:
+            continue
+        vistos.add(animal_id)
+        banco.con.execute(
+            "INSERT INTO venda_animais (venda_id, animal_id, tag, kg, da_balanca, passou_em) VALUES (?,?,?,?,?,?)",
+            (venda_id, animal_id, item.get("chip") or "", V.ler_peso(item["kg"]) if item.get("kg") else "",
+             int(bool(item.get("da_balanca"))), item["passou_em"]))
+    total["sem_efeito"] += V.dar_baixa(banco, venda_id)
+
+
+def _animal_da_venda(banco, item, fazenda_id, total, trocas):
+    """O animal do item, cadastrado na hora se o celular o criou; None se a linha tem erro ou ele não pode entrar."""
+    chip, visual, bruto = item.get("chip") or "", item.get("visual") or "", item.get("linha_do_bastao") or ""
+    marca = _limpo(item.get("marca_fogo"))
+    try:
+        if (not _data_valida(item.get("passou_em")) or chip and extrair_tag(chip) != chip or visual and not ID.e_visual(visual)
+                or bruto and (problema_da_linha(bruto) or extrair_tag(bruto) != chip)):
+            raise ValueError("linha com erro")
+        if item.get("kg"):
+            V.ler_peso(item["kg"])
+    except ValueError:
+        total["ignoradas"] += 1
+        log.warning("Venda do celular, animal ignorado: %r", item)
+        return None
+    animal_id = _achar_animal(banco, chip, visual, marca, item.get("animal"), trocas, item["passou_em"])
+    if animal_id is not None:
+        return animal_id
+    try:
+        animal_id = R.identificar_animal(banco, fazenda_id, chip=chip or None, visual=visual or None, marca_fogo=marca,
+                                         quando=_ate_agora(item["passou_em"]))["animal_id"]
+        total["animais"] += 1
+        return animal_id
+    except R.ErroRebanho as e:                      # por exemplo, um brinco que aqui consta como vendido
+        total["sem_efeito"] += 1
+        log.warning("Venda do celular, animal de fora (%s): %r", e, item)
+        return None
 
 
 def _importar_pontos(banco, pontos, total):

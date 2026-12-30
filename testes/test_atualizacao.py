@@ -11,13 +11,14 @@ import unittest
 
 import testes  # noqa: F401
 from inventario import VERSAO, atualizacao as A
+from inventario.armazenamento.esquema import VERSAO_DO_ESQUEMA as ESQUEMA
 from testes.test_interface import ComPrograma
 
 PACOTE = A.PACOTES + "v9.0.0/Inventario-de-Brincos-9.0.0-arm64.zip"
 
 
 def aviso(**muda):
-    d = {"versao": "9.0.0", "arquivo": PACOTE, "sha256": "a" * 64, "tamanho": 10, "arquitetura": "arm64", "esquema": 5,
+    d = {"versao": "9.0.0", "arquivo": PACOTE, "sha256": "a" * 64, "tamanho": 10, "arquitetura": "arm64", "esquema": ESQUEMA,
          "novidades": ["Uma novidade"]}
     d.update(muda)
     return json.dumps(d)
@@ -41,10 +42,10 @@ class TestAviso(unittest.TestCase):
 
     def test_quando_nao_da_para_instalar_daqui(self):
         info = A.ler(aviso())
-        self.assertEqual(A.impedimento(info, "arm64", 5, sozinho=True), "")
-        self.assertIn("x86_64", A.impedimento(info, "x86_64", 5, sozinho=True))
-        self.assertIn("mais antigo", A.impedimento(info, "arm64", 6, sozinho=True))
-        self.assertIn("código", A.impedimento(info, "arm64", 5, sozinho=False))
+        self.assertEqual(A.impedimento(info, "arm64", ESQUEMA, sozinho=True), "")
+        self.assertIn("x86_64", A.impedimento(info, "x86_64", ESQUEMA, sozinho=True))
+        self.assertIn("mais antigo", A.impedimento(info, "arm64", ESQUEMA + 1, sozinho=True))
+        self.assertIn("código", A.impedimento(info, "arm64", ESQUEMA, sozinho=False))
 
     def test_o_publicador_escreve_o_que_o_programa_le(self):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ferramentas"))
