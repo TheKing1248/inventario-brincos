@@ -67,7 +67,8 @@ class Programa:
         self.fila = queue.Queue()         # eventos que as threads do bastão (Bluetooth e cabo) deixam aqui
         self.bastao = LeitorBastao(self.fila) if iniciar_bastao else None
         self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado", "cabo": False, "bateria": None,
-                        "responde": False}
+                        "responde": False, "caiu": False}
+        self._desligando = False            # a pessoa mandou desconectar: não é queda
         self.recebido = collections.deque(maxlen=500)       # linhas do monitor do bastão
         self.sessao_id = None
         self.ultima_tag = None
@@ -349,6 +350,7 @@ class Programa:
     @acao
     def procurar_bastao(self):
         if self.bastao:
+            self._desligando = self.conexao["estado"] == "conectado"
             self.bastao.desconectar()
             self.bastao.procurar(8)
 
@@ -360,6 +362,7 @@ class Programa:
 
     @acao
     def desconectar_bastao(self):
+        self._desligando = self.conexao["estado"] == "conectado"
         if self.bastao:
             self.bastao.desconectar_tudo()
         self.config.pop("endereco", None)
@@ -394,8 +397,15 @@ class Programa:
     def _status(self, estado, texto):
         # valem enquanto a conexão durar: não voltam a ser informados quando o cabo entra ou sai
         antes = self.conexao if estado == "conectado" else {}
+        caiu = self.conexao["estado"] == "conectado" and estado in ("desconectado", "erro") and not self._desligando
         self.conexao = {"estado": estado, "texto": texto, "cabo": estado == "conectado" and "cabo" in texto,
-                        "bateria": antes.get("bateria"), "responde": antes.get("responde", False)}
+                        "bateria": antes.get("bateria"), "responde": antes.get("responde", False),
+                        "caiu": caiu or (self.conexao.get("caiu", False) and estado != "conectado")}
+        if estado != "conectado":
+            self._desligando = False
+        if caiu:                                # ninguém pediu: quem está no curral precisa perceber sem olhar o canto da tela
+            self.avisar("O bastão desconectou. As leituras não chegam até ele voltar.", textos.ERRO)
+            self.som("erro")
         self._anotar(f"[{estado}] {texto}")
 
     def _sobre_o_bastao(self, dados):
@@ -486,6 +496,12 @@ class Programa:
         if self.pagina == "inicio" and R.animal_do_brinco(self.db, tag) is not None:
             self.abrir("animais")
             return self.paginas["animais"].chip_lido(tag)
+        if self.pagina not in ("brincos", "inicio"):        # Celular, Resultado, Pontos: quem está no meio de outra coisa fica onde está
+            dono = R.animal_do_brinco(self.db, tag)
+            self.avisar(f"Lido: {R.resumo(dono).partition(' · ')[2] if dono is not None else textos.partes(tag)['numero']}. "
+                        "Nada foi gravado nesta tela.", textos.NOVO)
+            self.som("novo")
+            return None
         if self.pagina != "brincos":
             self.abrir("brincos")
         self.som("ok" if self.paginas["brincos"].consultar(tag) else "novo")

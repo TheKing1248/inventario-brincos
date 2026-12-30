@@ -29,12 +29,14 @@ class Transferir(Pagina):
         self.destino_id = None
         self.pasto = ""
         self.feitos = []                    # [{evento_id, animal_id}], o mais novo primeiro
+        self.mudando = False                # a janela de trocar o destino está aberta
 
     def banco_trocado(self):
         self.destino_id, self.pasto = None, ""
         self.feitos.clear()
 
     def ao_abrir(self):
+        self.mudando = False
         if self.destino_id is None:
             self.app.aguardar("Para onde?", "Escolha a fazenda de destino.")
 
@@ -53,7 +55,16 @@ class Transferir(Pagina):
         if mudou:
             self.app.aguardar()
 
+    @acao
+    def mudando_destino(self, aberta):
+        """A janela "Levar para" abriu ou fechou. Com ela aberta, nenhum animal vai para o destino antigo."""
+        self.mudando = bool(aberta)
+
     def chip_lido(self, tag):
+        if self.mudando:
+            self.app.avisar("Escolha o destino e passe o bastão de novo. Nada foi gravado.", textos.ERRO)
+            self.app.som("erro")
+            return
         animal = R.animal_do_brinco(self.db, tag)
         if animal is None:
             self.app.mostrar_brinco(textos.ERRO, "Esse chip não está em nenhum animal", tag,

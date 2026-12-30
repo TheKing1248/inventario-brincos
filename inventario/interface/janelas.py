@@ -483,6 +483,31 @@ class TransferirAnimais(Janela):
         self.app.avisar(textos.plural(feitas, "animal transferido", "animais transferidos"))
 
 
+class BaixaDeAnimais(Janela):
+    """Os animais selecionados na lista saem do rebanho de uma vez: um embarque vendido, por exemplo."""
+    tipo = "baixa"
+
+    def __init__(self, app, ids):
+        super().__init__(app)
+        self.ids = [i for i in ids if R.animal(self.db, i)["situacao"] == "rebanho"]
+
+    def dados(self):
+        return {"total": len(self.ids), "baixas": [(s, R.NOMES_DA_BAIXA[s]) for s in R.SITUACOES[1:]],
+                "hoje": f"{datetime.now():%d/%m/%Y}"}
+
+    @acao
+    def confirmar(self, situacao, data="", motivo=""):
+        if situacao == "rebanho" or situacao not in R.SITUACOES:
+            raise Recado("Escolha o que aconteceu com os animais.")
+        dia = M.ler_data(data)
+        with self.db.transacao():               # ou saem todos, ou nenhum
+            for i in self.ids:
+                R.mudar_situacao(self.db, i, situacao, dia, motivo)
+        log.info("Baixa pela lista: %d animal(is), %s", len(self.ids), situacao)
+        self.fechar()
+        self.app.avisar(f"Baixa gravada em {textos.plural(len(self.ids), 'animal', 'animais')}")
+
+
 class FichaDoAnimal(Janela):
     """Dados (que podem ser corrigidos), linha do tempo, fazendas por onde passou e brincos."""
     tipo = "animal"

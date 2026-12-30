@@ -5,9 +5,15 @@
     Pontos da fazenda     cochos, porteiras e cercas, marcados com o GPS do celular
 """
 
+from datetime import date, datetime
+
+from inventario import manejo as M
 from inventario import pontos as P
 from inventario.interface import programa, textos
 from inventario.interface.paginas import Pagina
+
+
+DIAS_SEM_BACKUP = 7
 
 
 class Inicio(Pagina):
@@ -16,10 +22,32 @@ class Inicio(Pagina):
         animais = self.db.con.execute("SELECT COUNT(*) FROM animais WHERE situacao='rebanho'").fetchone()[0]
         andamento = self.app.em_andamento()
         aberto = lambda modo: f"{andamento[modo][1]} em andamento" if andamento[modo] else ""
-        return {"modos": [
+        return {"avisos": self._avisos(brincos + animais), "modos": [
             {"modo": programa.ESTOQUE, "nome": "Estoque de brincos", "texto": "Brincos que ainda não estão no gado",
              "total": textos.plural(brincos, "brinco em estoque", "brincos em estoque"), "aberto": aberto(programa.ESTOQUE)},
             {"modo": programa.GADO, "nome": "Manejo com gado", "texto": "Contar, trocar brinco e fazer manejo",
              "total": textos.plural(animais, "animal", "animais"), "aberto": aberto(programa.GADO)},
             {"modo": programa.CAMPO, "nome": "Pontos da fazenda", "texto": "Cochos, porteiras e cercas no mapa",
              "total": textos.plural(P.contar(self.db), "ponto", "pontos"), "aberto": ""}]}
+
+    def _avisos(self, registros):
+        """No máximo dois, e só quando há o que fazer: [{texto, acao, dados}]."""
+        avisos = []
+        for p in M.protocolos(self.db):
+            etapa = M.proxima_etapa(M.etapas(self.db, p["id"]))
+            atraso = (date.today() - date.fromisoformat(etapa["prevista"])).days
+            if atraso > 0 and (not etapa["feita"] or etapa["faltam"]):
+                falta = f", faltam {etapa['faltam']}" if etapa["feita"] else ""
+                avisos.append({"texto": f"IATF {p['nome']}: D{etapa['dia']} atrasado {textos.plural(atraso, 'dia', 'dias')}{falta}",
+                               "acao": "app.abrir", "dados": {"pagina": "manejo"}})
+        dias = self._dias_sem_backup()
+        if registros and (dias is None or dias >= DIAS_SEM_BACKUP):
+            avisos.append({"texto": "Nenhum backup feito ainda" if dias is None else f"Último backup há {dias} dias",
+                           "acao": "app.abrir_backup", "dados": {}})
+        return avisos[-2:]
+
+    def _dias_sem_backup(self):
+        try:
+            return (datetime.now() - datetime.strptime(self.app.config.get("ultimo_backup", "")[:16], "%d/%m/%Y %H:%M")).days
+        except ValueError:
+            return None

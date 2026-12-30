@@ -58,6 +58,10 @@ class Animais(Pagina):
         self.app.abrir_janela(janelas.TransferirAnimais(self.app, ids))
 
     @acao
+    def dar_baixa(self, ids):
+        self.app.abrir_janela(janelas.BaixaDeAnimais(self.app, ids))
+
+    @acao
     def completar(self, ids):
         self.app.abrir_janela(janelas.CompletarPerfis(self.app, ids))
 

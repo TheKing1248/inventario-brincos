@@ -75,10 +75,12 @@ const TELAS = {};
 
 // ======================= Início =======================
 TELAS.inicio = () => {
-  const modos = h("div.modos");
+  const modos = h("div.modos"), avisos = h("div.avisos-do-inicio");
   return {
-    el: [modos],
+    el: [avisos, modos],
     atualizar(d) {
+      avisos.hidden = !d.avisos.length;        // só aparece quando há o que fazer
+      trocar(avisos, d.avisos, () => d.avisos.map((a) => h("button", { onclick: () => acao(a.acao, a.dados) }, icone("atencao", 20, 2.4), a.texto)));
       trocar(modos, d.modos, () => d.modos.map((m) => h(`button.${m.modo}`, { onclick: () => acao("app.escolher_modo", { modo: m.modo }) }, h("b", m.nome), h("p", m.texto), h("small", m.total), m.aberto && h("em", m.aberto))));
     },
     foco: () => {},
@@ -399,7 +401,8 @@ TELAS.transferir = () => {
         h("div.forma", campo("Fazenda", "fazenda_id", d.destino_id, { opcoes: d.fazendas.map((f) => [f.id, f.nome]), classe: ".inteira" }), campo("Pasto (opcional)", "pasto", d.pasto, { sugestoes: d.pastos, classe: ".inteira" })),
         h("div.botoes", h("button.botao.forte.fim", { type: "submit" }, "Pronto")));
       return forma;
-    }, "estreito");
+    }, "estreito", () => pagina("mudando_destino", { aberta: false }));
+    pagina("mudando_destino", { aberta: true });
   }
   return {
     el: [cena, ultimos, pe],
@@ -754,7 +757,7 @@ TELAS.animais = () => {
   let d;
   const busca = caixaDeBusca((texto) => pagina("buscar", { texto, fazenda_id: d.fazenda_id }));
   const fazenda = h("select", { "aria-label": "Fazenda", onchange: () => pagina("buscar", { texto: busca.entrada.value, fazenda_id: Number(fazenda.value) || null }) });
-  const tabela = criarTabela({ aoAbrir: (id) => pagina("ficha", { animal_id: id }), acoes: (ids) => [["Completar perfil…", () => pagina("completar", { ids })], ["Transferir…", () => pagina("transferir", { ids }), ".forte"]],
+  const tabela = criarTabela({ aoAbrir: (id) => pagina("ficha", { animal_id: id }), acoes: (ids) => [["Dar baixa…", () => pagina("dar_baixa", { ids })], ["Completar perfil…", () => pagina("completar", { ids })], ["Transferir…", () => pagina("transferir", { ids }), ".forte"]],
     vazio: () => d.busca || d.fazenda_id ? "Nenhum animal com essa busca." : [h("b", "Nenhum animal ainda"), "Comece por Identificar."] });
   const el = lista(tabela, [busca, fazenda]);
   return {

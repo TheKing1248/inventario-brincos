@@ -342,6 +342,9 @@ def _fazenda(banco, nome_dele, c, o_que="A contagem"):
         return linha["id"], linha["nome"]
     if c.get("fazenda_nova") and nome:
         return R.salvar_fazenda(banco, nome), nome
+    numero = c.get("fazenda_numero")            # o nome mudou aqui depois do trabalho no campo: vale o número dela
+    if isinstance(numero, int) and numero > 0 and (linha := R.fazenda(banco, numero)) is not None:
+        return linha["id"], linha["nome"]
     raise ErroCelular(f"{o_que} “{nome_dele}” é da fazenda “{nome}”, que não está cadastrada neste computador. "
                       "Nada foi importado.")
 

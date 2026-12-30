@@ -37,6 +37,7 @@ input:focus-visible, select:focus-visible { outline: none; }
   min-width: 0; }
 #topo .bastao span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #topo .bastao.chama { background: var(--carta); color: var(--texto); font-weight: 660; padding: 8px 14px; }
+#topo .bastao.alerta { background: #ffc93c; color: #332400; font-weight: 700; padding: 8px 14px; }
 .redondo { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .redondo:hover { background: var(--carta); }
 #topo .redondo.on { background: var(--texto); color: var(--fundo); }
