@@ -236,3 +236,25 @@ class TestDiaADia(ComPrograma):
         self.assertEqual(len(textos_), 2)
         self.assertIn("D8 atrasado 1 dia", textos_[0])
         self.assertIn("Último backup há 20 dias", textos_[1])
+
+    def test_vacinas_e_pesagem_do_mesmo_dia_sao_um_manejo_so_no_historico(self):
+        ids = M.iniciar_varios(self.db, [{"tipo": M.VACINA, "produto": "Polivalente"}, {"tipo": M.VACINA, "produto": "Raiva"},
+                                         {"tipo": M.PESAGEM}], self.fazenda)
+        for animal in self.ids[:2]:
+            for m in ids:
+                M.registrar_animal(self.db, m, R.animal(self.db, animal), valor="300" if m == ids[2] else "")
+        M.finalizar(self.db, ids[0])
+        self.pedir("app.abrir", pagina="manejo")
+        self.pedir("pagina.anteriores")
+        linhas = self.janela()["dados"]["tabela"]["linhas"]
+        self.assertEqual(len(linhas), 1, "três itens feitos juntos, uma linha")
+        self.assertIn("Polivalente", linhas[0]["valores"][1])
+        self.assertIn("Pesagem", linhas[0]["valores"][1])
+        self.assertEqual(linhas[0]["valores"][2], 2, "dois animais, e não seis")
+        self.na_janela("ver", manejo_id=linhas[0]["id"])
+        self.assertEqual(len(self.janela()["dados"]["tabela"]["linhas"]), 2, "cada animal uma vez, com tudo o que recebeu")
+
+    def test_tela_do_celular_tambem_mostra_o_backup(self):
+        self.pedir("app.abrir", pagina="celular")
+        d = self.pagina()
+        self.assertEqual((d["ultimo_backup"], d["ultima_troca"]), ("", ""))

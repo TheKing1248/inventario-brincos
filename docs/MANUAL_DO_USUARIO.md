@@ -93,7 +93,7 @@ No canto direito. Os primeiros itens são os da tela aberta (vários em sequênc
 
 | Item | Para que serve |
 |---|---|
-| **Backup…** | fazer e restaurar backup (seção 7) |
+| **Backup…** | fazer e restaurar backup (seção 7). Também abre pelo cartão **Backup** da tela do celular |
 | **Relatórios…** | gerar e configurar relatórios (seção 6) |
 | **Sessões anteriores** | tudo o que já foi feito (seção 5) |
 | **Som a cada leitura** | liga e desliga o som |
@@ -249,7 +249,7 @@ Em **••• → Relatórios…** você gera relatórios na hora e escolhe a p
 
 ## 7. Backup e banco de dados
 
-Em **••• → Backup…**.
+Em **••• → Backup…**, ou no cartão **Backup** da tela do ícone do celular, que mostra a data do último. O **Início** avisa quando o último backup tem 7 dias ou mais.
 
 - **Fazer backup agora:** uma cópia verificada, com nome `inventario_backup_…`. Na primeira vez, escolha a pasta (pen drive, iCloud, Google Drive…). Essas cópias **nunca são apagadas**.
 - **Fazer sozinho ao fechar o programa:** nome `inventario_auto_…`; guarda os 30 mais recentes e apaga os mais antigos. Se ele falhar (pen drive desligado, por exemplo), o programa avisa antes de fechar.

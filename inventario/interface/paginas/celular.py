@@ -4,6 +4,7 @@ Quem grava e confere os arquivos é inventario/armazenamento/celular.py, e quem 
 inventario/celular_bluetooth.py. Aqui fica só a resposta na tela."""
 
 import logging
+from datetime import datetime
 import os
 import tempfile
 
@@ -70,7 +71,8 @@ class Celular(Pagina):
 
     def dados(self):
         return {"resposta": self.resposta, "trocando": self.trocando, "codigos": self.codigos, "arquivo": bool(self.arquivo), "leituras": self.leituras,
-                "contagens": self.contagens, "manejos": self.manejos, "pontos": self.pontos, "vendas": self.vendas, "diferencas": len(divergencias.pendentes(self.db)), "animais": R.contar(self.db)[1], "brincos": self.db.contagens()[0]}
+                "contagens": self.contagens, "manejos": self.manejos, "pontos": self.pontos, "vendas": self.vendas, "diferencas": len(divergencias.pendentes(self.db)), "animais": R.contar(self.db)[1], "brincos": self.db.contagens()[0],
+                "ultimo_backup": (self.app.config.get("ultimo_backup") or "")[:16], "ultima_troca": self.app.config.get("ultima_troca") or ""}
 
     # ======================= por arquivo =======================
     def levar(self, caminho):
@@ -108,6 +110,7 @@ class Celular(Pagina):
         return "Corrompido" if texto == celular.CORROMPIDO else "Arquivo recusado"
 
     def _mostrar_resultado(self, r, frase, fim=""):
+        self.app.config["ultima_troca"] = f"{datetime.now():%d/%m/%Y %H:%M}"
         self.leituras, self.contagens, self.manejos, self.pontos, self.vendas = (
             r[t] > 0 for t in ("sessoes", "contagens", "manejos", "pontos", "vendas"))
         partes = [textos.plural(r["brincos"], "brinco", "brincos")] if r["brincos"] else []

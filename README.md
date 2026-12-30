@@ -65,7 +65,10 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - **Exportar perfis e manejos** num pacote de planilhas conferido com SHA-256, para levar a outro sistema. Ver [docs/MANEJO.md](docs/MANEJO.md), seção 5.
 - **Fertili 360:** compara o rebanho com a lista exportada de lá e prepara cada manejo para copiar e colar na tela de importação dele. O programa não acessa o site.
 - **Venda de gado com balança:** o animal passa na balança, o brinco é lido e o peso entra sozinho. Lê a Datamars / Tru-Test **S3** pelo cabo USB; sem ela, o peso é digitado. Preço por arroba, por kg vivo ou por cabeça, com os totais na hora, romaneio e baixa de todos ao finalizar. Ainda não testada com a balança de verdade. Ver [docs/VENDA.md](docs/VENDA.md).
-- **Baixa de animal** (morte, venda ou desaparecimento), com data e motivo, e volta ao rebanho se foi engano.
+- **Baixa de animal** (morte, venda ou desaparecimento), com data e motivo, e volta ao rebanho se foi engano. Dá para dar baixa em **vários de uma vez**.
+- **Histórico de manejos** num botão da tela de Manejo; o que foi feito junto (vacinas e pesagem do mesmo dia) aparece como um manejo só.
+- **Avisos no Início:** etapa de IATF atrasada e backup atrasado. O bastão que cai ou fica com pouca bateria avisa na tela.
+- **Celular e backup no mesmo lugar:** a tela do ícone do celular também abre o backup e mostra a última troca.
 - Histórico de sessões, que podem ser reabertas.
 - Relatórios em HTML:
   - de cada sessão;
@@ -79,7 +82,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
 - Funciona no macOS, no Windows e no Linux ([como instalar](#instalar-e-usar-no-macos-no-windows-e-no-linux)).
 - Telas em HTML numa janela própria, sem navegador, internet nem servidor.
-- 420 testes automatizados, rodados no GitHub nos três sistemas a cada alteração.
+- 422 testes automatizados, rodados no GitHub nos três sistemas a cada alteração.
 - Cada versão é publicada em **Releases** com o instalador `.dmg` e o hash SHA-256 dele (lista completa em `SHA256SUMS.txt`).
 - Aplicativo para macOS (`.app` num `.dmg`) e versões numeradas, geradas por um comando só: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
 
@@ -205,6 +208,7 @@ Onde o manual diz **Cmd**, use **Ctrl** no Windows e no Linux.
 | [Pontos da fazenda](docs/PONTOS.md) | os cochos, porteiras e cercas marcados com o GPS do celular: uso, regras e formato |
 | [Venda de gado e balança](docs/VENDA.md) | como vender, as regras da venda e o que a balança S3 envia |
 | [Revisão geral](docs/REVISAO_GERAL.md) | o pente fino de 22/12/2026: defeitos achados, correções e limites conhecidos |
+| [Pente fino de 30/12/2026](docs/REVISAO_2026-12-30.md) | a segunda revisão: defeitos corrigidos, melhorias para o dia a dia, julgamento das decisões e limites |
 | [Testes](docs/TESTES.md) | o que os testes automatizados cobrem e como rodá-los |
 
 ## Estrutura

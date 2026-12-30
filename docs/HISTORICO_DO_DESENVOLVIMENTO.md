@@ -842,6 +842,16 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Junção em 29/12/2026:** esta parte tinha ficado num ramo separado. Entrou na página principal do repositório junto com as seções 34 a 52, que também esperavam. O programa instalado no Mac do Athos (`1617c07`) ainda não a tem. As funções novas desde então passaram a ser testadas nos três sistemas.
 
+## 54. Segundo pente fino e melhorias para o dia a dia (30/12/2026)
+
+**Pedido:** analisar o projeto inteiro com cinco revisores (parte interna, telas, dois para aparência e facilidade de uso, e um juiz das decisões) e fazer as alterações que deixem os dois programas completos para o uso na fazenda. Durante o teste no celular, o dono pediu ainda: um histórico de manejos à vista, o manejo com vários itens aparecer como um só, e backup, envio e sincronização num lugar só.
+
+**O que foi achado de mais grave:** a troca de brinco podia criar um animal novo; uma leitura ruim apagava a pergunta em aberto; um animal vendido travava o arquivo do celular; o bastão caía sem aviso.
+
+**O que mudou:** a lista completa, com o julgamento das decisões e os limites, está em [REVISAO_2026-12-30.md](REVISAO_2026-12-30.md). O banco (esquema 5) e o arquivo de troca (formato 7) não mudaram. O par no celular é o aplicativo 0.18.
+
+**Como foi conferido:** 397 testes, 16 deles novos (`testes/test_pente_fino.py`), telas abertas em navegador de teste e troca simulada com o aplicativo. Nada foi testado em aparelho de verdade.
+
 ## 55. Venda de gado com a balança S3 (30/12/2026)
 
 **Pedido:** uma opção para vender gado, ligada à balança Datamars S3, no celular e no computador.
@@ -860,6 +870,6 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Fontes:** o componente ACBrBAL, de código aberto, para o cabo. Os manuais do fabricante estão num fórum que não os liberou, e nada foi baixado.
 
-**Como foi conferido:** 420 testes, em Linux, e as telas em Chromium, com balança e bastão simulados.
+**Como foi conferido:** 422 testes, em Linux, e as telas em Chromium, com balança e bastão simulados.
 
 **Falta conferir:** tudo com a balança de verdade, no Mac. Guia: [VENDA.md](VENDA.md).

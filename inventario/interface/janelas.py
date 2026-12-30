@@ -593,15 +593,29 @@ class ManejosFeitos(Janela):
     tipo = "manejos"
 
     def dados(self):
-        feitos = M.listar(self.db)
-        return {"nao_continuam": [m["id"] for m in feitos if not M.pode_continuar(self.db, m)],
-                "tabela": tabela(("Data", "Manejo", "Animais", "Fazenda", "Detalhe"), [
-            (m["id"], (dia_br(m["data"]), M.titulo(m), m["animais"], m["fazenda"], M.descrever(m).partition(" · ")[2]),
-             "") for m in feitos])}
+        # O que foi feito junto (vacinas e pesagem do mesmo dia de curral) é um manejo só, numa linha.
+        trabalhos = {}
+        for m in M.listar(self.db):
+            trabalhos.setdefault(m["lote"] or f"só {m['id']}", []).append(m)
+        linhas, nao_continuam = [], []
+        for juntos in trabalhos.values():
+            juntos.sort(key=lambda m: m["id"])
+            m = juntos[0]
+            if not all(M.pode_continuar(self.db, x) for x in juntos):
+                nao_continuam.append(m["id"])
+            if len(juntos) == 1:
+                animais, detalhe = m["animais"], M.descrever(m).partition(" · ")[2]
+            else:
+                animais, detalhe = len(M.animais_do_trabalho(self.db, juntos)), f"{len(juntos)} manejos feitos juntos"
+            nomes = list(dict.fromkeys(M.titulo(x) for x in juntos if x["tipo"] != M.TROCA or len(juntos) == 1))
+            linhas.append((m["id"], (dia_br(m["data"]), " + ".join(nomes or [M.titulo(m)]), animais, m["fazenda"], detalhe), ""))
+        return {"nao_continuam": nao_continuam, "tabela": tabela(("Data", "Manejo", "Animais", "Fazenda", "Detalhe"), linhas)}
 
     @acao
     def ver(self, manejo_id):
-        self.app.abrir_janela(AnimaisDoManejo(self.app, manejo_id))
+        m = M.manejo(self.db, manejo_id)
+        juntos = m is not None and len(M.do_trabalho(self.db, m)) > 1
+        self.app.abrir_janela(AnimaisDoManejo(self.app, manejo_id, do_trabalho=juntos))
 
     @acao
     def continuar(self, manejo_id):

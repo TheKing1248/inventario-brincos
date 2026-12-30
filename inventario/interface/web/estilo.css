@@ -138,7 +138,8 @@ body[data-cor="repetido"] .fita .t-repetido, body[data-cor="erro"] .fita .t-erro
 .escolhas input::placeholder { color: var(--suave); }
 
 /* celular: Bluetooth primeiro, arquivo ao lado */
-.trocas { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 14px; padding: 0 56px 40px; flex: none; }
+.ultima-troca { margin: 0; padding: 0 56px 12px; color: var(--suave); font-size: 17px; flex: none; }
+.trocas { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 14px; padding: 0 56px 40px; flex: none; }
 .trocas button { background: var(--carta); border-radius: 24px; padding: 26px 28px; display: flex; align-items: center; gap: 20px; min-width: 0; }
 .trocas button:hover { filter: brightness(1.12); } .trocas button:disabled { opacity: .5; cursor: default; }
 .trocas .forte { background: var(--texto); color: var(--fundo); } .trocas .forte b { font-size: 32px; } .trocas .forte small { color: inherit; opacity: .75; }
