@@ -71,7 +71,10 @@ def valor(preco, kg):
     """Os centavos de um animal. kg: Decimal ou texto com vírgula ('402,5')."""
     if preco.tipo == CABECA:
         return preco.centavos
-    total = arrobas(kg, preco.rendimento) * preco.centavos if preco.tipo == ARROBA else _kg(kg) * preco.centavos
+    # divide uma vez só, no fim: dividir antes arredonda duas vezes, e o celular (Sale.kt) faz a mesma conta
+    total = _kg(kg) * preco.centavos
+    if preco.tipo == ARROBA:
+        total = total * preco.rendimento / (100 * KG_DA_ARROBA)
     return int(total.quantize(Decimal(1), ROUND_HALF_UP))
 
 
