@@ -257,10 +257,15 @@ TELAS.celular = () => {
   const levar = troca("levar", "Levar arquivo", () => comArquivo("salvar_json", "rebanho para o celular", "", (caminho) => acao("app.levar_para_o_celular", { caminho }, { quieto: true })));
   sincronizar.texto.textContent = "por Bluetooth, sem arquivo";
   trazer.texto.textContent = "feito no campo";
-  cartoes.append(sincronizar, trazer, levar);
+  const backup = troca("levar", "Backup", () => acao("app.abrir_backup"));
+  const quando = h("p.ultima-troca");
+  cartoes.append(sincronizar, trazer, levar, backup);
   return {
-    el: [painel, cartoes],
+    el: [painel, quando, cartoes],
     atualizar(d) {
+      backup.texto.textContent = d.ultimo_backup ? `último em ${d.ultimo_backup}` : "nenhum feito ainda";
+      quando.textContent = d.ultima_troca ? `Última troca com o celular: ${d.ultima_troca}` : "";
+      quando.hidden = d.trocando || !d.ultima_troca;
       levar.texto.textContent = d.animais ? `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}` : `${milhar(d.brincos)} ${d.brincos === 1 ? "brinco" : "brincos"}`;
       cartoes.hidden = d.trocando;
       trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.pontos, d.trocando, d.codigos, d.diferencas], () => [
@@ -728,7 +733,7 @@ TELAS.manejo = () => {
         (d.conjuntos.length > 0 || d.iatfs.length > 0) && h("div.escolhas.listas", d.iatfs.map((i) => h("button" + (i.atrasada ? ".atrasada" : ""), { onclick: () => comecar("iatf", "IATF", i) }, `${i.nome}  ·  D${i.proxima} ${i.quando}`)),
           d.conjuntos.map((c) => h("button", { onclick: () => usarLista(c) }, c.nome))),
         h("div.escolhas" + (d.conjuntos.length || d.iatfs.length ? ".menor" : ""), d.tipos.map(([t, nome]) => h("button", { onclick: () => comecar(t, nome) }, nome)),
-          h("button", { onclick: (e) => abrirMenu(e.currentTarget, outrosTipos((t, nome, pronto) => comecar(t, nome, null, pronto))) }, "Mais manejos…"), h("button.nova", { onclick: () => montarLista() }, "Nova lista…"))]
+          h("button", { onclick: (e) => abrirMenu(e.currentTarget, outrosTipos((t, nome, pronto) => comecar(t, nome, null, pronto))) }, "Mais manejos…"), h("button.nova", { onclick: () => montarLista() }, "Nova lista…"), h("button.nova", { onclick: () => pagina("anteriores") }, "Histórico"))]
         : d.andando && !ocupado && h("div.escolhas.menor.telas", d.telas.map((t) => h("button" + (t.atual ? ".on" : ""), { "aria-pressed": String(t.atual), onclick: () => pagina("usar_tela", { ids: t.ids }) }, t.titulo)),
           h("button.nova", { onclick: () => mudar() }, "Mudar…")));
       cena.extra.querySelector(".telas .on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -748,7 +753,7 @@ TELAS.manejo = () => {
     },
     foco: () => (d?.pede ? respostas.querySelector("input") : texto)?.focus(),
     desfazer: () => pagina("apagar"),
-    menu: () => [["Nova lista…", () => montarLista()], ["Manejos feitos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
+    menu: () => [["Nova lista…", () => montarLista()], ["Histórico de manejos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
   };
 };
 
