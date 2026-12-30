@@ -205,6 +205,40 @@ def relatorio_contagem(banco, contagem_id):
     return _documento(f"Contagem do rebanho nº {contagem_id}: {c['nome']}", subtitulo, corpo)
 
 
+def relatorio_venda(banco, venda_id):
+    """O romaneio de uma venda: um animal por linha, com o peso e o valor, e os totais."""
+    from inventario import preco as P
+    from inventario import venda as V
+    from inventario.interface import textos
+    v, r = V.venda(banco, venda_id), V.resumo(banco, venda_id)
+    preco = P.abrir(v["preco"])
+    dia = f"{v['data'][8:]}/{v['data'][5:7]}/{v['data'][:4]}"
+    subtitulo = " · ".join(p for p in (dia, f"Fazenda {v['fazenda']}", v["comprador"] and f"comprador: {v['comprador']}",
+                                       v["documento"] and f"documento: {v['documento']}", P.descrever(preco),
+                                       "" if v["fim"] else "(em andamento)") if p)
+    cartoes = [("animais", r["animais"], "ok"), ("kg no total", textos.em_kg(r["kg"]), "")]
+    if r["media"]:
+        cartoes.append(("kg de média", textos.em_kg(r["media"]), ""))
+    if r["arrobas"]:
+        cartoes.append(("arrobas", textos.em_kg(r["arrobas"]), ""))
+    if r["valor"] is not None:
+        cartoes.append(("valor total", P.reais(r["valor"]), "ok"))
+    if r["sem_peso"]:
+        cartoes.append(("sem peso", r["sem_peso"], "aviso"))
+    corpo = _cards(cartoes)
+    if v["observacao"]:
+        corpo += f"<h2>Observações</h2><p>{_e(v['observacao'])}</p>"
+    linhas = []
+    for n, i in enumerate(reversed(V.itens(banco, venda_id)), 1):
+        valor = V.valor_do_item(preco, i)
+        linhas.append((n, formatar(i["visual"]) if i["visual"] else "", formatar(i["chip"]) if i["chip"] else "", i["marca_fogo"],
+                       i["categoria"], i["kg"] or "sem peso", "balança" if i["da_balanca"] else "digitado" if i["kg"] else "",
+                       P.reais(valor) if valor is not None else "", _data(i["passou_em"])))
+    corpo += "<h2>Animais</h2>" + _tabela(("Nº", "Brinco numerado", "Chip", "Marca de fogo", "Categoria", "Peso (kg)", "Peso da",
+                                           "Valor", "Hora"), linhas, numericas=(0, 5, 7))
+    return _documento(f"Venda de gado nº {venda_id}", subtitulo, corpo)
+
+
 def salvar(conteudo, pasta, nome):
     """Grava o relatório e devolve o caminho. O nome recebe data e hora para não sobrescrever."""
     os.makedirs(pasta, exist_ok=True)

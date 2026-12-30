@@ -76,6 +76,16 @@ class Plataforma:
         """O animal que está em cima já foi gravado."""
         return self._usado
 
+    def liberar(self):
+        """O animal que está em cima vai ser pesado de novo."""
+        self._usado = False
+        self._anterior = None
+
+    def ocupar(self):
+        """O peso de quem está em cima foi digitado: o que a balança mostra não pode ir para o próximo animal."""
+        if self.agora is not None and self.agora.kg >= self.vazia_kg:
+            self._usado = True
+
     def usar(self):
         """Pega o peso firme para um animal. Devolve None se não há."""
         kg = self.firme

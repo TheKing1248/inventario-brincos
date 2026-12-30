@@ -263,7 +263,7 @@ TELAS.celular = () => {
     atualizar(d) {
       levar.texto.textContent = d.animais ? `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}` : `${milhar(d.brincos)} ${d.brincos === 1 ? "brinco" : "brincos"}`;
       cartoes.hidden = d.trocando;
-      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.pontos, d.trocando, d.codigos, d.diferencas], () => [
+      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.vendas, d.pontos, d.trocando, d.codigos, d.diferencas], () => [
         d.diferencas > 0 && !d.trocando && h("button.on", { onclick: () => acao("app.abrir", { pagina: "diferencas" }) }, "Escolher o que manter"),
         d.codigos.map((codigo) => h("button.on", { onclick: () => pagina("escolher", { codigo }) }, d.codigos.length === 1 ? "É este" : codigo)),
         d.trocando && h("button", { onclick: () => pagina("cancelar") }, "Cancelar"),
@@ -271,6 +271,7 @@ TELAS.celular = () => {
         d.leituras && h("button", { onclick: () => acao("app.abrir", { pagina: "sessoes" }) }, "Ver as sessões"),
         d.contagens && h("button", { onclick: () => acao("app.abrir", { pagina: "contagem" }) }, "Ver as contagens"),
         d.manejos && h("button", { onclick: async () => { await acao("app.abrir", { pagina: "manejo" }); pagina("anteriores"); } }, "Ver os manejos"),
+        d.vendas && h("button", { onclick: async () => { await acao("app.abrir", { pagina: "venda" }); pagina("anteriores"); } }, "Ver as vendas"),
         d.pontos && h("button", { onclick: () => acao("app.abrir", { pagina: "pontos" }) }, "Ver os pontos")]);
       ver.hidden = !ver.childElementCount;
       painel.mostrar(d.resposta);
@@ -774,6 +775,76 @@ TELAS.animais = () => {
     menu: () => [["Fazendas", () => acao("app.abrir", { pagina: "fazendas" })], ["Exportar para planilha…", () => comArquivo("salvar_csv", "Rebanho", "", (caminho) => pagina("exportar", { caminho }))],
       ["Comparar com o Fertili…", () => comArquivo("abrir_csv", "", "", (caminho) => pagina("comparar_com_fertili", { caminho }))],
       ["Exportar perfis e manejos…", () => comArquivo("salvar_zip", "Rebanho e manejos", "", (caminho) => pagina("exportar_pacote", { caminho }))]],
+  };
+};
+
+// ======================= Vender =======================
+/** Preço por arroba, kg ou cabeça; o rendimento só aparece na arroba. */
+function camposDoPreco(d) {
+  let tipo = d.tipo;
+  const preco = campo("Preço (R$)", "preco", d.preco || "", { dica: "combinar depois" }), rendimento = campo("Rendimento (%)", "rendimento", d.rendimento);
+  const qual = trilho(d.tipos, tipo, (t) => { tipo = t; arrumar(); });
+  const arrumar = () => { qual.mudar(d.tipos, tipo); rendimento.hidden = tipo !== "arroba"; preco.classList.toggle("inteira", tipo !== "arroba"); };
+  arrumar();
+  return { el: [h("div.inteira", qual), preco, rendimento], tipo: () => tipo };
+}
+TELAS.venda = () => {
+  const cena = palco(), ultimos = fita(), pe = h("footer.pe"), balanca = h("div.balanca", { role: "status" });
+  const texto = campoDigitar("Digitar brinco", async (t) => { const r = (await pagina("digitar", { texto: t })).valor; if (!r?.achados) return r; escolherAnimal(r.achados, (a) => { texto.value = ""; pagina("escolher_animal", { animal_id: a.animal_id }); }); return false; });
+  const peso = campoDigitar("Digitar o peso (kg)", async (t) => { const r = await pagina("digitar_peso", { texto: t }); return !r.erro && r.valor; });
+  const fim = h("div.fim", { style: "display:flex;gap:10px" });
+  pe.append(texto, peso, balanca, fim);
+  let d, esperava = null;
+  async function finalizar() {
+    const falta = [d.sem_peso && (d.sem_peso === 1 ? "1 animal está sem peso" : `${d.sem_peso} animais estão sem peso`), !d.preco && "a venda está sem preço", !d.comprador && "falta o comprador"].filter(Boolean);
+    const total = [`${d.animais} ${d.animais === 1 ? "animal" : "animais"}`, `${d.kg} kg`, d.valor].filter(Boolean).join(", ");
+    if (await confirmar("Finalizar a venda?", `${total}. ${d.animais === 1 ? "Ele sai" : "Eles saem"} do rebanho como vendido${d.animais === 1 ? "" : "s"}.${falta.length ? ` Atenção: ${falta.join(", ")}.` : ""}`, "Finalizar")) pagina("finalizar");
+  }
+  function nova() {
+    abrirLocal("Nova venda", (fechar) => {
+      const preco = camposDoPreco(d), fazendas = d.fazendas.map((f) => [String(f.id), f.nome]);
+      const atual = d.fazendas.some((f) => f.id === d.fazenda_id) ? d.fazenda_id : d.fazendas[0]?.id;
+      return formulario([h("div.forma", campo("Comprador", "comprador", "", { sugestoes: d.compradores }), campo("Fazenda de onde sai", "fazenda_id", String(atual ?? ""), { opcoes: fazendas }), preco.el,
+        campo("Data", "data", d.hoje), campo("GTA ou nota (opcional)", "documento", ""), campo("Observação (opcional)", "observacao", "", { classe: ".inteira" }))], "Começar", async (v) => {
+        const r = await pagina("iniciar", { ...v, tipo: preco.tipo(), fazenda_id: Number(v.fazenda_id) || null }, quieto);
+        if (!r.erro) fechar();
+        return r;
+      });
+    });
+  }
+  function mostrarBalanca(b) {
+    const ligada = b?.estado === "conectado";
+    trocar(balanca, [b, d.andando], () => !d.andando || !b ? [] : ligada
+      ? [h("b", b.kg ? `${b.kg} kg` : "0 kg"), h("small", b.vazia ? "vazia" : b.usado ? "já gravado, pode sair" : b.estavel ? "firme" : "balançando")]
+      : [h("b.sem", "Sem balança"), h("small", b.estado === "erro" ? b.texto : "ligue o cabo USB ou digite o peso")]);
+    balanca.className = "balanca" + (ligada && b.estavel && !b.usado && !b.vazia ? " firme" : "");
+  }
+  return {
+    el: [cena, ultimos, pe],
+    atualizar(dados, estado) {
+      d = dados;
+      const escolhendo = !d.andando && !d.pode_relatorio;
+      trocar(cena.extra, [escolhendo, d.fazendas, d.valor, d.kg, d.media, d.arrobas, d.preco, d.comprador], () => escolhendo
+        ? (d.fazendas.length ? null : h("p", "Cadastre a fazenda primeiro.", " ", h("button.botao", { onclick: novaFazenda }, "Nova fazenda")))
+        : d.andando ? h("button.combinado", { title: "Mudar comprador, preço e documento", onclick: () => pagina("ver_combinado") },
+          [["Comprador", d.comprador || "sem comprador"], ["Peso total", `${d.kg} kg`], d.media && ["Média", `${d.media} kg`], d.arrobas && ["Arrobas", d.arrobas], ["Preço", d.preco || "a combinar"], d.valor && ["Total", d.valor]].filter(Boolean).map(([r, v]) => h("span", h("small", r), v))) : null);
+      cena.mostrar(estado.painel, d.andando ? [d.animais, d.animais === 1 ? "animal" : "animais"] : null, { maximo: 220 });
+      texto.hidden = !d.andando;
+      peso.hidden = !d.andando || !d.esperando;
+      mostrarBalanca(estado.balanca);
+      balanca.hidden = !d.andando;
+      ultimos.mostrar(d.ultimos || [], (p) => [["Pesar de novo", () => pagina("pesar_de_novo", { item_id: p.id })], ["Abrir a ficha", () => pagina("ficha", { animal_id: p.animal_id })], ["Tirar da venda", () => pagina("apagar", { item_id: p.id }), { perigo: true }]],
+        [d.andando && ["Ver todos", "lista", () => pagina("ver_animais")], d.pode_apagar && ["Apagar última", "volta", () => pagina("apagar")]]);
+      trocar(fim, [d.andando, d.pode_relatorio, d.andando && !d.animais, d.fazendas?.length], () => d.andando ? h("button.botao.forte", { disabled: !d.animais, onclick: finalizar }, "Finalizar")
+        : d.pode_relatorio ? [h("button.botao", { onclick: () => pagina("relatorio") }, "Ver romaneio"), h("button.botao.forte", { onclick: () => acao("app.abrir", { pagina: "venda" }) }, "Nova venda")]
+          : [h("button.botao", { onclick: () => pagina("anteriores") }, "Vendas feitas"), h("button.botao.forte", { disabled: !d.fazendas.length, onclick: nova }, "Começar venda")]);
+      if (d.esperando !== esperava) { esperava = d.esperando; if (!janelaAberta()) this.foco(); }
+    },
+    // sem balança, quem lê o brinco já digita o peso; com ela, o campo do peso só recebe o foco com um clique
+    foco: () => { if (!peso.hidden && estado?.balanca?.estado !== "conectado") peso.focus(); else if (!texto.hidden) texto.focus(); },
+    desfazer: () => pagina("apagar"),
+    menu: () => [d.andando && ["Comprador e preço…", () => pagina("ver_combinado")], d.andando && ["Ver romaneio até agora", () => pagina("relatorio")], ["Vendas feitas", () => pagina("anteriores")],
+      d.andando && ["Cancelar esta venda…", async () => { if (await confirmar("Cancelar esta venda?", "Os pesos dela são apagados. Os animais continuam no rebanho.", "Cancelar a venda", true)) pagina("cancelar"); }, { perigo: true }]],
   };
 };
 

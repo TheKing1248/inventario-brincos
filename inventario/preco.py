@@ -92,6 +92,12 @@ def descrever(preco):
     return f"{reais(preco.centavos)} {NOMES[preco.tipo]}{fim}"
 
 
+def curto(preco):
+    """'R$ 320,00 a arroba (50%)', para a tela."""
+    fim = {ARROBA: "a arroba", KG: "o kg", CABECA: "por cabeça"}[preco.tipo]
+    return f"{reais(preco.centavos)} {fim}" + (f" ({_curto(preco.rendimento).replace('.', ',')}%)" if preco.tipo == ARROBA else "")
+
+
 def _kg(kg):
     return kg if isinstance(kg, Decimal) else Decimal(str(kg).replace(",", "."))
 

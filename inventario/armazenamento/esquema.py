@@ -22,6 +22,9 @@ Módulo Rebanho (regras em inventario/rebanho.py):
     conjuntos       as listas guardadas, para começar um trabalho com elas
     manejos_apagados  as chaves dos que foram apagados aqui, para o celular não os trazer de volta
 
+    vendas          cada venda de gado: comprador, preço, data (regras em inventario/venda.py)
+    venda_animais   os animais de cada venda, com o peso de cada um
+
 Troca com o celular:
     divergencias        o que o celular e este banco dizem diferente, e o que foi escolhido (ver divergencias.py)
     edicoes_recebidas   as edições do celular que já chegaram, para ele parar de mandar
@@ -196,6 +199,30 @@ CREATE TABLE IF NOT EXISTS manejos_apagados (
     chave TEXT PRIMARY KEY                    -- não volta quando o celular sincronizar de novo
 );
 CREATE INDEX IF NOT EXISTS ix_manejo_animais ON manejo_animais(animal_id);
+CREATE TABLE IF NOT EXISTS vendas (
+    id           INTEGER PRIMARY KEY,
+    chave        TEXT NOT NULL UNIQUE,        -- a mesma no computador e no celular
+    fazenda_id   INTEGER REFERENCES fazendas(id),
+    comprador    TEXT NOT NULL DEFAULT '',
+    documento    TEXT NOT NULL DEFAULT '',    -- GTA, nota: o que foi escrito
+    preco        TEXT NOT NULL DEFAULT '',    -- arroba:32000:50, kg:1050, cabeca:350000: ver inventario/preco.py
+    data         TEXT NOT NULL,               -- AAAA-MM-DD
+    observacao   TEXT NOT NULL DEFAULT '',
+    inicio       TEXT NOT NULL,
+    fim          TEXT                         -- vazio = venda em andamento
+);
+CREATE TABLE IF NOT EXISTS venda_animais (
+    id           INTEGER PRIMARY KEY,
+    venda_id     INTEGER NOT NULL REFERENCES vendas(id),
+    animal_id    INTEGER NOT NULL REFERENCES animais(id),
+    tag          TEXT NOT NULL DEFAULT '',    -- o brinco lido; vazio = animal digitado
+    kg           TEXT NOT NULL DEFAULT '',    -- 402,5; vazio = ainda sem peso
+    da_balanca   INTEGER NOT NULL DEFAULT 0,  -- 0 = peso digitado
+    passou_em    TEXT NOT NULL,
+    perfil_novo  TEXT NOT NULL DEFAULT '',    -- de onde veio o brinco do perfil criado na leitura: novo ou estoque
+    UNIQUE (venda_id, animal_id)
+);
+CREATE INDEX IF NOT EXISTS ix_venda_animais ON venda_animais(animal_id);
 CREATE TABLE IF NOT EXISTS divergencias (
     id             INTEGER PRIMARY KEY,
     tipo           TEXT NOT NULL,             -- brinco ou animal
@@ -256,7 +283,7 @@ MIGRACOES = [
                                                   "registro", "sisbov")),
 ]
 
-VERSAO_DO_ESQUEMA = 5       # aumente ao mudar tabelas ou colunas
+VERSAO_DO_ESQUEMA = 6       # aumente ao mudar tabelas ou colunas
 MAIS_NOVO = "este banco foi gravado por uma versão mais nova do programa. Atualize o programa para usá-lo"
 
 

@@ -35,7 +35,7 @@ class Celular(Pagina):
         self.codigos = []               # celulares achados, à espera da escolha
         self._recebido = None           # nesta troca: o resultado do que já foi gravado aqui
         self.arquivo = None             # o último arquivo gravado para o celular
-        self.leituras = self.contagens = self.manejos = self.pontos = False      # o que acabou de chegar, para oferecer "Ver"
+        self.leituras = self.contagens = self.manejos = self.pontos = self.vendas = False      # o que acabou de chegar, para oferecer "Ver"
         self._responder(textos.ESPERA, "", "Celular")
         self._lembrar()
 
@@ -70,7 +70,7 @@ class Celular(Pagina):
 
     def dados(self):
         return {"resposta": self.resposta, "trocando": self.trocando, "codigos": self.codigos, "arquivo": bool(self.arquivo), "leituras": self.leituras,
-                "contagens": self.contagens, "manejos": self.manejos, "pontos": self.pontos, "diferencas": len(divergencias.pendentes(self.db)), "animais": R.contar(self.db)[1], "brincos": self.db.contagens()[0]}
+                "contagens": self.contagens, "manejos": self.manejos, "pontos": self.pontos, "vendas": self.vendas, "diferencas": len(divergencias.pendentes(self.db)), "animais": R.contar(self.db)[1], "brincos": self.db.contagens()[0]}
 
     # ======================= por arquivo =======================
     def levar(self, caminho):
@@ -108,12 +108,15 @@ class Celular(Pagina):
         return "Corrompido" if texto == celular.CORROMPIDO else "Arquivo recusado"
 
     def _mostrar_resultado(self, r, frase, fim=""):
-        self.leituras, self.contagens, self.manejos, self.pontos = (r[t] > 0 for t in ("sessoes", "contagens", "manejos", "pontos"))
+        self.leituras, self.contagens, self.manejos, self.pontos, self.vendas = (
+            r[t] > 0 for t in ("sessoes", "contagens", "manejos", "pontos", "vendas"))
         partes = [textos.plural(r["brincos"], "brinco", "brincos")] if r["brincos"] else []
         if r["contagens"]:
             partes.append(textos.plural(r["contagens"], "contagem", "contagens"))
         if r["manejos"]:
             partes.append(textos.plural(r["manejos"], "manejo", "manejos"))
+        if r["vendas"]:
+            partes.append(textos.plural(r["vendas"], "venda", "vendas"))
         if r["pontos"]:
             partes.append(textos.plural(r["pontos"], "ponto", "pontos"))
         if r["perfis"]:

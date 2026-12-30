@@ -770,7 +770,8 @@ def desfazer(banco, item_id):
         banco.con.execute("DELETE FROM eventos_animal WHERE id=?", (i["evento_id"],))
         # só os dois eventos da criação: o perfil não foi completado nem usado em outro lugar
         eventos = [r[0] for r in banco.con.execute("SELECT tipo FROM eventos_animal WHERE animal_id=?", (i["animal_id"],))]
-        faltou = banco.con.execute("SELECT 1 FROM contagem_itens WHERE animal_id=?", (i["animal_id"],)).fetchone()
+        faltou = banco.con.execute("SELECT 1 FROM contagem_itens WHERE animal_id=? UNION SELECT 1 FROM venda_animais WHERE animal_id=?",
+                                   (i["animal_id"], i["animal_id"])).fetchone()
         some = bool(i["perfil_novo"]) and not faltou and sorted(eventos) == sorted((R.ENTRADA, R.IDENTIFICACAO))
         if some:
             R.desfazer_identificacao(banco, {"animal_id": i["animal_id"], "brincos": [(i["tag"], i["perfil_novo"])]})

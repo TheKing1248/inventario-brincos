@@ -841,3 +841,25 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Falta conferir:** o bastão real no Windows e no Linux, por Bluetooth e pelo cabo. No Mac do Athos, abrir esta versão e usar o cabo.
 
 **Junção em 29/12/2026:** esta parte tinha ficado num ramo separado. Entrou na página principal do repositório junto com as seções 34 a 52, que também esperavam. O programa instalado no Mac do Athos (`1617c07`) ainda não a tem. As funções novas desde então passaram a ser testadas nos três sistemas.
+
+## 55. Venda de gado com a balança S3 (30/12/2026)
+
+**Pedido:** uma opção para vender gado, ligada à balança Datamars S3, no celular e no computador.
+
+**O que foi feito no computador:**
+- página **Vender**, com comprador, preço por arroba, kg ou cabeça, totais, romaneio, planilha, reabrir e cancelar;
+- leitura da S3 pelo cabo USB, só enquanto a página está aberta;
+- uma trava para o peso de um animal nunca entrar no seguinte;
+- recebimento das vendas feitas no celular;
+- banco no esquema 6, com duas tabelas novas. O formato da troca continua o 7, com um campo opcional.
+
+**Decisões**
+- o animal entra na venda pela leitura do brinco, e o peso vem depois. O contrário perderia animal quando a balança falhasse;
+- a baixa só acontece ao finalizar, em todos ou em nenhum;
+- o preço vale para a venda inteira. Dois preços são duas vendas.
+
+**Fontes:** o componente ACBrBAL, de código aberto, para o cabo. Os manuais do fabricante estão num fórum que não os liberou, e nada foi baixado.
+
+**Como foi conferido:** 420 testes, em Linux, e as telas em Chromium, com balança e bastão simulados.
+
+**Falta conferir:** tudo com a balança de verdade, no Mac. Guia: [VENDA.md](VENDA.md).
