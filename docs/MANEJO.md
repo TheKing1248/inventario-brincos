@@ -72,7 +72,7 @@ Quem já passou não muda quando a lista muda. Ler de novo o mesmo animal també
 - **Manejo com pergunta** (pesagem, diagnóstico, parto e outros)**:** o animal só é gravado depois da resposta. Ler outro antes disso deixa o anterior sem gravar, e a tela avisa. **Pular** desiste do animal que está na tela.
 - **Data anterior:** mude a data para lançar o que já foi feito. Data futura é recusada.
 - **Engano:** `Cmd+Z` tira o último animal. Para tirar outro, clique nele.
-- **Continuar depois:** **••• → Manejos feitos**, clique no manejo e em **Continuar este manejo**. Se o programa fechar no meio, ele continua de onde parou.
+- **Continuar depois:** **Histórico** (na tela de escolher o manejo, ou em **••• → Histórico de manejos**), clique no manejo e em **Continuar este manejo**. Se o programa fechar no meio, ele continua de onde parou.
 
 ## 2. IATF
 

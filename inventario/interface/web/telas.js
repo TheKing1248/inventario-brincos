@@ -75,10 +75,12 @@ const TELAS = {};
 
 // ======================= Início =======================
 TELAS.inicio = () => {
-  const modos = h("div.modos");
+  const modos = h("div.modos"), avisos = h("div.avisos-do-inicio");
   return {
-    el: [modos],
+    el: [avisos, modos],
     atualizar(d) {
+      avisos.hidden = !d.avisos.length;        // só aparece quando há o que fazer
+      trocar(avisos, d.avisos, () => d.avisos.map((a) => h("button", { onclick: () => acao(a.acao, a.dados) }, icone("atencao", 20, 2.4), a.texto)));
       trocar(modos, d.modos, () => d.modos.map((m) => h(`button.${m.modo}`, { onclick: () => acao("app.escolher_modo", { modo: m.modo }) }, h("b", m.nome), h("p", m.texto), h("small", m.total), m.aberto && h("em", m.aberto))));
     },
     foco: () => {},
@@ -255,10 +257,15 @@ TELAS.celular = () => {
   const levar = troca("levar", "Levar arquivo", () => comArquivo("salvar_json", "rebanho para o celular", "", (caminho) => acao("app.levar_para_o_celular", { caminho }, { quieto: true })));
   sincronizar.texto.textContent = "por Bluetooth, sem arquivo";
   trazer.texto.textContent = "feito no campo";
-  cartoes.append(sincronizar, trazer, levar);
+  const backup = troca("levar", "Backup", () => acao("app.abrir_backup"));
+  const quando = h("p.ultima-troca");
+  cartoes.append(sincronizar, trazer, levar, backup);
   return {
-    el: [painel, cartoes],
+    el: [painel, quando, cartoes],
     atualizar(d) {
+      backup.texto.textContent = d.ultimo_backup ? `último em ${d.ultimo_backup}` : "nenhum feito ainda";
+      quando.textContent = d.ultima_troca ? `Última troca com o celular: ${d.ultima_troca}` : "";
+      quando.hidden = d.trocando || !d.ultima_troca;
       levar.texto.textContent = d.animais ? `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}` : `${milhar(d.brincos)} ${d.brincos === 1 ? "brinco" : "brincos"}`;
       cartoes.hidden = d.trocando;
       trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.pontos, d.trocando, d.codigos, d.diferencas], () => [
@@ -359,6 +366,10 @@ TELAS.identificar = () => {
       cena.mostrar(estado.painel, d.gravados ? [d.gravados, d.gravados === 1 ? "animal" : "animais"] : null, { maximo: 190 });
       if (chipN !== d.chip_n) {
         chipN = d.chip_n;
+        if (chip.value && d.chip && chip.value !== d.chip && (numero.value || marca.value)) {     // outro animal: o número do anterior não vai para este
+          numero.value = marca.value = "";
+          avisar("O anterior não foi gravado.", "erro");
+        }
         chip.value = d.chip;
         if (d.chip && !primeira && !janelaAberta()) numero.focus();
       }
@@ -381,12 +392,12 @@ TELAS.identificar = () => {
 /** Escolha da fazenda em botões grandes. */
 const fazendasGrandes = (fazendas, atual, aoEscolher, aoCriar) => h("div.escolhas", fazendas.map((f) => h("button" + (f.id === atual ? ".on" : ""), { onclick: () => aoEscolher(f) }, f.nome)),
   !fazendas.length && h("button", { onclick: aoCriar }, "Cadastrar a primeira fazenda"));
-const novaFazenda = async () => { await acao("app.abrir", { pagina: "fazendas" }); pagina("nova"); };
+const novaFazenda = () => acao("app.nova_fazenda");
 
 // ======================= Transferir =======================
 TELAS.transferir = () => {
   const cena = palco(), ultimos = fita(), pe = h("footer.pe");
-  const texto = campoDigitar("Brinco, chip ou marca", async (t) => (await pagina("digitar", { texto: t })).valor), destino = h("button.botao.forte.fim", { onclick: () => mudar() });
+  const texto = campoDigitar("Brinco, chip ou marca", async (t) => { const r = (await pagina("digitar", { texto: t })).valor; if (!r?.achados) return r; escolherAnimal(r.achados, (a) => { texto.value = ""; pagina("escolher_animal", { animal_id: a.animal_id }); }); return false; }), destino = h("button.botao.forte.fim", { onclick: () => mudar() });
   pe.append(texto, destino);
   let d;
   function mudar() {
@@ -395,7 +406,8 @@ TELAS.transferir = () => {
         h("div.forma", campo("Fazenda", "fazenda_id", d.destino_id, { opcoes: d.fazendas.map((f) => [f.id, f.nome]), classe: ".inteira" }), campo("Pasto (opcional)", "pasto", d.pasto, { sugestoes: d.pastos, classe: ".inteira" })),
         h("div.botoes", h("button.botao.forte.fim", { type: "submit" }, "Pronto")));
       return forma;
-    }, "estreito");
+    }, "estreito", () => pagina("mudando_destino", { aberta: false }));
+    pagina("mudando_destino", { aberta: true });
   }
   return {
     el: [cena, ultimos, pe],
@@ -417,7 +429,7 @@ TELAS.transferir = () => {
 // ======================= Contagem =======================
 TELAS.contagem = () => {
   const cena = palco(), ultimos = fita(), pe = h("footer.pe");
-  const texto = campoDigitar("Digitar", async (t) => (await pagina("digitar", { texto: t })).valor), listas = h("div", { style: "display:flex;gap:10px" }), fim = h("div.fim", { style: "display:flex;gap:10px" });
+  const texto = campoDigitar("Digitar", async (t) => { const r = (await pagina("digitar", { texto: t })).valor; if (!r?.achados) return r; escolherAnimal(r.achados, (a) => { texto.value = ""; pagina("escolher_animal", { animal_id: a.animal_id }); }); return false; }), listas = h("div", { style: "display:flex;gap:10px" }), fim = h("div.fim", { style: "display:flex;gap:10px" });
   const trocarBrinco = h("button.botao", { onclick: () => pagina("trocar_brinco") }, "Trocar brinco");
   pe.append(texto, listas, trocarBrinco, fim);
   let d, escolha = { fazenda_id: null, lote: "" }, detalhes = false;
@@ -531,8 +543,8 @@ TELAS.manejo = () => {
 
   // ---------- os formulários ----------
   /** Um formulário numa janela: enviar(valores) devolve a resposta da ação; sem erro, ela fecha. */
-  function formaLocal(titulo, montar, rotulo, enviar, ligacoes = () => [], classe) {
-    abrirLocal(titulo, (fechar) => {
+  function formaLocal(titulo, montar, rotulo, enviar, ligacoes = () => [], classe, aoFechar) {
+    return abrirLocal(titulo, (fechar) => {
       const erro = h("div.erro", { hidden: true, role: "alert" });
       const forma = h("form", { onsubmit: async (e) => {
         e.preventDefault();
@@ -542,7 +554,7 @@ TELAS.manejo = () => {
         erro.textContent = r.erro;
       } }, montar(), erro, h("div.botoes", { style: "column-gap:22px" }, ligacoes(fechar), h("button.botao.forte.fim", { type: "submit" }, rotulo)));
       return forma;
-    }, classe);
+    }, classe, aoFechar);
   }
   /** Quando e onde: só ao começar. */
   function quandoOnde(tipo, comData = true) {
@@ -683,15 +695,22 @@ TELAS.manejo = () => {
       return r;
     }, undefined, "estreito");
   }
+  /** A troca com chip fica à espera do bastão desde que a janela abre: quem lê o brinco novo sem clicar em nada troca certo. */
+  let troca = null;
   function trocarBrinco() {
     const seguir = (a) => {
-      let motivo = d.motivos_da_troca[0], chip = true;
+      let motivo = d.motivos_da_troca[0], chip = true, pronto = false;
       const cor = corDoBrinco(), numero = campo("Número do brinco novo", "numero", ""), botao = () => forma.closest(".cartao").querySelector(".botao.forte");
-      const porque = trilho([], null, (v) => { motivo = v; arrumar(); }), qual = trilho([], null, (v) => { chip = v; arrumar(); }), forma = h("div.forma", { style: "margin-top:14px" }, cor, numero);
-      const arrumar = () => { porque.mudar(d.motivos_da_troca.map((m) => [m, m]), motivo); qual.mudar([[true, "Com chip"], [false, "Só número"]], chip); forma.hidden = chip; if (forma.isConnected) botao().textContent = chip ? "Ler o brinco novo" : "Trocar"; };
+      const esperar = () => pagina("trocar_brinco", { animal_id: a.animal_id, motivo }, quieto);
+      const porque = trilho([], null, (v) => { motivo = v; arrumar(); if (chip) esperar(); }), qual = trilho([], null, (v) => { chip = v; arrumar(); chip ? esperar() : pagina("pular"); });
+      const leia = h("p", { style: "font-size:18.5px;margin:14px 0 0" }, "Passe o bastão no brinco novo."), forma = h("div.forma", { style: "margin-top:14px" }, cor, numero);
+      const arrumar = () => { porque.mudar(d.motivos_da_troca.map((m) => [m, m]), motivo); qual.mudar([[true, "Com chip"], [false, "Só número"]], chip); forma.hidden = chip; leia.hidden = !chip; if (forma.isConnected) botao().textContent = chip ? "Pronto" : "Trocar"; };
       arrumar();
-      formaLocal("Trocar brinco", () => [h("p", { style: "font-size:18.5px;margin:0" }, h("b", a.texto)), h("h3", "O antigo"), porque, h("h3", "O novo"), qual, forma], "Ler o brinco novo",
-        (v) => pagina("trocar_brinco", { animal_id: a.animal_id, motivo, ...(chip ? {} : { numero: v.numero || "?", cor: v.cor }) }, quieto), undefined, "estreito");
+      const janela = formaLocal("Trocar brinco", () => [h("p", { style: "font-size:18.5px;margin:0" }, h("b", a.texto)), h("h3", "O antigo"), porque, h("h3", "O novo"), qual, leia, forma], "Pronto",
+        async (v) => { const r = chip ? { erro: null } : await pagina("trocar_brinco", { animal_id: a.animal_id, motivo, numero: v.numero || "?", cor: v.cor }, quieto); pronto = r.erro == null; return r; },
+        undefined, "estreito", () => { const lida = troca?.lida; troca = null; if (!pronto && !lida && chip) pagina("pular"); });      // fechou no X: a troca não fica armada
+      troca = { janela, armada: false, lida: false };
+      esperar();
     };
     const numero = campo("Marca de fogo, brinco ou chip antigo", "texto", ""), atual = d.atual;
     formaLocal("Trocar brinco de qual animal?", () => [numero, atual && h("button.opcao", { type: "button", onclick: (e) => { e.target.closest(".cartao").querySelector(".x").click(); seguir({ animal_id: atual.animal_id, texto: `${atual.prefixo} ${atual.numero}` }); } }, `${atual.prefixo} ${atual.numero}`, h("small", "o da tela"))], "Continuar", async (v, fechar) => {
@@ -707,12 +726,14 @@ TELAS.manejo = () => {
     el: [cena, ultimos, pe],
     atualizar(dados, estado) {
       d = dados;
+      if (troca && d.trocando) troca.armada = true;
+      else if (troca?.armada) { troca.lida = true; troca.janela.fechar(); }      // o brinco novo foi lido com a janela aberta
       const escolhendo = !d.andando && !d.finalizado, ocupado = !!d.pede || d.trocando;
       trocar(cena.extra, escolhendo ? ["escolha", d.tipos, d.iatfs, d.fazendas, d.conjuntos] : ["lista", d.telas, ocupado], () => escolhendo ? [
-        (d.conjuntos.length > 0 || d.iatfs.length > 0) && h("div.escolhas.listas", d.iatfs.map((i) => h("button", { onclick: () => comecar("iatf", "IATF", i) }, `${i.nome}  ·  D${i.proxima} ${i.quando === "hoje" ? "é hoje" : `em ${i.quando}`}`)),
+        (d.conjuntos.length > 0 || d.iatfs.length > 0) && h("div.escolhas.listas", d.iatfs.map((i) => h("button" + (i.atrasada ? ".atrasada" : ""), { onclick: () => comecar("iatf", "IATF", i) }, `${i.nome}  ·  D${i.proxima} ${i.quando}`)),
           d.conjuntos.map((c) => h("button", { onclick: () => usarLista(c) }, c.nome))),
         h("div.escolhas" + (d.conjuntos.length || d.iatfs.length ? ".menor" : ""), d.tipos.map(([t, nome]) => h("button", { onclick: () => comecar(t, nome) }, nome)),
-          h("button", { onclick: (e) => abrirMenu(e.currentTarget, outrosTipos((t, nome, pronto) => comecar(t, nome, null, pronto))) }, "Mais manejos…"), h("button.nova", { onclick: () => montarLista() }, "Nova lista…"))]
+          h("button", { onclick: (e) => abrirMenu(e.currentTarget, outrosTipos((t, nome, pronto) => comecar(t, nome, null, pronto))) }, "Mais manejos…"), h("button.nova", { onclick: () => montarLista() }, "Nova lista…"), h("button.nova", { onclick: () => pagina("anteriores") }, "Histórico"))]
         : d.andando && !ocupado && h("div.escolhas.menor.telas", d.telas.map((t) => h("button" + (t.atual ? ".on" : ""), { "aria-pressed": String(t.atual), onclick: () => pagina("usar_tela", { ids: t.ids }) }, t.titulo)),
           h("button.nova", { onclick: () => mudar() }, "Mudar…")));
       cena.extra.querySelector(".telas .on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -721,7 +742,7 @@ TELAS.manejo = () => {
       texto.hidden = !d.andando || !!d.pede;
       trocar_.hidden = !d.andando || ocupado;
       respostas.hidden = !d.pede;
-      trocar(respostas, d.pede && [d.pede, estado.painel.n], () => d.pede ? perguntar(d.pede) : []);       // outro animal, campos vazios
+      trocar(respostas, d.pede, () => d.pede ? perguntar(d.pede) : []);       // outro animal, campos vazios; o mesmo, relido, fica com o que foi digitado
       if (d.pede && !janelaAberta() && !respostas.contains(document.activeElement)) respostas.querySelector("input")?.focus();
       ultimos.hidden = !d.andando;
       ultimos.mostrar(d.ultimos || [], (p) => [["Mudar só este…", () => mudar(p.animal_id)], ["Abrir o perfil", () => pagina("ficha", { animal_id: p.animal_id })], ["Tirar deste trabalho", () => pagina("apagar", { animal_id: p.animal_id }), { perigo: true }]],
@@ -732,7 +753,7 @@ TELAS.manejo = () => {
     },
     foco: () => (d?.pede ? respostas.querySelector("input") : texto)?.focus(),
     desfazer: () => pagina("apagar"),
-    menu: () => [["Nova lista…", () => montarLista()], ["Manejos feitos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
+    menu: () => [["Nova lista…", () => montarLista()], ["Histórico de manejos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
   };
 };
 
@@ -741,7 +762,7 @@ TELAS.animais = () => {
   let d;
   const busca = caixaDeBusca((texto) => pagina("buscar", { texto, fazenda_id: d.fazenda_id }));
   const fazenda = h("select", { "aria-label": "Fazenda", onchange: () => pagina("buscar", { texto: busca.entrada.value, fazenda_id: Number(fazenda.value) || null }) });
-  const tabela = criarTabela({ aoAbrir: (id) => pagina("ficha", { animal_id: id }), acoes: (ids) => [["Completar perfil…", () => pagina("completar", { ids })], ["Transferir…", () => pagina("transferir", { ids }), ".forte"]],
+  const tabela = criarTabela({ aoAbrir: (id) => pagina("ficha", { animal_id: id }), acoes: (ids) => [["Dar baixa…", () => pagina("dar_baixa", { ids })], ["Completar perfil…", () => pagina("completar", { ids })], ["Transferir…", () => pagina("transferir", { ids }), ".forte"]],
     vazio: () => d.busca || d.fazenda_id ? "Nenhum animal com essa busca." : [h("b", "Nenhum animal ainda"), "Comece por Identificar."] });
   const el = lista(tabela, [busca, fazenda]);
   return {

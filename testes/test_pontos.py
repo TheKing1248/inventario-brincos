@@ -143,7 +143,8 @@ class TestPontos(ComPrograma):
     def test_bastao_na_tela_dos_pontos_so_consulta(self):
         self.pedir("app.abrir", pagina="pontos")
         self.bastao("901025000000001")
-        self.assertEqual((self.tela()["pagina"], self.db.contagens()[1]), ("brincos", 0))
+        self.assertEqual((self.tela()["pagina"], self.db.contagens()[1]), ("pontos", 0), "fica na tela em que estava")
+        self.assertIn("Nada foi gravado", self.app.aviso["texto"])
 
     # ------------------------- exportar -------------------------
     def test_exportar(self):

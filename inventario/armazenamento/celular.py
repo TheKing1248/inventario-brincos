@@ -342,6 +342,9 @@ def _fazenda(banco, nome_dele, c, o_que="A contagem"):
         return linha["id"], linha["nome"]
     if c.get("fazenda_nova") and nome:
         return R.salvar_fazenda(banco, nome), nome
+    numero = c.get("fazenda_numero")            # o nome mudou aqui depois do trabalho no campo: vale o número dela
+    if isinstance(numero, int) and numero > 0 and (linha := R.fazenda(banco, numero)) is not None:
+        return linha["id"], linha["nome"]
     raise ErroCelular(f"{o_que} “{nome_dele}” é da fazenda “{nome}”, que não está cadastrada neste computador. "
                       "Nada foi importado.")
 
@@ -385,11 +388,12 @@ def _achar_animal(banco, chip, visual, marca_fogo, numero, trocas=None, quando="
             return linha["animal_id"]
     if not marca_fogo:
         return None
-    ids = [r["id"] for r in banco.con.execute(
-        "SELECT id FROM animais WHERE normalizar(marca_fogo)=normalizar(?)", (marca_fogo,))]
-    if len(ids) == 1:
-        return ids[0]
-    return numero if numero in ids else None      # marca repetida: só o número interno desempata
+    ids = {r["id"]: r["situacao"] for r in banco.con.execute(
+        "SELECT id, situacao FROM animais WHERE normalizar(marca_fogo)=normalizar(?)", (marca_fogo,))}
+    if numero in ids:
+        return numero
+    vivos = [i for i, situacao in ids.items() if situacao == "rebanho"]     # a marca de um vendido pode ser usada de novo
+    return vivos[0] if len(vivos) == 1 else None
 
 
 def _importar_pontos(banco, pontos, total):

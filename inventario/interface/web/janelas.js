@@ -177,6 +177,13 @@ JANELAS.transferir = (d, j) => ({ classe: "estreito", el: [h("h2", `Transferir $
   campo("Para a fazenda", "fazenda_id", "", { opcoes: [["", "Escolha"], ...d.fazendas.map((f) => [f.id, f.nome])], classe: ".inteira" }), campo("Pasto (opcional)", "pasto", "", { sugestoes: d.pastos, classe: ".inteira" })),
 "Transferir", (v) => j("confirmar", { fazenda_id: Number(v.fazenda_id) || null, pasto: v.pasto }, quieto))] });
 
+JANELAS.baixa = (d, j) => {
+  let situacao = d.baixas[0][0];
+  const qual = trilho(d.baixas, situacao, (s) => { situacao = s; qual.mudar(d.baixas, s); });
+  return { classe: "estreito", el: [h("h2", `Dar baixa em ${d.total} ${d.total === 1 ? "animal" : "animais"}`), formulario([h("p", "Saem do rebanho e das contagens. O histórico continua."), h("div", { style: "margin:16px 0" }, qual),
+    h("div.forma", campo("Data", "data", d.hoje), campo("Motivo (opcional)", "motivo", "", { dica: "comprador, causa" }))], "Dar baixa", (v) => j("confirmar", { situacao, ...v }, quieto))] };
+};
+
 JANELAS.animal = (d, j) => {
   const titulo = h("h2"), direita = h("div"), s = d.sugestoes, c = d.campos;
   let aba = "tempo";
@@ -231,7 +238,7 @@ JANELAS.completar = (d, j) => ({ classe: "estreito", el: [h("h2", d.total === 1 
 
 JANELAS.manejos = (d, j) => {
   const tabela = criarTabela({ aoAbrir: (id, l, linha) => abrirMenu(linha, [["Ver os animais", () => j("ver", { manejo_id: id })], !d.nao_continuam.includes(id) && ["Continuar este manejo", () => j("continuar", { manejo_id: id })]].filter(Boolean)), vazio: () => "Nenhum manejo ainda." });
-  return { classe: "largo", el: [h("h2", "Manejos feitos"), h("div.miolo.cheio", tabela)], atualizar(novo) { d = novo; tabela.atualizar(d.tabela); } };
+  return { classe: "largo", el: [h("h2", "Histórico de manejos"), h("div.miolo.cheio", tabela)], atualizar(novo) { d = novo; tabela.atualizar(d.tabela); } };
 };
 
 JANELAS.animais_do_manejo = (d, j) => {

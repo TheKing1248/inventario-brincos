@@ -483,6 +483,31 @@ class TransferirAnimais(Janela):
         self.app.avisar(textos.plural(feitas, "animal transferido", "animais transferidos"))
 
 
+class BaixaDeAnimais(Janela):
+    """Os animais selecionados na lista saem do rebanho de uma vez: um embarque vendido, por exemplo."""
+    tipo = "baixa"
+
+    def __init__(self, app, ids):
+        super().__init__(app)
+        self.ids = [i for i in ids if R.animal(self.db, i)["situacao"] == "rebanho"]
+
+    def dados(self):
+        return {"total": len(self.ids), "baixas": [(s, R.NOMES_DA_BAIXA[s]) for s in R.SITUACOES[1:]],
+                "hoje": f"{datetime.now():%d/%m/%Y}"}
+
+    @acao
+    def confirmar(self, situacao, data="", motivo=""):
+        if situacao == "rebanho" or situacao not in R.SITUACOES:
+            raise Recado("Escolha o que aconteceu com os animais.")
+        dia = M.ler_data(data)
+        with self.db.transacao():               # ou saem todos, ou nenhum
+            for i in self.ids:
+                R.mudar_situacao(self.db, i, situacao, dia, motivo)
+        log.info("Baixa pela lista: %d animal(is), %s", len(self.ids), situacao)
+        self.fechar()
+        self.app.avisar(f"Baixa gravada em {textos.plural(len(self.ids), 'animal', 'animais')}")
+
+
 class FichaDoAnimal(Janela):
     """Dados (que podem ser corrigidos), linha do tempo, fazendas por onde passou e brincos."""
     tipo = "animal"
@@ -566,15 +591,29 @@ class ManejosFeitos(Janela):
     tipo = "manejos"
 
     def dados(self):
-        feitos = M.listar(self.db)
-        return {"nao_continuam": [m["id"] for m in feitos if not M.pode_continuar(self.db, m)],
-                "tabela": tabela(("Data", "Manejo", "Animais", "Fazenda", "Detalhe"), [
-            (m["id"], (dia_br(m["data"]), M.titulo(m), m["animais"], m["fazenda"], M.descrever(m).partition(" · ")[2]),
-             "") for m in feitos])}
+        # O que foi feito junto (vacinas e pesagem do mesmo dia de curral) é um manejo só, numa linha.
+        trabalhos = {}
+        for m in M.listar(self.db):
+            trabalhos.setdefault(m["lote"] or f"só {m['id']}", []).append(m)
+        linhas, nao_continuam = [], []
+        for juntos in trabalhos.values():
+            juntos.sort(key=lambda m: m["id"])
+            m = juntos[0]
+            if not all(M.pode_continuar(self.db, x) for x in juntos):
+                nao_continuam.append(m["id"])
+            if len(juntos) == 1:
+                animais, detalhe = m["animais"], M.descrever(m).partition(" · ")[2]
+            else:
+                animais, detalhe = len(M.animais_do_trabalho(self.db, juntos)), f"{len(juntos)} manejos feitos juntos"
+            nomes = list(dict.fromkeys(M.titulo(x) for x in juntos if x["tipo"] != M.TROCA or len(juntos) == 1))
+            linhas.append((m["id"], (dia_br(m["data"]), " + ".join(nomes or [M.titulo(m)]), animais, m["fazenda"], detalhe), ""))
+        return {"nao_continuam": nao_continuam, "tabela": tabela(("Data", "Manejo", "Animais", "Fazenda", "Detalhe"), linhas)}
 
     @acao
     def ver(self, manejo_id):
-        self.app.abrir_janela(AnimaisDoManejo(self.app, manejo_id))
+        m = M.manejo(self.db, manejo_id)
+        juntos = m is not None and len(M.do_trabalho(self.db, m)) > 1
+        self.app.abrir_janela(AnimaisDoManejo(self.app, manejo_id, do_trabalho=juntos))
 
     @acao
     def continuar(self, manejo_id):

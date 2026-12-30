@@ -319,9 +319,26 @@ def etapas(banco, iatf_id):
     lista = []
     for dia in dias_de(p):
         feitos = na_etapa(banco, iatf_id, dia)
+        faltam = [i for i in no_d0 if i not in feitos and R.animal(banco, i)["situacao"] == "rebanho"] if dia else []
         lista.append({"dia": dia, "prevista": data_prevista(p, dia), "feita": min(feitos.values(), default=""),
-                      "animais": len(feitos), "esperados": len(no_d0)})
+                      "animais": len(feitos), "esperados": len(no_d0), "faltam": len(faltam)})
     return lista
+
+
+def proxima_etapa(lista):
+    """A etapa a fazer agora: a última começada, enquanto faltar animal nela; senão, a primeira ainda não começada."""
+    comecadas = [e for e in lista if e["feita"]]
+    if comecadas and comecadas[-1]["faltam"]:
+        return comecadas[-1]
+    return next((e for e in lista if not e["feita"]), lista[-1])
+
+
+def etapas_puladas(banco, m, animal_id):
+    """Os dias da IATF que este animal deveria ter feito antes desta etapa e não fez (passou no D0, faltou no D8)."""
+    if m["tipo"] != IATF or not m["dia"] or animal_id not in na_etapa(banco, m["iatf_id"], 0):
+        return []
+    return [dia for dia in dias_de(protocolo(banco, m["iatf_id"]))
+            if 0 < dia < m["dia"] and animal_id not in na_etapa(banco, m["iatf_id"], dia)]
 
 
 def protocolos(banco, andando=True):

@@ -37,6 +37,7 @@ input:focus-visible, select:focus-visible { outline: none; }
   min-width: 0; }
 #topo .bastao span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #topo .bastao.chama { background: var(--carta); color: var(--texto); font-weight: 660; padding: 8px 14px; }
+#topo .bastao.alerta { background: #ffc93c; color: #332400; font-weight: 700; padding: 8px 14px; }
 .redondo { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .redondo:hover { background: var(--carta); }
 #topo .redondo.on { background: var(--texto); color: var(--fundo); }
@@ -108,6 +109,8 @@ body[data-cor="repetido"] .fita .t-repetido, body[data-cor="erro"] .fita .t-erro
 .modos b { font-size: clamp(40px, 5vw, 84px); font-weight: 790; font-stretch: 84%; letter-spacing: -.03em; line-height: .94; }
 .modos p { font-size: 23px; font-weight: 560; margin-top: 18px; opacity: .92; }
 .modos small { margin-top: auto; font-size: 20px; font-weight: 600; } .modos em { font-style: normal; font-size: 19px; font-weight: 720; background: #fff; color: #17211c; border-radius: 99px; padding: 9px 20px; margin-top: 14px; align-self: flex-start; }
+.avisos-do-inicio { display: flex; flex-direction: column; gap: 8px; padding: 0 44px 6px; }
+.avisos-do-inicio button { display: flex; align-items: center; gap: 12px; background: #ffc93c; color: #332400; border-radius: 16px; padding: 12px 20px; font-size: 20px; font-weight: 680; align-self: flex-start; max-width: 100%; }
 #topo .casa { display: flex; align-items: center; gap: 7px; }
 
 /* escolhas grandes no palco (destino, contagem) */
@@ -120,11 +123,13 @@ body[data-cor="repetido"] .fita .t-repetido, body[data-cor="erro"] .fita .t-erro
 .escolhas.telas { margin-top: 1.6vh; margin-bottom: 1.6vh; gap: 8px; flex-wrap: nowrap; overflow-x: auto; }
 .escolhas.telas button { padding: 9px 16px; font-size: 17px; white-space: nowrap; flex: none; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
 .escolhas button.nova { background: none; box-shadow: inset 0 0 0 2px var(--carta); }
+.escolhas button.atrasada { box-shadow: inset 0 0 0 3px #ffc93c; }
 .escolhas input { background: var(--carta); border-radius: 14px; padding: 13px 18px; font-size: 18px; flex: 1 1 200px; }
 .escolhas input::placeholder { color: var(--suave); }
 
 /* celular: Bluetooth primeiro, arquivo ao lado */
-.trocas { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 14px; padding: 0 56px 40px; flex: none; }
+.ultima-troca { margin: 0; padding: 0 56px 12px; color: var(--suave); font-size: 17px; flex: none; }
+.trocas { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 14px; padding: 0 56px 40px; flex: none; }
 .trocas button { background: var(--carta); border-radius: 24px; padding: 26px 28px; display: flex; align-items: center; gap: 20px; min-width: 0; }
 .trocas button:hover { filter: brightness(1.12); } .trocas button:disabled { opacity: .5; cursor: default; }
 .trocas .forte { background: var(--texto); color: var(--fundo); } .trocas .forte b { font-size: 32px; } .trocas .forte small { color: inherit; opacity: .75; }

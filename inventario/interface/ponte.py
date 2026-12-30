@@ -113,7 +113,12 @@ class Ponte:
                 erro = f"Ocorreu um erro: {e}"
             self._avisar_novidade()
         alvo = self._programa
-        estado = alvo.estado(conhecido) if alvo is not None else self._inicio.estado()
+        try:
+            estado = alvo.estado(conhecido) if alvo is not None else self._inicio.estado()
+        except Exception as e:                  # a tela fica como estava e avisa, em vez de parar de acompanhar
+            log.exception("Erro ao montar a tela")
+            return json.dumps({"valor": valor, "erro": erro or f"A tela não pôde ser atualizada: {e}", "versao": self._versao - 1,
+                               "estado": None})
         # valores que não são texto, número ou lista (linhas do banco, por exemplo) não interessam à página
         return json.dumps({"valor": valor, "erro": erro, "versao": self._versao, "estado": estado},
                           default=lambda _objeto: None)
