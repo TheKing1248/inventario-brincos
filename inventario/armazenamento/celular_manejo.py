@@ -308,6 +308,10 @@ def _importar_animal(banco, manejo, item, vistos, total, trocas):
         _nao_aplicado(banco, animal_id, f"Lote {manejo['nome']}, posto no celular, não entrou: o animal já tinha mudado neste computador",
                       quando, total)
         return True
+    if manejo["tipo"] == M.LUGAR and (situacao := R.animal(banco, animal_id)["situacao"]) != "rebanho":
+        _nao_aplicado(banco, animal_id, f"Lote {manejo['nome']}, posto no celular, não entrou: aqui o animal consta como {situacao}",
+                      quando, total)
+        return True
     M.gravar_animal(banco, manejo, animal_id, chip or visual, quando, perfil_novo, valor)
     return True
 

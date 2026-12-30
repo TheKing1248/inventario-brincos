@@ -137,8 +137,17 @@ class Contagem(Pagina):
         animal = achar_um(self, texto)
         if animal is None:
             return False
+        if "achados" in animal.keys():
+            return animal
         self._registrar(lambda: C.registrar_animal(self.db, self.contagem_id, animal), animal)
         return True
+
+    @acao
+    def escolher_animal(self, animal_id):
+        """Um dos animais com o mesmo número, escolhido na tela."""
+        animal = R.animal(self.db, animal_id)
+        if self.contagem_id is not None:
+            self._registrar(lambda: C.registrar_animal(self.db, self.contagem_id, animal), animal)
 
     def _registrar(self, gravar, animal, tag=""):
         quem = textos.partes_do_animal(animal) if animal else textos.partes(tag)

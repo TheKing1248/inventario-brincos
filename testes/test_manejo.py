@@ -315,7 +315,7 @@ class TestTelaManejo(ComPrograma):
         self.pedir("pagina.finalizar")
         self.pedir("pagina.outro")
         i = self.pagina()["iatfs"][0]
-        self.assertEqual((i["proxima"], i["quando"]), (8, "hoje"))
+        self.assertEqual((i["proxima"], i["quando"]), (8, "é hoje"))
         self.pedir("pagina.iniciar", tipo="iatf", fazenda_id=self.fazenda, iatf_id=i["id"], dia=8)
         self.assertEqual((self.pagina()["animais"], self.pagina()["faltando"]), (0, 1))
         self.bastao(CHIPS[0])

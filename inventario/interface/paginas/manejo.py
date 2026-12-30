@@ -86,7 +86,8 @@ class Manejo(Pagina):
         if not self.esperando:
             return None
         tipo = M.manejo(self.db, self.esperando["pedem"][0])["tipo"]
-        return {"tipo": tipo, "partes": [(p.rotulo, p.obrigatoria) for p in M.VALORES[tipo]]}
+        return {"tipo": tipo, "partes": [(p.rotulo, p.obrigatoria) for p in M.VALORES[tipo]],
+                "de": [self.esperando["animal_id"], self.esperando["tag"], self.esperando["pedem"][0], self.esperando.get("vez", 0)]}
 
     def _telas(self, manejos, lista):
         """As listas usadas neste trabalho. A que tem nome aparece pelo nome, e as outras pela diferença para ela, porque
@@ -122,9 +123,13 @@ class Manejo(Pagina):
 
     def _iatf(self, p):
         etapas = M.etapas(self.db, p["id"])
-        proxima = next((e for e in etapas if not e["feita"]), etapas[-1])
-        return {"id": p["id"], "nome": p["nome"], "proxima": proxima["dia"],
-                "quando": "hoje" if proxima["prevista"] == date.today().isoformat() else dia_br(proxima["prevista"])[:5],
+        proxima = M.proxima_etapa(etapas)
+        atraso = (date.today() - date.fromisoformat(proxima["prevista"])).days
+        quando = "é hoje" if atraso == 0 else f"em {dia_br(proxima['prevista'])[:5]}" if atraso < 0 else \
+            f"atrasado {atraso} {'dia' if atraso == 1 else 'dias'}"
+        if proxima["feita"] and proxima["faltam"]:
+            quando = f"faltam {proxima['faltam']}" + (f", {quando}" if atraso > 0 else "")
+        return {"id": p["id"], "nome": p["nome"], "proxima": proxima["dia"], "quando": quando, "atrasada": atraso > 0,
                 "etapas": [{**e, "prevista": dia_br(e["prevista"]), "feita": dia_br(e["feita"])} for e in etapas]}
 
     # ------------------------- começar e finalizar -------------------------
@@ -259,6 +264,9 @@ class Manejo(Pagina):
         except M.ErroManejo as e:
             self.app.mostrar(textos.ERRO, "Não gravado", detalhe=str(e), som="erro", **quem)
             return
+        if passou["animal_id"] and not passou["repetido"]:
+            avisos = (*avisos, *(f"Sem D{dia}" for m in M.lista(M.abertos(self.db))
+                                 for dia in M.etapas_puladas(self.db, m, passou["animal_id"])))
         if passou["pedem"]:
             self.esperando = {"tag": tag, "animal_id": passou["animal_id"], "pedem": [m["id"] for m in passou["pedem"]],
                               "avisos": [*avisos, *self._recusas(passou)]}

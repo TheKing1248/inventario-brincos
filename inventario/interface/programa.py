@@ -273,6 +273,11 @@ class Programa:
         return self.paginas["celular"].trazer(caminho)
 
     @acao
+    def nova_fazenda(self):
+        """Cadastra a fazenda sem sair da tela em que a pessoa está (o primeiro manejo, a primeira contagem)."""
+        self.abrir_janela(janelas.Fazenda(self))
+
+    @acao
     def editar_brinco(self, tag=None):
         """tag=None abre em branco para cadastrar."""
         return self.abrir_janela(janelas.FichaDoBrinco(self, tag))
@@ -490,8 +495,10 @@ class Programa:
         """O código de verificação não bateu: o número pode estar errado, então nada é gravado."""
         self._anotar(f"recusada: {motivo}")
         recado = "Passe o bastão de novo neste brinco. Nada foi gravado."
-        if self.pagina in TRABALHO and not self.janelas:
+        ocupada = getattr(self.paginas.get(self.pagina), "esperando", None) or getattr(self.paginas.get(self.pagina), "trocando", None)
+        if self.pagina in TRABALHO and not self.janelas and not ocupada:      # a pergunta do peso ou a troca continuam na tela
             self.mostrar(textos.ERRO, "Leitura com erro", detalhe=recado, som="erro")
+            self.painel["titulo"] = "Leia de novo"          # grande, no lugar do número, como no aplicativo
         else:                                   # sem painel à vista
             self.avisar(f"Leitura com erro. {recado}", textos.ERRO)
             self.som("erro")

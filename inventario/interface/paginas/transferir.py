@@ -6,21 +6,20 @@ grava a transferência na linha do tempo dele."""
 from inventario import rebanho as R
 from inventario.interface import textos
 from inventario.interface.acoes import acao
-from inventario.interface.paginas import Pagina, opcoes_de_fazenda
+from inventario.interface.paginas import Pagina, opcoes_de_animal, opcoes_de_fazenda
 
 ULTIMOS = 5
 
 
 def achar_um(pagina, texto):
-    """O animal que o texto digitado identifica, ou None (e o painel diz por quê)."""
+    """O animal que o texto digitado identifica. Com vários, devolve {achados: [...]}, para a tela perguntar qual;
+    sem nenhum, None (e o painel diz por quê)."""
     achados = R.achar_animais(pagina.db, texto)
     if len(achados) == 1:
         return achados[0]
     if achados:
-        pagina.app.mostrar(textos.ERRO, f"{len(achados)} animais com esse número", texto[:20],
-                           detalhe="Leia o chip para saber qual é.", som="erro")
-    else:
-        pagina.app.mostrar(textos.ERRO, "Nenhum animal com esse número", texto[:20], som="erro")
+        return {"achados": [opcoes_de_animal(a) for a in achados]}
+    pagina.app.mostrar(textos.ERRO, "Nenhum animal com esse número", texto[:20], som="erro")
     return None
 
 
@@ -67,9 +66,16 @@ class Transferir(Pagina):
         """Devolve True se achou o animal (o campo pode ser limpo)."""
         texto = (texto or "").strip()
         animal = achar_um(self, texto) if texto else None
+        if animal is not None and "achados" in animal.keys():
+            return animal
         if animal is not None:
             self._transferir(animal)
         return animal is not None
+
+    @acao
+    def escolher_animal(self, animal_id):
+        """Um dos animais com o mesmo número, escolhido na tela."""
+        self._transferir(R.animal(self.db, animal_id))
 
     def _transferir(self, animal):
         try:

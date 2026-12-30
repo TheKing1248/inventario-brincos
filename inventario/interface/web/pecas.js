@@ -49,6 +49,7 @@ const tinta = (cor) => `background:${CORES[cor]};color:${TINTA_ESCURA.has(cor) ?
 function trocar(el, chave, filhos) {
   const marca = JSON.stringify(chave);
   if (el._marca === marca) return;
+  if (el._marca !== undefined) el._trocadoEm = performance.now();
   el._marca = marca;
   el.replaceChildren(...[filhos()].flat(3).filter(Boolean));
 }

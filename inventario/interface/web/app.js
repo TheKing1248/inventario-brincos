@@ -13,7 +13,9 @@ const janelaAberta = () => locais.length > 0 || abertas.size > 0;
 // ======================= conversa com o programa =======================
 /** Pede uma ação e redesenha. Devolve {valor, erro}; o erro aparece num aviso, a menos que quieto. */
 async function acao(nome, dados, { quieto = false } = {}) {
-  const r = JSON.parse(await ponte().chamar(nome, dados || {}, conteudoN));
+  let r;
+  try { r = JSON.parse(await ponte().chamar(nome, dados || {}, conteudoN)); }
+  catch (e) { avisar("O programa não respondeu. Tente de novo.", "erro"); return { valor: null, erro: String(e) }; }
   if (!r) return { valor: null, erro: "" };
   receber(r);
   if (r.erro && !quieto) avisar(r.erro, "erro");
@@ -27,7 +29,7 @@ async function comArquivo(tipo, nome, pasta, depois) {
   return true;
 }
 function receber(r) {
-  if (r.versao < versao) return;                    // uma resposta mais nova já chegou
+  if (!r.estado || r.versao < versao) return;                    // uma resposta mais nova já chegou
   versao = r.versao;
   estado = r.estado;
   if (estado.conteudo) { conteudo = estado.conteudo; conteudoN = estado.conteudo_n; }
@@ -36,9 +38,14 @@ function receber(r) {
 async function acompanhar() {
   await acao("estado");
   for (;;) {
-    const nova = await ponte().esperar(versao);
-    if (nova < 0) return;                           // o programa está fechando
-    if (nova > versao) await acao("estado");
+    try {
+      const nova = await ponte().esperar(versao);
+      if (nova < 0) return;                           // o programa está fechando
+      if (nova > versao) await acao("estado");
+    } catch (e) {                                     // uma falha não pode deixar a tela parada enquanto o bastão grava
+      avisar("A tela não pôde ser atualizada. Tentando de novo.", "erro");
+      await new Promise((ok) => setTimeout(ok, 1000));
+    }
   }
 }
 
@@ -188,7 +195,7 @@ addEventListener("keydown", (e) => {
   if (comando && e.key.toLowerCase() === "z" && !e.shiftKey) {
     if (digitando && e.target.value) return;        // no meio da digitação, desfaz o que foi digitado
     e.preventDefault();
-    return tela.desfazer?.();
+    return e.repeat ? null : tela.desfazer?.();     // tecla presa não apaga várias leituras
   }
   if (comando && e.key.toLowerCase() === "a" && !digitando && tela.tabela) { e.preventDefault(); return tela.tabela.marcarTodas(); }
   if (e.key === "F4") { e.preventDefault(); return tela.f4?.(); }
@@ -200,3 +207,9 @@ addEventListener("resize", fecharMenu);
 
 if (window.pywebview?.api?.chamar) acompanhar();
 else addEventListener("pywebviewready", acompanhar);
+
+// Botão que acabou de aparecer embaixo do ponteiro não recebe o segundo clique de um clique duplo (Finalizar, depois "Continuar lendo").
+document.addEventListener("click", (e) => {
+  for (let el = e.target; el; el = el.parentElement)
+    if (el._trocadoEm && performance.now() - el._trocadoEm < 450) { e.stopPropagation(); e.preventDefault(); return; }
+}, true);
