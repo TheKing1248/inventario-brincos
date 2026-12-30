@@ -208,8 +208,8 @@ addEventListener("resize", fecharMenu);
 if (window.pywebview?.api?.chamar) acompanhar();
 else addEventListener("pywebviewready", acompanhar);
 
-// Botão que acabou de aparecer embaixo do ponteiro não recebe o segundo clique de um clique duplo (Finalizar, depois "Continuar lendo").
+// Só no rodapé, onde ficam Finalizar e Começar. Botão que acabou de aparecer embaixo do ponteiro não recebe o segundo clique de um clique duplo (Finalizar, depois "Continuar lendo").
 document.addEventListener("click", (e) => {
   for (let el = e.target; el; el = el.parentElement)
-    if (el._trocadoEm && performance.now() - el._trocadoEm < 450) { e.stopPropagation(); e.preventDefault(); return; }
+    if (el._trocadoEm && performance.now() - el._trocadoEm < 450 && el.closest("footer")) { e.stopPropagation(); e.preventDefault(); return; }
 }, true);

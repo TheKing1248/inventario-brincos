@@ -220,7 +220,8 @@ function criarTabela(opcoes) {
     // o brinco tem a bolinha da cor e o número maior: ocupa mais que as letras dele
     const larguras = dados.colunas.map((c, i) => {
       const maior = dados.linhas.slice(0, 300).reduce((m, l) => Math.max(m, textoDe(l.valores[i]).length + (l.valores[i]?.numero ? 5 : 0)), c.length);
-      return `minmax(0, ${Math.min(34, Math.max(7, maior))}fr)`;
+      const numero = dados.linhas.slice(0, 300).some((l) => l.valores[i]?.numero);      // brinco e chip nunca ficam cortados
+      return `minmax(${numero ? 168 : Math.max(38, Math.ceil(c.length * 7.4))}px, ${Math.min(34, Math.max(7, maior))}fr)`;
     });
     moldes = (opcoes.acoes ? "24px " : "") + larguras.join(" ");
     titulos.style.gridTemplateColumns = moldes;

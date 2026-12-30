@@ -109,6 +109,8 @@ body[data-cor="repetido"] .fita .t-repetido, body[data-cor="erro"] .fita .t-erro
 .modos b { font-size: clamp(40px, 5vw, 84px); font-weight: 790; font-stretch: 84%; letter-spacing: -.03em; line-height: .94; }
 .modos p { font-size: 23px; font-weight: 560; margin-top: 18px; opacity: .92; }
 .modos small { margin-top: auto; font-size: 20px; font-weight: 600; } .modos em { font-style: normal; font-size: 19px; font-weight: 720; background: #fff; color: #17211c; border-radius: 99px; padding: 9px 20px; margin-top: 14px; align-self: flex-start; }
+.avisos-do-inicio { display: flex; flex-direction: column; gap: 8px; padding: 0 44px 6px; }
+.avisos-do-inicio button { display: flex; align-items: center; gap: 12px; background: #ffc93c; color: #332400; border-radius: 16px; padding: 12px 20px; font-size: 20px; font-weight: 680; align-self: flex-start; max-width: 100%; }
 #topo .casa { display: flex; align-items: center; gap: 7px; }
 
 /* escolhas grandes no palco (destino, contagem) */
