@@ -42,7 +42,7 @@ inventario/
 ├── rebanho.py             REGRAS do módulo Rebanho: animais, fazendas, brincos aplicados, linha do tempo
 ├── venda.py               REGRAS da venda de gado; ver VENDA.md
 ├── preco.py               a conta do preço: arroba, kg vivo, cabeça
-├── balanca/               a balança S3: protocolo, cabo USB, quando um peso vale
+├── balanca/               a balança S3: protocolo, cabo USB, Bluetooth, quando um peso vale e como aprender o formato
 ├── manejo.py              REGRAS dos manejos: IATF em etapas, remédio, vacina, cura; ver MANEJO.md
 ├── idade.py               nascimento e idade: "8 meses" vira o mês de nascimento
 ├── conjuntos.py           as listas de manejo guardadas
