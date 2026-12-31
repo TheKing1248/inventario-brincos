@@ -23,6 +23,7 @@ SEM_ENTENDER = 3                # mensagens sem peso até avisar que o formato n
 TIQUE_S = 0.8
 CABO = "cabo"
 DESLIGADA = {"estado": "desconectado", "texto": "Balança desligada"}
+SEM_DADOS = {"bateria": None, "sinal": ""}
 
 
 class Balanca:
@@ -30,6 +31,7 @@ class Balanca:
         self.app = app
         self.usb, self.ble = (BalancaUSB(app.fila), BalancaBLE(app.fila)) if ligar else (None, None)
         self.no_cabo, self.no_bluetooth = dict(DESLIGADA), dict(DESLIGADA)
+        self.aparelho = dict(SEM_DADOS)         # só pelo Bluetooth
         self.plataforma = Plataforma()
         self.procurando = False
         self.segurada = False           # ligada pelo botão do alto: não desliga ao trocar de página
@@ -184,12 +186,20 @@ class Balanca:
             trocou, self.no_cabo = self.no_cabo["estado"] != estado, nova
         else:
             trocou, self.no_bluetooth = self.no_bluetooth["estado"] != estado, nova
+            if trocou:
+                self.aparelho = dict(SEM_DADOS)
             self.anotar(texto)
         if trocou and (antes or self.conectada):
             self._zerar_mensagens()
         if antes and not self.conectada and self.app.pagina in PAGINAS and estado != "desconectado":
             self.app.avisar("A balança desconectou. Digite o peso ou confira a balança.", textos.ERRO)
             self.app.som("erro")
+
+    def sobre_o_aparelho(self, dados):
+        if self.no_bluetooth["estado"] == "conectado":
+            self.aparelho = {**self.aparelho, **dados}
+            if "bateria" in dados:
+                self.anotar(f"bateria {dados['bateria']}%")
 
     def peso_do_cabo(self, peso):
         if self.no_cabo["estado"] != "conectado":
@@ -250,7 +260,7 @@ class Balanca:
 
     def estado(self):
         p = self.plataforma.agora
-        return {**self.situacao, "procurando": self.procurando, "kg": textos.em_kg(p.kg) if p else "", "estavel": bool(p and p.estavel),
+        return {**self.situacao, **(SEM_DADOS if self._qual == CABO else self.aparelho), "cabo": self._qual == CABO, "procurando": self.procurando, "kg": textos.em_kg(p.kg) if p else "", "estavel": bool(p and p.estavel),
                 "usado": self.plataforma.usado, "vazia": p is None or p.kg < self.plataforma.vazia_kg,
                 "aprendendo": self.conectada and p is None and self._mensagens >= SEM_ENTENDER,
                 "conferir": self.plataforma.firme is not None and not self.confiada,

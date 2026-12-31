@@ -216,7 +216,7 @@ Todo valor vai como parâmetro (`?`), nunca colado no texto do SQL. Os únicos n
 - `LeitorUSB` só abre a porta que o sistema diz ser do conversor do bastão (`ioreg` no macOS, `/sys` no Linux, a lista de portas COM no Windows) (CH340, `1a86:7523`). Outros aparelhos seriais não são tocados. Se não der para conferir, não abre nenhuma.
 - A porta é aberta só para leitura e com exclusividade, em 115200 8N1. No macOS e no Linux usa apenas a biblioteca padrão do Python (`termios`); no Windows, `pyserial`.
 - `LeitorBastao` é o que a interface usa. Com o cabo e o Bluetooth ligados, a mesma leitura pode chegar pelos dois: só a primeira passa. Enquanto o cabo funciona, a situação do Bluetooth não aparece na tela.
-- A conexão do cabo segue a opção **Conectar ao bastão ao abrir**. **Desconectar o bastão** larga os dois; **Conectar bastão** volta a usar os dois.
+- A conexão do cabo segue a opção **Conectar ao bastão ao abrir**. **Bastão → Desconectar** larga os dois; **Conectar** volta a usar os dois.
 
 ## 7. Interface (`interface/`)
 

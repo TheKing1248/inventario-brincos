@@ -5,7 +5,7 @@
 ## 1. Como vender
 
 1. Em **Manejo com gado → Vender**, clique em **Começar venda**. Diga o comprador, a fazenda e o preço. O preço pode ficar para depois.
-2. Clique em **Conectar balança**, embaixo, e escolha a S3, ou ligue-a no cabo USB. O peso dela aparece no mesmo lugar.
+2. Clique em **Balança**, no alto, depois em **Conectar**, e escolha a S3, ou ligue-a no cabo USB. O peso dela aparece no mesmo lugar.
 3. Com o animal na balança, passe o bastão. A tela fica **verde** com o peso, e o animal já está na venda.
 4. Se a balança ainda não firmou, a tela fica **azul** ("Falta o peso") e o peso entra sozinho quando firmar. Também dá para digitá-lo.
 5. No fim, **Finalizar**. Todos saem do rebanho como vendidos, de uma vez, e o **romaneio** fica pronto para imprimir.
@@ -22,7 +22,7 @@ Clicar num animal da fita permite **pesar de novo** ou **tirar da venda**. Clica
 
 Nenhum animal é criado no cadastro, e um brinco lido nessa tela não é gravado. Para pesar com brinco, use o **Manejo**.
 
-O botão **Balança**, no alto de todas as telas, conecta a S3, mostra o peso e o registro. Ligada por ele, a balança continua ligada ao mudar de tela.
+O botão **Balança**, no alto de todas as telas, conecta a S3 e mostra a situação, o peso, a bateria (se ela informar), o sinal e o registro. Ligada por ele, a balança continua ligada ao mudar de tela.
 
 ## 2. Regras
 

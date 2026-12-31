@@ -27,7 +27,7 @@ function palco() {
     if (ultimo !== p.n) {
       const chegou = ultimo !== null;
       ultimo = p.n;
-      frase.replaceChildren(...[p.cor === "ok" || p.cor === "saida" ? icone("certo", 36, 3.2) : p.cor === "erro" || p.cor === "repetido" || p.cor === "novo" ? icone("atencao", 34, 2.6) : null, p.frase].filter(Boolean));
+      frase.replaceChildren(...[p.cor === "ok" || p.cor === "saida" ? icone("certo", 36, 2.6) : p.cor === "erro" || p.cor === "repetido" || p.cor === "novo" ? icone("atencao", 34, 2.6) : null, p.frase].filter(Boolean));
       frase.classList.toggle("longa", p.frase.length > 34);
       prefixo.replaceChildren(...[p.cor_brinco && bolinha(p.cor_brinco), p.prefixo].filter(Boolean));
       prefixo.hidden = !p.prefixo;
@@ -52,7 +52,7 @@ function fita() {
   el.mostrar = (itens, menu, lado) => trocar(el, [itens, lado?.map((l) => l && l[0])], () => [
     itens.map((p) => h("button" + (p.tom ? `.t-${p.tom}` : ""), { onclick: (e) => abrirMenu(e.currentTarget, menu(p)) },
       h("b", p.numero), h("small", p.cor_brinco && bolinha(p.cor_brinco), h("span", p.texto || p.prefixo)))),
-    itens.length > 0 && h("div.lado", (lado || []).filter(Boolean).map(([texto, desenho, f]) => h("button", { onclick: f }, icone(desenho, 17, 2.4), texto)))]);
+    itens.length > 0 && h("div.lado", (lado || []).filter(Boolean).map(([texto, desenho, f]) => h("button", { onclick: f }, icone(desenho, 18), texto)))]);
   return el;
 }
 
@@ -80,7 +80,7 @@ TELAS.inicio = () => {
     el: [avisos, modos],
     atualizar(d) {
       avisos.hidden = !d.avisos.length;        // só aparece quando há o que fazer
-      trocar(avisos, d.avisos, () => d.avisos.map((a) => h("button", { onclick: () => acao(a.acao, a.dados) }, icone("atencao", 20, 2.4), a.texto)));
+      trocar(avisos, d.avisos, () => d.avisos.map((a) => h("button", { onclick: () => acao(a.acao, a.dados) }, icone("atencao"), a.texto)));
       trocar(modos, d.modos, () => d.modos.map((m) => h(`button.${m.modo}`, { onclick: () => acao("app.escolher_modo", { modo: m.modo }) }, h("b", m.nome), h("p", m.texto), h("small", m.total), m.aberto && h("em", m.aberto))));
     },
     foco: () => {},
@@ -157,7 +157,7 @@ function caixaDeBusca(aoBuscar) {
   const buscar = comCalma(() => aoBuscar(entrada.value));
   entrada.addEventListener("input", () => { el.pendente = true; buscar(); });
   entrada.addEventListener("keydown", (e) => { if (e.key === "Escape" && entrada.value) { e.stopPropagation(); entrada.value = ""; aoBuscar(""); } });
-  const el = h("label.busca", icone("busca", 20, 2.4), entrada);
+  const el = h("label.busca", icone("busca"), entrada);
   el.entrada = entrada;
   /** O bastão também busca: põe no campo o que o programa está mostrando, sem atrapalhar quem digita. */
   el.mudar = (texto) => { if (!el.pendente && entrada.value !== texto) entrada.value = texto; el.pendente = false; };
@@ -247,7 +247,7 @@ TELAS.celular = () => {
   const painel = palco(), ver = h("div.escolhas.menor"), cartoes = h("div.trocas");
   painel.extra.append(ver);
   const troca = (desenho, titulo, aoClicar, classe = "") => {
-    const texto = h("small"), el = h("button" + classe, { onclick: async () => { el.disabled = true; try { await aoClicar(); } finally { el.disabled = false; } } }, icone(desenho, 32, 2.4), h("span", h("b", titulo), texto));
+    const texto = h("small"), el = h("button" + classe, { onclick: async () => { el.disabled = true; try { await aoClicar(); } finally { el.disabled = false; } } }, icone(desenho, 32), h("span", h("b", titulo), texto));
     el.texto = texto;
     return el;
   };
@@ -300,7 +300,7 @@ TELAS.diferencas = () => {
       painel.mostrar({ n: p.id, cor: "repetido", frase: `Qual deseja manter?${p.total > 1 ? `  ${p.vez} de ${p.total}` : ""}`, prefixo: p.prefixo, cor_brinco: p.cor_brinco, numero: p.numero,
         detalhe: [p.campo, p.detalhe].filter(Boolean).join("  ·  ") }, null, { maximo: 170 });
       lados.replaceChildren(...p.lados.map((l) => h("button", { onclick: () => pedir("manter", { id: p.id, lado: l.lado }) },
-        h("span.nome", icone(l.lado, 24, 2.2), l.nome), h(l.valor.length > 40 ? "b.longo" : "b", l.valor), h("small", l.quando), h("span.manter", "Manter este"))));
+        h("span.nome", icone(l.lado, 24), l.nome), h(l.valor.length > 40 ? "b.longo" : "b", l.valor), h("small", l.quando), h("span.manter", "Manter este"))));
       pe.replaceChildren(h("button.botao", { onclick: () => pedir("deixar_para_depois", { id: p.id }) }, "Escolher depois"));
     },
     cor: () => "repetido",
@@ -546,17 +546,20 @@ function mostradorDaBalanca() {
   };
   return el;
 }
-const dizerBalanca = (b) => b.estado !== "conectado" ? [b.procurando ? "Procurando…" : b.bluetooth ? "Sem balança" : "Conectar balança", b.estado === "erro" ? b.texto : b.bluetooth ? "ligue a S3 ou digite o peso" : "Bluetooth, cabo USB ou digite"]
+const dizerBalanca = (b) => b.estado !== "conectado" ? [b.procurando || b.estado === "procurando" ? "Procurando…" : "Balança desligada", b.estado === "erro" ? b.texto : "clique para conectar, ou digite"]
   : b.aprendendo ? ["Digite o peso", "aprendendo com o visor"] : !b.kg ? ["Balança ligada", "esperando o peso"]
     : [`${b.kg} kg`, b.vazia ? "vazia" : b.usado ? "já gravado, pode sair" : b.conferir ? "É o do visor? Clique aqui" : b.estavel ? "firme" : "balançando"];
-/** Nunca houve balança: um clique já procura. Senão, o menu, com a situação na primeira linha. */
-function abrirBalanca(el) {
+function linhasDaBalanca() {
   const b = estado.balanca, ligada = b.estado === "conectado";
-  if (!ligada && !b.bluetooth && !b.registro) return acao("app.procurar_balanca");
-  const parada = !ligada && b.estado !== "procurando";
-  abrirMenu(el, [[dizerBalanca(b).join(", "), () => {}, { desligado: true }], "-", b.bluetooth && parada && ["Conectar a balança", () => acao("app.ligar_balanca")],
-    [b.bluetooth ? "Escolher outra balança" : "Conectar por Bluetooth", () => acao("app.procurar_balanca")], b.aprendida && ["Voltar a digitar o peso", () => acao("app.voltar_a_digitar_o_peso")],
-    ["Registro da balança", () => acao("app.ver_registro_da_balanca")], !parada && ["Desconectar", () => acao("app.desligar_balanca")], b.bluetooth && ["Esquecer esta balança", () => acao("app.esquecer_balanca")]].filter(Boolean));
+  return [["Situação", b.procurando || b.estado === "procurando" ? "Procurando…" : !ligada ? "Desligada" : b.aprendendo ? "Aprendendo: digite o peso" : !b.kg ? "Ligada, sem peso ainda" : b.vazia ? "Vazia" : b.usado ? "Peso já gravado" : b.estavel ? "Peso firme" : "Esperando firmar…"],
+    ligada && b.kg && ["Peso", `${b.kg} kg`], ligada && !b.cabo && linhaDaBateria(b.bateria), ligada && (b.cabo ? ["Ligação", "Cabo USB"] : linhaDoSinal(b.sinal))];
+}
+function abrirBalanca(el) {
+  const b = estado.balanca, parada = b.estado !== "conectado" && b.estado !== "procurando" && !b.procurando;
+  abrirMenu(el, [fichaDoAparelho("Balança", linhasDaBalanca), "-", parada && ["Conectar", () => acao(b.bluetooth ? "app.ligar_balanca" : "app.procurar_balanca"), { forte: true }],
+    b.bluetooth && ["Escolher outra balança", () => acao("app.procurar_balanca")], !b.bluetooth && !parada && ["Conectar por Bluetooth", () => acao("app.procurar_balanca")],
+    b.aprendida && ["Voltar a digitar o peso", () => acao("app.voltar_a_digitar_o_peso")], b.registro && ["Registro da balança", () => acao("app.ver_registro_da_balanca")],
+    b.bluetooth && parada && ["Esquecer esta balança", () => acao("app.esquecer_balanca")], !parada && [b.estado === "conectado" ? "Desconectar" : "Parar de procurar", () => acao("app.desligar_balanca")]]);
 }
 
 // ======================= Manejo =======================

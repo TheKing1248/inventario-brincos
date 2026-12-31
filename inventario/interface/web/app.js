@@ -68,7 +68,8 @@ function desenhar() {
   document.body.dataset.cor = cor;
   tingir();
   desenharTopo();
-  desenharBalanca();
+  desenharAparelhos();
+  menuAberto?.querySelector(".aparelho")?.atualizar();
   tela.atualizar(conteudo.pagina, estado);
   desenharJanelas();
   if (estado.aviso && estado.aviso.n !== desenhar.aviso) { desenhar.aviso = estado.aviso.n; avisar(estado.aviso.texto, estado.aviso.cor); }
@@ -83,37 +84,42 @@ function tingir() {
 }
 
 const MARCAR_COMO = { resultado: "conferencia", fazendas: "animais", diferencas: "celular", historico: "manejo" };
-/** A balança, ao lado do bastão, em todas as páginas. É um elemento só: o peso muda o tempo todo e o resto do alto não. */
-const botaoDaBalanca = h("button.bastao", { onclick: () => abrirBalanca(botaoDaBalanca) }, icone("balanca", 17, 2.3), h("span"));
-function desenharBalanca() {
-  const b = estado.balanca;
-  if (!b) return;
-  const rotulo = b.procurando ? "Procurando…" : b.estado !== "conectado" ? "Balança" : b.kg ? `${b.kg} kg` : "Balança ligada";
-  botaoDaBalanca.title = dizerBalanca(b).join(", ");
-  const texto = botaoDaBalanca.querySelector("span");
-  if (texto.textContent !== rotulo) texto.textContent = rotulo;
+/** O bastão e a balança, em todas as páginas: dois botões iguais, cada um com o seu menu. */
+const botaoDoBastao = botaoDoAparelho("Bastão", "bastao", abrirBastao), botaoDaBalanca = botaoDoAparelho("Balança", "balanca", abrirBalanca);
+function desenharAparelhos() {
+  const c = estado.conexao, b = estado.balanca, fraca = c.bateria != null && c.bateria <= 20, ligado = c.estado === "conectado";
+  botaoDoBastao.mostrar(ligado ? c.cabo ? "No cabo" : c.bateria == null ? "Ligado" : fraca ? `Bateria ${c.bateria}%` : `Ligado · ${c.bateria}%`
+    : c.caiu ? "Caiu" : { procurando: "Buscando…", conectando: "Buscando…" }[c.estado] || "Desligado", ligado, c.caiu || (ligado && fraca));
+  if (b) botaoDaBalanca.mostrar(b.procurando || b.estado === "procurando" ? "Buscando…" : b.estado !== "conectado" ? "Desligada" : b.kg ? `${b.kg} kg` : "Ligada", b.estado === "conectado");
+}
+function abrirBastao(el) {
+  const c = estado.conexao, parado = c.estado === "desconectado" || c.estado === "erro", ligado = c.estado === "conectado";
+  abrirMenu(el, [fichaDoAparelho("Bastão", linhasDoBastao), "-", parado ? ["Conectar", () => acao("app.procurar_bastao"), { forte: true }] : ["Escolher outro bastão", () => acao("app.procurar_bastao")],
+    ["Conectar ao abrir o programa", () => acao("app.alternar_conectar_auto"), { marcado: estado.conectar_auto }], ["Dados recebidos do bastão", () => acao("app.abrir", { pagina: "monitor" })],
+    c.responde && ["Apagar as leituras do bastão…", () => acao("app.apagar_guardadas"), { perigo: true }], !parado && [ligado ? "Desconectar" : "Parar de procurar", () => acao("app.desconectar_bastao")]]);
+}
+function linhasDoBastao() {
+  const c = estado.conexao, ligado = c.estado === "conectado";
+  return [["Situação", ligado ? c.cabo ? "Ligado no cabo USB" : "Ligado" : c.caiu ? "Caiu, procurando de novo" : c.estado === "conectando" ? "Conectando…" : c.estado === "procurando" ? "Procurando…" : "Desligado", c.caiu],
+    ligado && !c.cabo && linhaDaBateria(c.bateria), ligado && !c.cabo && linhaDoSinal(c.sinal), ["Última leitura", c.ultima || "Nenhuma ainda"]];
 }
 function desenharTopo() {
-  const c = estado.conexao, atual = MARCAR_COMO[estado.pagina] || estado.pagina, parado = c.estado === "desconectado" || c.estado === "erro";
-  trocar($("topo"), [atual, c, estado.pagina, estado.modo], () => [
-    estado.modo && [h("button.item.casa", { title: "Voltar aos dois botões do início", onclick: () => acao("app.abrir", { pagina: "inicio" }) }, icone("casa", 18, 2.3), "Início"), h("hr")],
+  const atual = MARCAR_COMO[estado.pagina] || estado.pagina;
+  trocar($("topo"), [atual, estado.pagina, estado.modo], () => [
+    estado.modo && [h("button.item.casa", { title: "Voltar aos dois botões do início", onclick: () => acao("app.abrir", { pagina: "inicio" }) }, icone("casa"), "Início"), h("hr")],
     ...estado.paginas.map(([p, rotulo]) => h("button.item" + (p === atual ? ".on" : ""), { onclick: () => acao("app.abrir", { pagina: p }), "aria-current": p === atual ? "page" : null }, rotulo)),
-    h("button.bastao" + (parado ? ".chama" : "") + (c.caiu || (c.estado === "conectado" && c.bateria != null && c.bateria <= 20) ? ".alerta" : ""), { title: c.texto, onclick: (e) => parado ? acao("app.procurar_bastao") : abrirMenu(e.currentTarget, [["Procurar outro bastão", () => acao("app.procurar_bastao")], ["Desconectar o bastão", () => acao("app.desconectar_bastao")], ["Ver o que o bastão manda", () => acao("app.abrir", { pagina: "monitor" })]]) },
-      icone(c.cabo ? "cabo" : "bluetooth", 17, 2.3), h("span", { conectado: c.cabo ? "Bastão no cabo" : c.bateria == null ? "Conectado" : c.bateria <= 20 ? `Bateria do bastão ${c.bateria}%` : `Conectado · ${c.bateria}%`, procurando: "Procurando…", conectando: "Conectando…" }[c.estado] || "Conectar bastão")),
-    botaoDaBalanca,
-    h("button.redondo" + (atual === "celular" ? ".on" : ""), { title: "Celular e backup", "aria-label": "Celular e backup", "aria-current": atual === "celular" ? "page" : null, onclick: () => acao("app.abrir", { pagina: "celular" }) }, icone("celular", 20, 2.2)),
-    menuPrincipal = h("button.redondo", { title: "Mais opções", "aria-label": "Mais opções", onclick: abrirMais }, icone("mais", 22, 2.6))]);
+    h("div.dupla", botaoDoBastao, botaoDaBalanca),
+    h("button.redondo" + (atual === "celular" ? ".on" : ""), { title: "Celular e backup", "aria-label": "Celular e backup", "aria-current": atual === "celular" ? "page" : null, onclick: () => acao("app.abrir", { pagina: "celular" }) }, icone("celular")),
+    menuPrincipal = h("button.redondo", { title: "Mais opções", "aria-label": "Mais opções", onclick: abrirMais }, icone("mais"))]);
 }
 function abrirMais() {
   abrirMenu(menuPrincipal, [...(tela.menu?.() || []), "-", ["Backup…", () => acao("app.abrir_backup")], ["Procurar versão nova…", () => acao("app.abrir_atualizacao", { procurar: true })], ["Relatórios…", () => acao("app.abrir_relatorios")], ["Sessões anteriores", () => acao("app.abrir", { pagina: "sessoes" })], "-",
-    ["Som a cada leitura", () => acao("app.alternar_som"), { marcado: estado.som }], ["Conectar ao abrir", () => acao("app.alternar_conectar_auto"), { marcado: estado.conectar_auto }], ["Procurar bastão", () => acao("app.procurar_bastao")],
-    ["Apagar as leituras do bastão…", () => acao("app.apagar_guardadas"), { perigo: true, desligado: !estado.conexao.responde }], "-",
-    ["Monitor do bastão", () => acao("app.abrir", { pagina: "monitor" })], ["Modo debug", () => acao("app.alternar_debug"), { marcado: estado.debug }]]);
+    ["Som a cada leitura", () => acao("app.alternar_som"), { marcado: estado.som }], ["Modo debug", () => acao("app.alternar_debug"), { marcado: estado.debug }]]);
 }
 
 // ---------- janelas ----------
 function moldura(classe, filhos, fechar, rotulo) {
-  const cartao = h("div.cartao" + (classe ? "." + classe : ""), { role: "dialog", "aria-modal": "true", "aria-label": rotulo || null }, filhos, h("button.redondo.x", { type: "button", title: "Fechar", "aria-label": "Fechar", onclick: fechar }, icone("x", 22, 2.4)));
+  const cartao = h("div.cartao" + (classe ? "." + classe : ""), { role: "dialog", "aria-modal": "true", "aria-label": rotulo || null }, filhos, h("button.redondo.x", { type: "button", title: "Fechar", "aria-label": "Fechar", onclick: fechar }, icone("x")));
   const veu = h("div.veu", { onpointerdown: (e) => { if (e.target === veu) fechar(); } }, cartao);
   $("janelas").append(veu);
   return veu;

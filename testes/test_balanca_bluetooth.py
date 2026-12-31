@@ -291,7 +291,7 @@ class TestConexao(unittest.TestCase):
 
     def test_busca_poe_a_balanca_na_frente(self):
         self.ble.procurar()
-        self.assertEqual(self.esperar(("balancas",))[0][1], [("2", "S3 1234", -70, True), ("1", "Fone", -40, False)])
+        self.assertEqual(self.esperar(("balancas",))[0][1], [("2", "S3 1234", -70, True), ("3", "Sem nome, bem perto 3", -30, False), ("1", "Fone", -40, False)])
 
 
 if __name__ == "__main__":

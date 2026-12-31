@@ -29,13 +29,15 @@ const ICONES = {
   computador: '<rect width="18" height="12" x="3" y="4" rx="2"/><path d="M2 20h20"/>',
   celular: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
   levar: '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>', trazer: '<path d="M17 7 7 17"/><path d="M17 17H7V7"/>',
-  balanca: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7.5 12a4.5 4.5 0 0 1 9 0ZM12 12l2-3"/>',
+  bastao: '<rect x="9" y="9.5" width="6" height="12.5" rx="3"/><path d="M8.5 6a5 5 0 0 1 7 0"/><path d="M5.5 3a9.2 9.2 0 0 1 13 0"/>',
+  balanca: '<circle cx="12" cy="5" r="3"/><path d="M6.5 8a2 2 0 0 0-1.9 1.46L2.1 18.5A2 2 0 0 0 4 21h16a2 2 0 0 0 1.92-2.54L19.4 9.5A2 2 0 0 0 17.48 8Z"/>',
   bluetooth: '<path d="m7 7 10 10-5 5V2l5 5L7 17"/>', busca: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   volta: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>', lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   atencao: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>', sobe: '<path d="m18 15-6-6-6 6"/>', desce: '<path d="m6 9 6 6 6-6"/>',
   casa: '<path d="m3 11 9-8 9 8"/><path d="M5 9.5V21h14V9.5"/>', esquerda: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', novo: '<path d="M5 12h14"/><path d="M12 5v14"/>', lapis: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
 };
-function icone(nome, tamanho = 20, traco = 2) {
+/** Todos têm o mesmo traço. Só o sinal de certo pequeno é mais grosso, para se ver. */
+function icone(nome, tamanho = 20, traco = 2.2) {
   const caixa = document.createElement("template");
   caixa.innerHTML = `<svg width="${tamanho}" height="${tamanho}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${traco}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome]}</svg>`;
   return caixa.content.firstChild;
@@ -68,7 +70,7 @@ function fecharMenu() {
 function abrirMenu(ancora, itens) {
   fecharMenu();
   const conteudo = itens instanceof Node ? [itens] : itens.filter(Boolean).filter((it, i, t) => it !== "-" || (i > 0 && i < t.length - 1 && t[i - 1] !== "-"))
-    .map((it) => it === "-" ? h("hr") : h("button" + (it[2]?.perigo ? ".perigo" : ""), { disabled: !!it[2]?.desligado, onclick: () => { fecharMenu(); it[1](); } }, it[0], it[2]?.marcado && icone("certo", 18, 3)));
+    .map((it) => it instanceof Node ? it : it === "-" ? h("hr") : h("button" + (it[2]?.perigo ? ".perigo" : "") + (it[2]?.forte ? ".forte" : ""), { disabled: !!it[2]?.desligado, onclick: () => { fecharMenu(); it[1](); } }, it[0], it[2]?.marcado && icone("certo", 18, 3)));
   const menu = menuAberto = h("div.menu", { role: "menu" }, conteudo);
   document.body.append(menu);
   const a = ancora.getBoundingClientRect(), m = menu.getBoundingClientRect();
@@ -77,6 +79,29 @@ function abrirMenu(ancora, itens) {
   if (!(itens instanceof Node)) menu.querySelector("button")?.focus();
 }
 addEventListener("pointerdown", (e) => { if (menuAberto && !menuAberto.contains(e.target)) fecharMenu(); }, true);
+
+/** O alto do menu do bastão e do da balança: como o aparelho está agora. Muda sozinho enquanto o menu está aberto.
+ *  linhas() devolve [nome, valor, pede atenção]; as vazias não aparecem. */
+function fichaDoAparelho(titulo, linhas) {
+  const tabela = h("dl"), el = h("div.aparelho", h("b", titulo), tabela);
+  el.atualizar = () => trocar(tabela, linhas().filter(Boolean), () => linhas().filter(Boolean).map(([nome, valor, alerta]) => h("div" + (alerta ? ".alerta" : ""), h("dt", nome), h("dd", valor))));
+  el.atualizar();
+  return el;
+}
+/** O botão do bastão e o da balança: o nome e, embaixo, como o aparelho está. É um elemento só, porque o peso muda o tempo todo. */
+function botaoDoAparelho(nome, desenho, abrir) {
+  const como = h("small"), el = h("button.aparelhos", { type: "button", onclick: () => abrir(el) }, icone(desenho), h("span", h("b", nome), como));
+  el.mostrar = (situacao, ligado, alerta) => {
+    if (como.textContent !== situacao) como.textContent = situacao;
+    el.classList.toggle("ligado", ligado);
+    el.classList.toggle("alerta", !!alerta);
+    el.setAttribute("aria-label", `${nome}, ${situacao}`);
+  };
+  return el;
+}
+const SINAL = { forte: "Forte", bom: "Bom", fraco: "Fraco, chegue mais perto" };
+const linhaDaBateria = (n) => ["Bateria", n == null ? "Não informa" : `${n}%`, n != null && n <= 20];
+const linhaDoSinal = (s) => s && ["Sinal", SINAL[s], s === "fraco"];
 
 /** As cores de brinco; devolve o elemento com .cor sempre atual. */
 function paleta(cores, atual, aoEscolher) {
