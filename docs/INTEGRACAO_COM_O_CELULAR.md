@@ -71,7 +71,7 @@ Os dois são JSON, com o mesmo envelope. O conteúdo vai dentro dele como texto:
 
 | Arquivo | `formato` | Conteúdo |
 |---|---|---|
-| Ida | `rebanho-para-o-celular` | `edicoes_recebidas` e `divergencias`; `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou; `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes`; `pontos` e `pontos_apagados`; `vendas_recebidas` |
+| Ida | `rebanho-para-o-celular` | `edicoes_recebidas` e `divergencias`; `fazendas`, `animais` e `brincos`, de todas as situações; `sessoes_recebidas` e `contagens_recebidas`, para o celular saber o que já chegou; `iatfs`, `manejos_do_animal`, `manejos_recebidos` e `sugestoes`; `pontos` e `pontos_apagados`; `vendas_recebidas`; `manejos_feitos` |
 | Volta | `celular-para-o-computador` | `sessoes`, com as `leituras` de cada uma; `cadastros`, com as informações extras; `contagens`, com os `itens`; `iatfs`, `manejos`, com os `animais`; `perfis`; `pontos`; `vendas` |
 
 ### Manejos e perfis (versão 4)
@@ -87,6 +87,7 @@ A versão 4 só acrescentou campos. O arquivo de volta da versão 3 continua ace
 | `iatfs[]` | as que estão em andamento: `chave`, `nome`, `dias` (`[0, 8, 10]`), `d0` e `etapas`: `{"0": [números dos animais], "8": […]}` |
 | `manejos_do_animal` | `{"número do animal": [{"data", "texto"}]}`, os 20 últimos |
 | `manejos_recebidos` | as chaves de todos os manejos que estão aqui |
+| `manejos_feitos` | opcional, sem mudar a versão do formato: os manejos finalizados que têm animal, para o Histórico do celular. Cada um: `chave`, `lote` (o que foi feito junto tem o mesmo), `tipo`, `titulo`, `produto`, `data`, `fazenda` e `animais`, uma lista de `[id do animal, valor]`. O celular troca a cópia inteira a cada arquivo. Um aplicativo anterior ignora o campo; um programa anterior não o manda, e o celular mostra só o que foi feito nele. |
 | `sugestoes` | `produtos` por tipo, `doses`, `motivos`, `nomes`, `semens` e `inseminadores` já usados |
 
 **Volta**

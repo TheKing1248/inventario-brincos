@@ -31,7 +31,7 @@ class Inicio(Pagina):
              "total": textos.plural(P.contar(self.db), "ponto", "pontos"), "aberto": ""}]}
 
     def _avisos(self, registros):
-        """No máximo dois, mais o da versão nova, e só quando há o que fazer: [{texto, acao, dados}]."""
+        """No máximo três, com o da versão nova na frente, e só quando há o que fazer ou o que saber: [{texto, acao, dados}]."""
         avisos = []
         for p in M.protocolos(self.db):
             etapa = M.proxima_etapa(M.etapas(self.db, p["id"]))
@@ -40,15 +40,18 @@ class Inicio(Pagina):
                 falta = f", faltam {etapa['faltam']}" if etapa["feita"] else ""
                 avisos.append({"texto": f"IATF {p['nome']}: D{etapa['dia']} atrasado {textos.plural(atraso, 'dia', 'dias')}{falta}",
                                "acao": "app.abrir", "dados": {"pagina": "manejo"}})
+        c = self.app.config
+        if (c.get("chegou_quando") or "")[:10] == f"{datetime.now():%d/%m/%Y}":
+            avisos.append({"texto": f"Chegou do celular hoje {c['chegou_quando'][11:]} · {c.get('chegou_texto', '')}",
+                           "acao": "app.abrir", "dados": {"pagina": "historico" if c.get("chegou_manejos") else "celular"}})
         dias = self._dias_sem_backup()
         if registros and (dias is None or dias >= DIAS_SEM_BACKUP):
             avisos.append({"texto": "Nenhum backup feito ainda" if dias is None else f"Último backup há {dias} dias",
                            "acao": "app.abrir_backup", "dados": {}})
-        avisos = avisos[-2:]
         nova = self.app.atualizacao["nova"]
         if nova:
-            avisos.insert(0, {"texto": f"Atualizar para a versão {nova['versao']}", "acao": "app.abrir_atualizacao", "dados": {}})
-        return avisos[:3]
+            return [{"texto": f"Atualizar para a versão {nova['versao']}", "acao": "app.abrir_atualizacao", "dados": {}}] + avisos[-2:]
+        return avisos[-3:]
 
     def _dias_sem_backup(self):
         try:

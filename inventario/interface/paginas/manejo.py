@@ -9,6 +9,7 @@ from datetime import date
 
 from inventario import conjuntos, idade
 from inventario import identificacao as ID
+from inventario import historico as H
 from inventario import manejo as M
 from inventario import rebanho as R
 from inventario.interface import janelas, textos
@@ -24,6 +25,7 @@ class Manejo(Pagina):
     def __init__(self, app):
         super().__init__(app)
         self.finalizado = False             # acabou de finalizar: o painel mostra o total
+        self.feito, self.faltaram = None, 0  # o dia de curral que acabou de ser finalizado e quantos faltaram do lote
         self._largar()
 
     def _largar(self):
@@ -65,7 +67,7 @@ class Manejo(Pagina):
             "lotes": R.valores_usados(self.db, "lote"), "semens": M.valores_usados(self.db, "semen"),
             "inseminadores": M.valores_usados(self.db, "inseminador"), "conjuntos": self._conjuntos()}
         if not manejos:
-            return {"andando": False, "finalizado": self.finalizado, **formularios}
+            return {"andando": False, "finalizado": self.finalizado, "faltaram": self.faltaram if self.finalizado else 0, **formularios}
         animais = M.animais_do_trabalho(self.db, manejos)
         iatf = next((m for m in manejos if m["tipo"] == M.IATF and m["dia"]), None)
         atual = self.passados[0] if self.passados and not self.esperando and not self.trocando else None
@@ -176,13 +178,19 @@ class Manejo(Pagina):
         if self.trocando:
             raise Recado("Falta ler o brinco novo.")
         nome = M.titulos(m for m in manejos if m["animais"] and m["tipo"] != M.TROCA)
-        total = M.finalizar(self.db, manejos[0]["id"])
+        feito = manejos[0]["id"]
+        total = M.finalizar(self.db, feito)
         self.app.verificar_integridade()                    # e sela o banco, como no fim de uma sessão
         self._largar()
         self.finalizado = total > 0
         if total:
+            # O resumo do dia de curral: quantos, o peso médio e quem faltou do lote.
+            dia = H.do_dia(self.db, next((m["id"] for m in manejos if m["animais"]), feito))
+            falta = dia["faltaram"] if dia else {"animais": [], "lotes": []}
+            self.feito, self.faltaram = (dia["id"] if dia else None), len(falta["animais"])
+            partes = ["animal" if total == 1 else "animais", dia["resumo"] if dia else "", H.faltaram_texto(falta)]
             self.app.mostrar(textos.OK, f"{nome} finalizado" if len(nome) < 40 else "Manejo finalizado", str(total), som="ok",
-                             detalhe="animal" if total == 1 else "animais")
+                             detalhe="  ·  ".join(p for p in partes if p))
         else:
             self.app.aguardar("Qual manejo?")
         return total
@@ -478,8 +486,17 @@ class Manejo(Pagina):
         self.app.abrir_janela(janelas.AnimaisDoManejo(self.app, manejos[0]["id"], lista, do_trabalho=lista == "feitos"))
 
     @acao
+    def ver_feito(self, faltaram=False):
+        """Do resumo de quem acabou de finalizar para o dia de curral no Histórico (ou só quem faltou)."""
+        historico = self.app.paginas["historico"]
+        historico.banco_trocado()
+        historico.manejo_id, historico.faltaram = self.feito, bool(faltaram)
+        self.app.abrir("historico")
+
+    @acao
     def anteriores(self):
-        self.app.abrir_janela(janelas.ManejosFeitos(self.app))
+        """O Histórico é uma tela do programa, não uma janela por cima."""
+        self.app.abrir("historico")
 
     @acao
     def lancar_no_fertili(self):

@@ -246,13 +246,39 @@ class TestDiaADia(ComPrograma):
         M.finalizar(self.db, ids[0])
         self.pedir("app.abrir", pagina="manejo")
         self.pedir("pagina.anteriores")
-        linhas = self.janela()["dados"]["tabela"]["linhas"]
-        self.assertEqual(len(linhas), 1, "três itens feitos juntos, uma linha")
-        self.assertIn("Polivalente", linhas[0]["valores"][1])
-        self.assertIn("Pesagem", linhas[0]["valores"][1])
-        self.assertEqual(linhas[0]["valores"][2], 2, "dois animais, e não seis")
-        self.na_janela("ver", manejo_id=linhas[0]["id"])
-        self.assertEqual(len(self.janela()["dados"]["tabela"]["linhas"]), 2, "cada animal uma vez, com tudo o que recebeu")
+        dias = self.pagina()["dias"]
+        self.assertEqual(len(dias), 1, "três itens feitos juntos, um dia de curral")
+        self.assertIn("Polivalente", dias[0]["partes"])
+        self.assertIn("Pesagem", dias[0]["partes"])
+        self.assertEqual(dias[0]["animais"], 2, "dois animais, e não seis")
+        dia = self.pagina()["dia"]
+        self.assertEqual((dia["total"], dia["resumo"]), (2, "média 300 kg"))
+        self.assertEqual([a["detalhe"] for a in dia["animais"]], ["300 kg", "300 kg"], "cada animal uma vez, com o que recebeu")
+
+    def test_historico_filtra_abre_a_ficha_e_diz_quem_faltou(self):
+        for animal in self.ids:
+            R.corrigir_animal(self.db, animal, lote="Engorda")
+        ids = M.iniciar_varios(self.db, [{"tipo": M.VACINA, "produto": "Raiva"}, {"tipo": M.PESAGEM}], self.fazenda)
+        for animal in self.ids[:-1]:                        # o último do lote não passou
+            for m in ids:
+                M.registrar_animal(self.db, m, R.animal(self.db, animal), valor="310" if m == ids[1] else "")
+        self.pedir("app.abrir", pagina="manejo")
+        self.pedir("pagina.finalizar")
+        self.assertEqual(self.pagina()["faltaram"], 1)
+        self.assertIn("Faltou 1 do lote Engorda", self.app.painel["detalhe"])
+        self.pedir("pagina.ver_feito", faltaram=True)
+        d = self.pagina()
+        self.assertEqual((d["dia"]["so_faltaram"], [a["id"] for a in d["dia"]["animais"]]), (True, [self.ids[-1]]))
+        self.pedir("pagina.voltar")
+        self.assertEqual(self.pagina()["dia"]["total"], len(self.ids) - 1)
+        self.assertEqual([t for t, _nome in self.pagina()["tipos"]], ["", M.VACINA, M.PESAGEM])
+        self.pedir("pagina.filtrar", tipo=M.PESAGEM)
+        self.assertEqual(len(self.pagina()["dias"]), 1)
+        self.pedir("pagina.ver_animal", animal_id=self.ids[0])
+        ficha = self.pagina()["animal"]
+        self.assertEqual((ficha["peso"], ficha["dias"][0]["dia"], ficha["dias"][0]["texto"]), ("310 kg", "Hoje", "Raiva · 310 kg"))
+        self.pedir("pagina.voltar")
+        self.assertIsNone(self.pagina()["animal"])
 
     def test_tela_do_celular_tambem_mostra_o_backup(self):
         self.pedir("app.abrir", pagina="celular")

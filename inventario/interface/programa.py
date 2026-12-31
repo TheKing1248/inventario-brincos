@@ -33,6 +33,7 @@ from inventario.interface.paginas.contagem import Contagem
 from inventario.interface.paginas.diferencas import Diferencas
 from inventario.interface.paginas.estoque import Estoque
 from inventario.interface.paginas.fazendas import Fazendas
+from inventario.interface.paginas.historico import Historico
 from inventario.interface.paginas.identificar import Identificar
 from inventario.interface.paginas.inicio import Inicio
 from inventario.interface.paginas.manejo import Manejo
@@ -56,7 +57,7 @@ MENU = {ESTOQUE: (("entrada", "Entrada"), ("saida", "Saída"), ("conferencia", "
                ("identificar", "Identificar"), ("transferir", "Transferir"), ("venda", "Vender")),
         CAMPO: (("pontos", "Pontos"),)}
 MODO_DA_PAGINA = {**{p: modo for modo, paginas in MENU.items() for p, _ in paginas},
-                  "resultado": ESTOQUE, "sessoes": ESTOQUE, "fazendas": GADO}     # as outras servem aos dois
+                  "resultado": ESTOQUE, "sessoes": ESTOQUE, "fazendas": GADO, "historico": GADO}     # as outras servem aos dois
 REBANHO = tuple(p for p, modo in MODO_DA_PAGINA.items() if modo == GADO)
 TRABALHO = (*estoque.MODOS, "identificar", "transferir", "contagem", "manejo", "trocar", "venda")    # páginas em que se passa o bastão
 
@@ -106,7 +107,8 @@ class Programa:
                         "brincos": Brincos(self), "resultado": Resultado(self), "sessoes": Sessoes(self),
                         "monitor": Monitor(self), "identificar": Identificar(self), "transferir": Transferir(self),
                         "contagem": Contagem(self), "manejo": Manejo(self), "animais": Animais(self), "fazendas": Fazendas(self),
-                        "celular": Celular(self), "diferencas": Diferencas(self), "pontos": Pontos(self), "venda": Venda(self)}
+                        "celular": Celular(self), "diferencas": Diferencas(self), "pontos": Pontos(self), "venda": Venda(self),
+                        "historico": Historico(self)}
         self._comecar(prep)
 
     def _comecar(self, prep):

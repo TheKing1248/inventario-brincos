@@ -306,8 +306,9 @@ class TestTelaManejo(ComPrograma):
         self.assertEqual(self.pedir("pagina.finalizar"), 1)
         self.assertTrue(self.pagina()["finalizado"])
         self.pedir("pagina.anteriores")
-        self.na_janela("ver", manejo_id=1)
-        self.assertEqual(len(self.janela()["dados"]["tabela"]["linhas"]), 1)
+        self.assertEqual(self.app.pagina, "historico", "o Histórico é uma tela, não uma janela")
+        self.pedir("pagina.ver", manejo_id=1)
+        self.assertEqual(len(self.pagina()["dia"]["animais"]), 1)
 
     def test_iatf_em_andamento_aparece_com_a_proxima_etapa(self):
         self.pedir("pagina.iniciar", tipo="iatf", fazenda_id=self.fazenda, data=br(HOJE - timedelta(8)), categoria="Vaca")

@@ -874,7 +874,28 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 
 **Falta conferir:** tudo com a balança de verdade, no Mac. Guia: [VENDA.md](VENDA.md).
 
-## 56. O programa do Mac se atualiza pelo GitHub (30/12/2026)
+## 56. Usabilidade refeita: Histórico como tela e integração mais clara (30/12/2026)
+
+**Pedido:** o dono achou muito ruim a forma de ver o histórico de manejos e pediu o pente fino refeito, com foco em UX, UI e usabilidade, e uma integração melhor entre o programa e o aplicativo.
+
+**O que estava errado:** o histórico era uma planilha numa janela branca por cima do programa (e uma fila de janelinhas com texto corrido no celular). Não respondia às perguntas do curral: quando foi a última aftosa, quantos passaram, quem faltou, quanto este animal ganhou.
+
+**O que foi feito no computador:**
+- página **Histórico** (`inventario/historico.py` e `interface/paginas/historico.py`), no lugar das janelas `ManejosFeitos` e `AnimaisDoManejo` como entrada: dias de curral à esquerda, o dia ou a ficha do animal à direita, filtro por tipo, e o bastão abre a ficha;
+- ao finalizar, o painel traz o peso médio e quem faltou do lote, com **Faltaram N** e **Ver o dia**;
+- a tela inicial conta o que chegou do celular no dia (até três avisos);
+- o arquivo para o celular leva `manejos_feitos`, para o Histórico de lá mostrar também o que foi lançado aqui;
+- os textos da troca usam os nomes novos do aplicativo, e "Nada novo" no lugar de "Nada de novo".
+
+**Decisões:**
+- **Dia de curral** é a unidade do histórico, nos dois programas, com as mesmas palavras e a mesma ordem.
+- **Quem faltou** usa o lote de hoje: só nos lotes em que pelo menos a metade passou e só por 7 dias. A regra é igual no aplicativo (`Past.kt`).
+- O formato da troca continua o **7** e o esquema do banco continua o **6**: o campo novo é opcional, então programa e aplicativo não precisam ser instalados juntos.
+- As janelas antigas continuam no código para a ficha completa (**Editar**) e para apagar um animal de um manejo, a partir da tela de Manejo.
+
+**Conferido:** 423 testes, e as telas fotografadas na página de verdade com dados inventados. Falta conferir no Mac, com o bastão.
+
+## 57. O programa do Mac se atualiza pelo GitHub (30/12/2026)
 
 **Pedido:** "coloque no Mac o mesmo esquema de atualização pelo GitHub" que o aplicativo do celular ganhou no mesmo dia.
 
