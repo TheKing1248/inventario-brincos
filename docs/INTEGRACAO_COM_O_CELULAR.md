@@ -180,6 +180,16 @@ O número do formato não mudou: quem não conhece o campo troca o resto normalm
 - `kg` com vírgula; vazio quando o animal foi sem peso;
 - só vão as vendas finalizadas. O computador dá a baixa e responde em `vendas_recebidas`, com as chaves. As regras estão em [VENDA.md](VENDA.md).
 
+### Pesagens sem número (31/12/2026, campo opcional na versão 7)
+
+```json
+"pesagens": [{"chave": "3b9e…", "nome": "Bezerros do pasto 3", "inicio": "2026-12-31 08:00:00", "fim": "2026-12-31 08:40:00",
+  "pesos": [{"kg": "202,5", "pesado_em": "2026-12-31 08:05:00", "da_balanca": true}]}]
+```
+
+- só vão as pesagens finalizadas, com os pesos na ordem em que foram feitos. O computador guarda e responde em `pesagens_recebidas`, com as chaves;
+- nenhum animal é criado nem alterado.
+
 ### Edições e diferenças (versão 4)
 
 Cada item de `cadastros` e de `perfis` traz só os campos que mudaram no celular e mais:

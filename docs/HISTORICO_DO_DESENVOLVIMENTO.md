@@ -929,3 +929,17 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Decisão:** nenhum peso duvidoso é gravado sozinho. Um peso posto depois num animal só (**Mudar só este**) é sempre digitado, porque quem está em cima pode ser outro.
 
 **Conferido:** testes novos em `testes/test_balanca_bluetooth.py`, com balança simulada e formatos inventados, e as telas em Chromium. **Falta** a balança de verdade.
+
+## 59. Só pesar, e o botão da balança (31/12/2026)
+
+**Pedidos:** um modo para apenas pesar animais sem número, e um menu da balança igual ao do bastão. No celular e no computador.
+
+**O que mudou:**
+- `pesagem.py` e `interface/paginas/pesar.py`: a página **Só pesar**. O número do animal é a ordem do peso, e o cadastro não é tocado;
+- tabelas `pesagens` e `pesagem_pesos`: o esquema do banco passou a **7**;
+- a troca com o celular continua no formato **7**, com os campos opcionais `pesagens` e `pesagens_recebidas`;
+- o botão **Balança** no alto de todas as páginas. Ligada por ele, a balança fica ligada ao mudar de página.
+
+**Defeito achado nas simulações:** o mostrador da balança era refeito a cada peso, e o clique em "É o do visor?" podia se perder. Agora só o texto muda.
+
+**Conferido:** 457 testes, as telas em Chromium com balança simulada e um arquivo de pesagem feito pelo código do aplicativo e lido aqui. **Falta** a balança de verdade.

@@ -11,7 +11,9 @@ Desde a 3.0.0, quem monta e publica cada versão é o GitHub, e o programa insta
 - **A pesagem do Manejo também pega o peso da balança:** lê o brinco, grava o peso e segue.
 - **O programa aprende a balança enquanto você trabalha.** O formato do peso no Bluetooth não é público. Digite o peso do visor: depois de três animais de pesos diferentes, se ele descobrir onde o peso está, pergunta se pode passar a pegá-lo sozinho.
 - **O primeiro peso de uma balança nova é conferido** com o visor antes de ser gravado.
-- Igual no aplicativo do celular 0.21. Os dados e o arquivo de troca não mudam. Falta provar com a balança de verdade.
+- **Só pesar:** tarefa nova no Manejo com gado, para animais sem brinco nem número. Cada peso, da balança ou digitado, vira o animal 1, 2, 3…, com contagem, total e média. Nenhum animal é criado no cadastro. As pesagens do celular chegam na sincronização.
+- **Botão Balança** no alto de todas as telas, ao lado do botão do bastão: conectar, ver o peso, registro e desconectar.
+- Igual no aplicativo do celular 0.21. Os dados continuam; o banco ganha as tabelas das pesagens (esquema 7), e uma versão anterior do programa não abre mais esse banco. Uma cópia é guardada antes de atualizar. Falta provar com a balança de verdade.
 
 ## 3.0.0 (30/12/2026)
 

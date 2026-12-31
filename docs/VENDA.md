@@ -12,6 +12,18 @@
 
 Clicar num animal da fita permite **pesar de novo** ou **tirar da venda**. Clicar na faixa com os totais muda comprador, preço, data e documento. Em **•••** estão as vendas feitas, que podem ser vistas, exportadas para planilha ou **reabertas** para corrigir.
 
+## Só pesar, sem brinco nem número
+
+![Só pesar](imagens/pesar.png)
+
+1. Em **Manejo com gado → Só pesar**, clique em **Começar pesagem**. O nome é opcional.
+2. Suba o animal. O peso firme vira o **animal 1**; depois que a balança esvaziar, o próximo vira o 2. Sem balança, digite o peso e tecle Enter.
+3. **Finalizar** guarda a pesagem. **Pesagens feitas** mostra todas, inclusive as que vieram do celular.
+
+Nenhum animal é criado no cadastro, e um brinco lido nessa tela não é gravado. Para pesar com brinco, use o **Manejo**.
+
+O botão **Balança**, no alto de todas as telas, conecta a S3, mostra o peso e o registro. Ligada por ele, a balança continua ligada ao mudar de tela.
+
 ## 2. Regras
 
 - O animal entra na venda na leitura do brinco, mesmo sem peso. Ninguém se perde porque a balança falhou.
