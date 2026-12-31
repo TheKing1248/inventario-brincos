@@ -13,6 +13,7 @@ from inventario import contagem as C
 from inventario import idade
 from inventario import identificacao as ID
 from inventario import manejo as M
+from inventario import pesagem as PS
 from inventario import pontos as P
 from inventario import preco as PRECO
 from inventario import rebanho as R
@@ -67,6 +68,57 @@ class EscolherBastao(Janela):
     def conectar(self, posicao):
         self.fechar()
         self.app.conectar_bastao(*self.lista[posicao][:2])
+
+
+class EscolherBalanca(EscolherBastao):
+    """Sempre pergunta: o nome que a S3 mostra no Bluetooth não é conhecido."""
+    tipo = "balanca"
+
+    @acao
+    def conectar(self, posicao):
+        self.fechar()
+        self.app.balanca.conectar(*self.lista[posicao][:2])
+
+    @acao
+    def fechar(self):
+        super().fechar()
+        if self.app.balanca.ble and self.app.balanca.endereco:      # a busca desligou a que estava em uso
+            self.app.balanca.ble.ligar(self.app.balanca.endereco)
+
+
+class FormatoDaBalanca(Janela):
+    """Os pesos digitados explicaram o que a balança manda. Só com o sim o peso passa a entrar sozinho."""
+    tipo = "formato_balanca"
+
+    def __init__(self, app, provas):
+        super().__init__(app)
+        self.provas = provas
+
+    def dados(self):
+        return {"provas": [f"{textos.em_kg(kg)} kg" for kg in self.provas]}
+
+    @acao
+    def aceitar(self):
+        self.app.balanca.aceitar()
+        super().fechar()
+
+    @acao
+    def fechar(self):
+        self.app.balanca.recusar()
+        super().fechar()
+
+
+class RegistroDaBalanca(Janela):
+    """O que a balança mandou pelo Bluetooth, para descobrir o formato dela."""
+    tipo = "registro_balanca"
+
+    def dados(self):
+        return {"linhas": list(self.app.balanca.registro)}
+
+    @acao
+    def salvar(self, caminho):
+        with open(caminho, "w", encoding="utf-8") as f:
+            f.writelines(linha + "\n" for linha in self.app.balanca.registro)
 
 
 class ApagarGuardadas(Janela):
@@ -910,6 +962,60 @@ class AnimaisDaVenda(Janela):
     @acao
     def tirar(self, linha):
         self.app.paginas["venda"].apagar(linha)
+
+
+class PesosDaPesagem(Janela):
+    tipo = "pesos"
+
+    def __init__(self, app, pesagem_id):
+        super().__init__(app)
+        self.pesagem_id = pesagem_id
+
+    def dados(self):
+        from inventario.interface.paginas.pesar import titulo
+        p, r = PS.pesagem(self.db, self.pesagem_id), PS.resumo(self.db, self.pesagem_id)
+        linhas = [(i["id"], (i["numero"], i["kg"], i["pesado_em"][11:16], "balança" if i["da_balanca"] else "digitado"), "")
+                  for i in PS.itens(self.db, self.pesagem_id)]
+        return {"titulo": titulo(p), "tabela": tabela(("Animal", "Peso (kg)", "Hora", "De onde veio"), linhas),
+                "resumo": f"{textos.plural(r['animais'], 'animal', 'animais')}  ·  {textos.em_kg(r['kg'])} kg  ·  média de {textos.em_kg(r['media'])} kg"
+                          f"  ·  de {textos.em_kg(r['leve'])} a {textos.em_kg(r['pesado'])} kg" if r["animais"] else "Nenhum animal pesado"}
+
+
+class PesagensFeitas(Janela):
+    """As pesagens de animais sem número, daqui e do celular."""
+    tipo = "pesagens"
+
+    def dados(self):
+        from inventario.interface.paginas.pesar import titulo
+        linhas, abertas = [], []
+        for p in PS.listar(self.db):
+            r = PS.resumo(self.db, p["id"])
+            linhas.append((p["id"], (dia_br(p["inicio"][:10]), titulo(p), r["animais"], textos.em_kg(r["kg"]),
+                                     textos.em_kg(r["media"]) if r["animais"] else "", "" if p["fim"] else "em andamento"), ""))
+            if not p["fim"]:
+                abertas.append(p["id"])
+        return {"tabela": tabela(("Data", "Pesagem", "Animais", "Peso (kg)", "Média (kg)", "Situação"), linhas), "abertas": abertas}
+
+    @acao
+    def ver(self, pesagem_id):
+        self.app.abrir_janela(PesosDaPesagem(self.app, pesagem_id))
+
+    @acao
+    def planilha(self, pesagem_id, caminho):
+        p = PS.pesagem(self.db, pesagem_id)
+        exportar_csv(caminho, ("data", "pesagem", "animal", "peso kg", "hora", "origem"),
+                     [(dia_br(p["inicio"][:10]), p["nome"], i["numero"], i["kg"], i["pesado_em"][11:16],
+                       "balança" if i["da_balanca"] else "digitado") for i in reversed(PS.itens(self.db, pesagem_id))])
+        self.app.avisar("Planilha salva")
+
+    @acao
+    def continuar(self, pesagem_id):
+        PS.reabrir(self.db, pesagem_id)
+        self.app.abrir("pesar")
+
+    @acao
+    def apagar(self, pesagem_id):
+        PS.apagar(self.db, pesagem_id)
 
 
 class VendasFeitas(Janela):

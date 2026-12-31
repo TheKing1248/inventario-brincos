@@ -33,6 +33,8 @@ Regras das vendas (inventario/venda.py):
     - os animais recebem a baixa "vendido", com o peso e o valor; o que aqui consta como morto ou sumido fica como está;
     - o campo "vendas" é opcional: um programa ou aplicativo sem ele continua trocando o resto.
 
+Regras das pesagens sem número (inventario/pesagem.py): só chegam as finalizadas, uma vez só. O campo "pesagens" é opcional.
+
 Regras dos pontos marcados com o GPS (inventario/pontos.py):
     - ponto que já está aqui, mesmo apagado ou alterado, fica como está;
     - ponto com erro é ignorado; o de fazenda que não existe mais aqui entra sem fazenda.
@@ -51,6 +53,7 @@ from datetime import datetime
 from inventario import contagem as C
 from inventario import estoque as E
 from inventario import identificacao as ID
+from inventario import pesagem as PS
 from inventario import pontos as P
 from inventario import preco as PRECO
 from inventario import rebanho as R
@@ -121,7 +124,7 @@ def exportar_rebanho(banco, caminho):
         "contagens_recebidas": [dict(c) for c in contagens],
         "edicoes_recebidas": [r[0] for r in banco.con.execute("SELECT chave FROM edicoes_recebidas")],
         "divergencias": len(D.pendentes(banco)),
-        "vendas_recebidas": V.chaves_recebidas(banco),
+        "vendas_recebidas": V.chaves_recebidas(banco), "pesagens_recebidas": PS.chaves_recebidas(banco),
         **celular_manejo.exportar(banco), **P.para_o_celular(banco)}))
     log.info("Exportado para o celular: %s, %d animal(is), %d brinco(s)", caminho, len(animais), len(brincos))
     return len(animais), len(brincos)
@@ -134,7 +137,7 @@ def importar(banco, caminho):
     linhas ignoradas (com erro)."""
     conteudo = _abrir(caminho)
     banco.backup(os.path.join(os.path.dirname(banco.caminho), PASTA_DAS_COPIAS), manter=MANTER_COPIAS, automatico=True)
-    total = dict.fromkeys(("brincos", "sessoes", "contagens", "animais", "manejos", "perfis", "pontos", "vendas", "sem_efeito",
+    total = dict.fromkeys(("brincos", "sessoes", "contagens", "animais", "manejos", "perfis", "pontos", "vendas", "pesagens", "sem_efeito",
                            "divergencias", "ignoradas"), 0)
     # como estava aqui antes deste arquivo: o que ele mesmo mudar não é diferença entre os dois lados
     fichas = {c.get("tag"): banco.brinco(c.get("tag") or "") for c in conteudo["cadastros"]}
@@ -148,6 +151,8 @@ def importar(banco, caminho):
         celular_manejo.importar(banco, conteudo, ultimo_animal, total, trocas)
         for v in conteudo.get("vendas") or ():
             _importar_venda(banco, v, total, trocas)
+        for p in conteudo.get("pesagens") or ():
+            _importar_pesagem(banco, p, total)
         _importar_pontos(banco, conteudo.get("pontos") or (), total)
     log.info("Importado do celular %s: %s", caminho, total)
     return total
@@ -404,6 +409,16 @@ def _achar_animal(banco, chip, visual, marca_fogo, numero, trocas=None, quando="
         return numero
     vivos = [i for i, situacao in ids.items() if situacao == "rebanho"]     # a marca de um vendido pode ser usada de novo
     return vivos[0] if len(vivos) == 1 else None
+
+
+def _importar_pesagem(banco, p, total):
+    """Uma pesagem de animais sem número, finalizada no celular."""
+    try:
+        if not _data_valida(p.get("inicio")) or not _data_valida(p.get("fim")):
+            raise ValueError("sem data")
+        total["pesagens"] += PS.receber(banco, p)
+    except (AttributeError, TypeError, ValueError) as e:
+        raise ErroCelular("Uma pesagem chegou incompleta. Nada foi importado. Envie de novo do celular.") from e
 
 
 def _importar_venda(banco, v, total, trocas):

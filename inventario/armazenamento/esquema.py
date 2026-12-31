@@ -23,6 +23,7 @@ Módulo Rebanho (regras em inventario/rebanho.py):
     manejos_apagados  as chaves dos que foram apagados aqui, para o celular não os trazer de volta
 
     vendas          cada venda de gado: comprador, preço, data (regras em inventario/venda.py)
+    pesagens        pesagens de animais sem número, com os pesos em pesagem_pesos (regras em inventario/pesagem.py)
     venda_animais   os animais de cada venda, com o peso de cada um
 
 Troca com o celular:
@@ -223,6 +224,21 @@ CREATE TABLE IF NOT EXISTS venda_animais (
     UNIQUE (venda_id, animal_id)
 );
 CREATE INDEX IF NOT EXISTS ix_venda_animais ON venda_animais(animal_id);
+CREATE TABLE IF NOT EXISTS pesagens (
+    id           INTEGER PRIMARY KEY,
+    chave        TEXT NOT NULL UNIQUE,        -- a mesma no computador e no celular
+    nome         TEXT NOT NULL DEFAULT '',
+    inicio       TEXT NOT NULL,
+    fim          TEXT                         -- vazio = pesagem em andamento
+);
+CREATE TABLE IF NOT EXISTS pesagem_pesos (
+    id           INTEGER PRIMARY KEY,
+    pesagem_id   INTEGER NOT NULL REFERENCES pesagens(id),
+    kg           TEXT NOT NULL,               -- 402,5
+    da_balanca   INTEGER NOT NULL DEFAULT 0,  -- 0 = peso digitado
+    pesado_em    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_pesagem_pesos ON pesagem_pesos(pesagem_id);
 CREATE TABLE IF NOT EXISTS divergencias (
     id             INTEGER PRIMARY KEY,
     tipo           TEXT NOT NULL,             -- brinco ou animal
@@ -283,7 +299,7 @@ MIGRACOES = [
                                                   "registro", "sisbov")),
 ]
 
-VERSAO_DO_ESQUEMA = 6       # aumente ao mudar tabelas ou colunas
+VERSAO_DO_ESQUEMA = 7       # aumente ao mudar tabelas ou colunas
 MAIS_NOVO = "este banco foi gravado por uma versão mais nova do programa. Atualize o programa para usá-lo"
 
 

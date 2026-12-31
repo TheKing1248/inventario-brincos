@@ -912,3 +912,34 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 - só o aplicativo empacotado se troca. Pela pasta baixada, o programa só avisa.
 
 **Como foi conferido:** 15 testes novos (`testes/test_atualizacao.py`), inclusive o roteiro da troca rodando de verdade com pastas de teste: troca, falha com volta do anterior, nomes com espaço e aspas. O GitHub montou o aplicativo num Mac de verdade a partir do ramo. A troca num Mac com o programa aberto ainda não foi vista.
+
+## 58. Balança S3 por Bluetooth, no Manejo e na venda (31/12/2026)
+
+**Pedido:** ligar a balança eletrônica por Bluetooth, só a S3, no celular e no computador. Não haverá teste com peso em cima.
+
+**O problema:** o formato do peso da S3 no Bluetooth não aparece em nenhuma fonte pública, e não dá para descobri-lo com a balança vazia.
+
+**O que mudou:**
+- `balanca/aprendiz.py`: descobre o formato pelos pesos digitados no trabalho e só o usa depois do sim da pessoa. É igual ao do aplicativo;
+- `balanca/conexao_ble.py`: escuta a balança, reconecta sozinha e nunca escreve nela;
+- `interface/balanca.py`: junta cabo e Bluetooth para as telas, no lugar do que estava só na página de venda;
+- a pesagem do **Manejo** passou a receber o peso da balança, com um peso por animal;
+- o primeiro peso de uma balança nova é conferido com o visor, inclusive pelo cabo.
+
+**Decisão:** nenhum peso duvidoso é gravado sozinho. Um peso posto depois num animal só (**Mudar só este**) é sempre digitado, porque quem está em cima pode ser outro.
+
+**Conferido:** testes novos em `testes/test_balanca_bluetooth.py`, com balança simulada e formatos inventados, e as telas em Chromium. **Falta** a balança de verdade.
+
+## 59. Só pesar, e o botão da balança (31/12/2026)
+
+**Pedidos:** um modo para apenas pesar animais sem número, e um menu da balança igual ao do bastão. No celular e no computador.
+
+**O que mudou:**
+- `pesagem.py` e `interface/paginas/pesar.py`: a página **Só pesar**. O número do animal é a ordem do peso, e o cadastro não é tocado;
+- tabelas `pesagens` e `pesagem_pesos`: o esquema do banco passou a **7**;
+- a troca com o celular continua no formato **7**, com os campos opcionais `pesagens` e `pesagens_recebidas`;
+- o botão **Balança** no alto de todas as páginas. Ligada por ele, a balança fica ligada ao mudar de página.
+
+**Defeito achado nas simulações:** o mostrador da balança era refeito a cada peso, e o clique em "É o do visor?" podia se perder. Agora só o texto muda.
+
+**Conferido:** 457 testes, as telas em Chromium com balança simulada e um arquivo de pesagem feito pelo código do aplicativo e lido aqui. **Falta** a balança de verdade.

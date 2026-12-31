@@ -54,6 +54,10 @@ class Plataforma:
         self._usado = False
         self._anterior = None
 
+    def perder(self):
+        """Não há peso agora, mas quem está em cima continua o mesmo."""
+        self.agora = self._anterior = None
+
     def receber(self, peso):
         """Um peso chegou. Devolve True quando já há peso firme para o animal que está em cima."""
         anterior, self.agora = self.agora, peso
