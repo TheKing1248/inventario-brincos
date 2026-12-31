@@ -20,6 +20,17 @@ const quieto = { quieto: true };        // o erro aparece dentro da janela, não
 JANELAS.bastao = (d, j) => ({ classe: "estreito", el: [h("h2", "Qual é o bastão?"), h("div.miolo", d.aparelhos.map((a, i) =>
   h("button.opcao" + (a.provavel ? ".on" : ""), { onclick: () => j("conectar", { posicao: i }) }, a.nome, h("small", a.sinal > -65 ? "perto" : a.sinal > -85 ? "médio" : "longe"))))] });
 
+JANELAS.balanca = (d, j) => ({ classe: "estreito", el: [h("h2", "Qual é a balança?"), h("div.miolo", d.aparelhos.map((a, i) =>
+  h("button.opcao" + (a.provavel ? ".on" : ""), { onclick: () => j("conectar", { posicao: i }) }, a.nome, h("small", a.sinal > -65 ? "perto" : a.sinal > -85 ? "médio" : "longe"))))] });
+
+JANELAS.formato_balanca = (d, j) => ({ classe: "estreito", el: [h("h2", "O programa entendeu a balança"), h("div.miolo",
+  h("p", { style: "font-size:18.5px;margin:0" }, "Estes pesos que você digitou batem com o que ela manda:"), h("p.provas", d.provas.map((p) => h("b", p))),
+  h("p", { style: "font-size:18.5px;margin:0" }, "Quer que o peso passe a entrar sozinho?")),
+  h("div.botoes", h("button.botao", { onclick: () => j("fechar") }, "Não"), h("button.botao.forte.fim", { onclick: () => j("aceitar") }, "Sim, entrar sozinho"))] });
+
+JANELAS.registro_balanca = (d, j) => ({ classe: "largo", el: [h("h2", "Registro da balança"), h("div.miolo.cheio", h("pre.registro", d.linhas.join("\n") || "Nada ainda. Conecte a balança pelo Bluetooth.")),
+  h("div.botoes", h("button.botao.forte.fim", { disabled: !d.linhas.length, onclick: () => comArquivo("salvar_log", "balanca", "", (caminho) => j("salvar", { caminho })) }, "Salvar cópia…"))] });
+
 JANELAS.apagar_guardadas = (d, j) => {
   const titulo = h("h2"), texto = h("p", { style: "font-size:18.5px;margin:0", role: "status" }), botoes = h("div.botoes"), voltar = () => botoes.querySelector(".voltar")?.focus({ preventScroll: true });
   const fechar = (rotulo) => h("button.botao.fim.voltar", { onclick: () => j("fechar") }, rotulo);

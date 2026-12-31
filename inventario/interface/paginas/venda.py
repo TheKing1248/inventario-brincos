@@ -12,7 +12,6 @@ from inventario import identificacao as ID
 from inventario import preco as P
 from inventario import rebanho as R
 from inventario import venda as V
-from inventario.balanca.protocolo import Plataforma
 from inventario.interface import emissao, janelas, textos
 from inventario.interface.acoes import Recado, acao
 from inventario.interface.paginas import Pagina, opcoes_de_fazenda
@@ -35,7 +34,6 @@ def ler_preco(tipo, texto, rendimento):
 class Venda(Pagina):
     def __init__(self, app):
         super().__init__(app)
-        self.plataforma = Plataforma()
         self.venda_id = self.finalizada = None
         self._largar()
 
@@ -81,12 +79,6 @@ class Venda(Pagina):
                 "animais": r["animais"], "sem_peso": r["sem_peso"], "kg": textos.em_kg(r["kg"]), "media": textos.em_kg(r["media"]) if r["media"] else "",
                 "arrobas": textos.em_kg(r["arrobas"]) if r["arrobas"] else "", "valor": P.reais(r["valor"]) if r["valor"] is not None else "",
                 "esperando": espera["id"] if espera else None, "ultimos": ultimos, "pode_apagar": bool(self.feitos)}
-
-    def balanca(self):
-        """O peso de agora, que muda várias vezes por segundo: vai fora de dados(), para não redesenhar a tela toda."""
-        p = self.plataforma.agora
-        return {**self.app.balanca_situacao, "kg": textos.em_kg(p.kg) if p else "", "estavel": bool(p and p.estavel),
-                "usado": self.plataforma.usado, "vazia": p is None or p.kg < self.plataforma.vazia_kg}
 
     # ------------------------- começar e finalizar -------------------------
     @acao
@@ -188,26 +180,22 @@ class Venda(Pagina):
             return
         ficou = "  ·  o anterior ficou sem peso" if anterior is not None and not anterior["kg"] else ""
         self.app.mostrar(textos.NOVO, "Falta o peso", som="novo", **quem,
-                         detalhe=("Esperando a balança firmar" if self.app.balanca_situacao["estado"] == "conectado"
+                         detalhe=("Esperando a balança firmar" if self.app.balanca.plataforma.agora
                                   else "Digite o peso") + ficou)
 
     # ------------------------- o peso -------------------------
-    def peso_lido(self, peso):
-        self.plataforma.receber(peso)
+    def peso_chegou(self):
         if self.venda_id is not None and self.esperando:
             self._receber_peso()
 
-    def balanca_caiu(self):
-        self.plataforma.zerar()
-
     def _receber_peso(self):
         """Grava o peso firme no animal que espera. Devolve False se a balança ainda não tem um."""
-        kg = self.plataforma.firme
+        kg = self.app.balanca.firme
         if kg is None or not V.PESO_MINIMO <= kg <= V.PESO_MAXIMO:
             return False
         self._na_balanca = self.esperando
         self._pesar(self.esperando, kg, da_balanca=True)
-        self.plataforma.usar()
+        self.app.balanca.plataforma.usar()
         return True
 
     def _pesar(self, item_id, texto, da_balanca=False):
@@ -230,9 +218,9 @@ class Venda(Pagina):
         if not item_id:
             return False
         esperava = item_id == self.esperando
-        self._pesar(item_id, texto)
+        kg = self._pesar(item_id, texto)
         if esperava:
-            self.plataforma.ocupar()
+            self.app.balanca.digitado(str(kg).replace(",", "."))
         return True
 
     @acao
@@ -242,7 +230,7 @@ class Venda(Pagina):
         if i is None:
             return
         self.esperando = item_id
-        self.plataforma.liberar()
+        self.app.balanca.plataforma.liberar()
         self.app.mostrar(textos.NOVO, "Pesar de novo", detalhe=f"Tem {i['kg']} kg" if i["kg"] else "Ainda sem peso",
                          **textos.partes_do_animal(R.animal(self.db, i["animal_id"])))
 
@@ -261,7 +249,7 @@ class Venda(Pagina):
             self.esperando = None
         if self._na_balanca == item_id:         # ainda pode estar em cima: lido de novo, é pesado de novo
             self._na_balanca = None
-            self.plataforma.liberar()
+            self.app.balanca.plataforma.liberar()
         self.app.esquecer_repeticao()
         self.app.mostrar(textos.ESPERA, "Saiu da venda", detalhe="Continua no rebanho.", **quem)
 

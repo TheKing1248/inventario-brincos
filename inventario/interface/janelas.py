@@ -69,6 +69,57 @@ class EscolherBastao(Janela):
         self.app.conectar_bastao(*self.lista[posicao][:2])
 
 
+class EscolherBalanca(EscolherBastao):
+    """Sempre pergunta: o nome que a S3 mostra no Bluetooth não é conhecido."""
+    tipo = "balanca"
+
+    @acao
+    def conectar(self, posicao):
+        self.fechar()
+        self.app.balanca.conectar(*self.lista[posicao][:2])
+
+    @acao
+    def fechar(self):
+        super().fechar()
+        if self.app.balanca.ble and self.app.balanca.endereco:      # a busca desligou a que estava em uso
+            self.app.balanca.ble.ligar(self.app.balanca.endereco)
+
+
+class FormatoDaBalanca(Janela):
+    """Os pesos digitados explicaram o que a balança manda. Só com o sim o peso passa a entrar sozinho."""
+    tipo = "formato_balanca"
+
+    def __init__(self, app, provas):
+        super().__init__(app)
+        self.provas = provas
+
+    def dados(self):
+        return {"provas": [f"{textos.em_kg(kg)} kg" for kg in self.provas]}
+
+    @acao
+    def aceitar(self):
+        self.app.balanca.aceitar()
+        super().fechar()
+
+    @acao
+    def fechar(self):
+        self.app.balanca.recusar()
+        super().fechar()
+
+
+class RegistroDaBalanca(Janela):
+    """O que a balança mandou pelo Bluetooth, para descobrir o formato dela."""
+    tipo = "registro_balanca"
+
+    def dados(self):
+        return {"linhas": list(self.app.balanca.registro)}
+
+    @acao
+    def salvar(self, caminho):
+        with open(caminho, "w", encoding="utf-8") as f:
+            f.writelines(linha + "\n" for linha in self.app.balanca.registro)
+
+
 class ApagarGuardadas(Janela):
     """Apaga as leituras da memória do bastão. Conta, pergunta e só então apaga."""
     tipo = "apagar_guardadas"

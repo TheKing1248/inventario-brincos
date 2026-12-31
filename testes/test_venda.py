@@ -24,6 +24,7 @@ class TestVenda(ComPrograma):
         self.fazenda = R.salvar_fazenda(self.db, "Modelo")
         self.animais = [R.identificar_animal(self.db, self.fazenda, chip=c, categoria="Boi")["animal_id"] for c in CHIPS[:3]]
         self.pedir("app.abrir", pagina="venda")
+        self.app.config["balancas_conferidas"] = ["", "cabo"]        # o primeiro peso já foi conferido com o visor
 
     def comecar(self, **dados):
         return self.pedir("pagina.iniciar", **{"fazenda_id": self.fazenda, "comprador": "Comprador Teste", "tipo": "arroba",

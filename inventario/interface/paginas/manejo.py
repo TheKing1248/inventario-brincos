@@ -31,6 +31,7 @@ class Manejo(Pagina):
     def _largar(self):
         self.passados = []                  # ids dos animais que passaram agora, o mais novo primeiro (para o Cmd+Z)
         self.esperando = None               # quem espera o peso ou o resultado: {tag, animal_id, pedem: [ids]}
+        self._na_balanca = None             # quem recebeu o último peso da balança
         self.trocando = None                # quem espera a leitura do brinco novo: {animal_id, motivo}
 
     def banco_trocado(self):
@@ -75,7 +76,7 @@ class Manejo(Pagina):
         return {**formularios, "andando": True, "animais": len(animais), "na_etapa": iatf["animais"] if iatf else None,
                 "faltando": len(M.faltando(self.db, iatf["id"])) if iatf else 0,
                 "pode_apagar": bool(self.passados or self.esperando or self.trocando),
-                "pede": self._pede(),
+                "pede": self._pede(), "pesa": any(m["tipo"] == M.PESAGEM for m in lista) or self._espera_peso(),
                 "trocando": bool(self.trocando), "motivos_da_troca": list(M.MOTIVOS_DA_TROCA), "cores": list(ID.CORES_BRINCO),
                 "manejos": [{"id": m["id"], "titulo": M.titulo(m), "ligado": bool(m["na_lista"])} for m in manejos
                             if m["tipo"] != M.TROCA],
@@ -296,6 +297,9 @@ class Manejo(Pagina):
     def _perguntar(self, avisos=()):
         """O animal fica na tela até vir o peso ou o resultado. Só então esse manejo é gravado."""
         e = self.esperando
+        e["avisos"] = list(dict.fromkeys([*e["avisos"], *avisos]))
+        if self._receber_peso():
+            return
         animal = R.animal(self.db, e["animal_id"]) if e["animal_id"] else None
         quem = textos.partes_do_animal(animal) if animal else textos.partes(e["tag"])
         self.app.mostrar(textos.ESPERA, textos.PERGUNTAS[M.manejo(self.db, e["pedem"][0])["tipo"]], som="novo",
@@ -321,6 +325,33 @@ class Manejo(Pagina):
     @acao
     def responder(self, valor):
         """O valor do animal que está na tela, como texto ou uma lista com as partes. Devolve True se foi gravado."""
+        pesando = self._espera_peso()
+        gravou = self._responder(valor)
+        if gravou and pesando:
+            escrito = valor[0] if isinstance(valor, list) else valor
+            self.app.balanca.digitado(M.ler_valor(M.PESAGEM, escrito).replace(",", "."))
+        return gravou
+
+    def _espera_peso(self):
+        return bool(self.esperando) and M.manejo(self.db, self.esperando["pedem"][0])["tipo"] == M.PESAGEM
+
+    def peso_chegou(self):
+        """A balança mandou um peso. Os outros valores do animal continuam sendo respondidos à mão."""
+        self._receber_peso()
+
+    def _receber_peso(self):
+        """Grava o peso firme no animal da tela. Devolve False se não é hora ou se a balança ainda não tem um."""
+        kg = self.app.balanca.firme
+        if kg is None or kg > 1500 or not self._espera_peso() or self.esperando.get("a_mao"):
+            return False
+        self.app.balanca.plataforma.usar()
+        espera = self.esperando
+        self._responder(f"{kg:.1f}")
+        self._na_balanca = espera["animal_id"]
+        self.app.mudou()
+        return True
+
+    def _responder(self, valor):
         e = self.esperando
         if not e:
             return False
@@ -400,7 +431,8 @@ class Manejo(Pagina):
             return
         if feito and m["tipo"] in M.COM_VALOR:
             M.conferir_animal(m, animal)
-            self.esperando = {"tag": "", "animal_id": animal_id, "pedem": [manejo_id], "avisos": []}
+            self.esperando = {"tag": "", "animal_id": animal_id, "pedem": [manejo_id], "avisos": [],
+                              "a_mao": True}        # ele já pode ter saído da balança
             self._perguntar()
             return
         sumiu = M.mudar_animal(self.db, manejo_id, animal, feito)
@@ -474,6 +506,9 @@ class Manejo(Pagina):
         sumiu = M.desfazer(self.db, item_id) if item_id is not None else M.tirar_animal(self.db, M.abertos(self.db), animal_id)
         if not M.itens_do_animal(self.db, M.abertos(self.db), animal_id):
             self.passados = [i for i in self.passados if i != animal_id]
+        if animal_id == self._na_balanca:       # ainda pode estar em cima: lido de novo, é pesado de novo
+            self._na_balanca = None
+            self.app.balanca.plataforma.liberar()
         self.app.esquecer_repeticao()
         self.app.mostrar(textos.ESPERA, "Tirado do manejo", detalhe="O perfil criado agora também saiu." if sumiu else "",
                          **quem)

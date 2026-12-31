@@ -20,11 +20,12 @@ from inventario import contagem as C
 from inventario import manejo as M
 from inventario import rebanho as R
 from inventario import venda as V
-from inventario.balanca.conexao_usb import BalancaUSB
 from inventario.bastao.leitor import LeitorBastao
 from inventario.bastao.protocolo import conecta_sozinho, extrair_temperatura
 from inventario.interface import acoes, backup, emissao, janelas, textos
 from inventario.interface.acoes import Recado, acao
+from inventario.interface.balanca import PAGINAS as PESAM
+from inventario.interface.balanca import Balanca
 from inventario.interface.inicio import preparar_sem_tela
 from inventario.interface.paginas.animais import Animais
 from inventario.interface.paginas.brincos import Brincos
@@ -74,8 +75,6 @@ class Programa:
         self.bastao = LeitorBastao(self.fila) if iniciar_bastao else None
         self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado", "cabo": False, "bateria": None,
                         "responde": False, "caiu": False}
-        self.balanca = BalancaUSB(self.fila) if iniciar_bastao else None       # só ligada na página Vender
-        self.balanca_situacao = {"estado": "desconectado", "texto": "Balança desligada"}
         self._desligando = False            # a pessoa mandou desconectar: não é queda
         self.recebido = collections.deque(maxlen=500)       # linhas do monitor do bastão
         self.sessao_id = None
@@ -83,7 +82,8 @@ class Programa:
         self.registros = []               # leituras desta sessão feitas agora, na ordem, para poder apagar
         self.finalizada = None            # sessão que acabou de ser finalizada (para "Ver relatório")
         self.ultima_verificacao = ""
-        self.pagina = None
+        self.pagina = self.pagina_anterior = None
+        self.balanca = Balanca(self, iniciar_bastao)
         self.modo_do_programa = None      # ESTOQUE, GADO, CAMPO ou None na tela inicial
         self.painel = {}
         self.aviso = None                 # recado curto que some sozinho
@@ -149,7 +149,7 @@ class Programa:
         return {"fase": "pronto", "versao_programa": VERSAO, "pagina": self.pagina,
                 "modo": self.modo_do_programa, "paginas": MENU.get(self.modo_do_programa, ()),
                 "trabalho": trabalho, "painel": self.painel if trabalho else None, "conexao": self.conexao,
-                "balanca": pagina.balanca() if self.pagina == "venda" else None,
+                "balanca": self.balanca.estado() if self.pagina in PESAM else None,
                 "som": self.config.get("som", True), "conectar_auto": self.config.get("conectar_auto", True),
                 "debug": self.config.get("debug", False), "aviso": self.aviso,
                 "conteudo_n": n, "conteudo": None if conhecido == n else conteudo}
@@ -248,10 +248,9 @@ class Programa:
             if self.modo != pagina or self.pagina != pagina:
                 self.finalizada = None
             self.modo = pagina
-        self.pagina = pagina
+        self.pagina_anterior, self.pagina = self.pagina, pagina
         self.modo_do_programa = None if pagina == "inicio" else MODO_DA_PAGINA.get(pagina, self.modo_do_programa)
-        if self.balanca:                    # a porta só fica ocupada enquanto se vende
-            self.balanca.ligar() if pagina == "venda" else self.balanca.desligar()
+        self.balanca.pagina_aberta(pagina)
         self.aguardar()
         self.paginas[pagina].ao_abrir()
         modo = MODO_DA_PAGINA.get(pagina)
@@ -536,7 +535,7 @@ class Programa:
             try:
                 ev = self.fila.get_nowait()
             except queue.Empty:
-                return tratados
+                return tratados + self._firmar_peso()
             tratados += 1
             try:
                 self._tratar_evento(ev)
@@ -544,8 +543,16 @@ class Programa:
                 log.exception("Erro ao tratar o evento %r", ev)
                 self.mostrar(textos.ERRO, "Erro ao gravar a leitura", detalhe=f"{e}. Leia o brinco de novo.", som="erro")
 
+    def _firmar_peso(self):
+        try:
+            return self.balanca.tique()
+        except Exception as e:
+            log.exception("Erro ao gravar o peso da balança")
+            self.mostrar(textos.ERRO, "Erro ao gravar o peso", detalhe=f"{e}. Digite o peso.", som="erro")
+            return True
+
     def _tratar_evento(self, ev):
-        if ev[0] not in ("bruto", "peso"):
+        if ev[0] not in ("bruto", "peso", "dados_balanca"):
             log.debug("Evento da fila do bastão: %r", ev)
         if ev[0] == "status":
             self._status(ev[1], ev[2])
@@ -565,24 +572,44 @@ class Programa:
         elif ev[0] == "atualizacao":
             self._sobre_a_atualizacao(ev[1], ev[2])
         elif ev[0] == "balanca":
-            self._sobre_a_balanca(ev[1], ev[2])
+            self.balanca.mudou_situacao(True, ev[1], ev[2])
+        elif ev[0] == "balanca_ble":
+            self.balanca.mudou_situacao(False, ev[1], ev[2])
         elif ev[0] == "peso":
-            if self.pagina == "venda":
-                if self.balanca_situacao["estado"] != "conectado":
-                    self._sobre_a_balanca("conectado", "Balança no cabo USB")
-                self.paginas["venda"].peso_lido(ev[1])
+            self.balanca.peso_do_cabo(ev[1])
+        elif ev[0] == "dados_balanca":
+            self.balanca.dados_do_bluetooth(ev[1], ev[2])
+        elif ev[0] == "registro_balanca":
+            self.balanca.anotar(ev[1])
+        elif ev[0] == "balancas":
+            self.balanca.encontradas(ev[1], ev[2])
         elif ev[0] == "celular":
             self.paginas["celular"].evento_bluetooth(*ev[1:])
             self.mudou()
 
-    def _sobre_a_balanca(self, estado, texto):
-        caiu = self.balanca_situacao["estado"] == "conectado" and estado != "conectado"
-        self.balanca_situacao = {"estado": estado, "texto": texto}
-        if caiu:
-            self.paginas["venda"].balanca_caiu()
-            if self.pagina == "venda" and estado != "desconectado":
-                self.avisar("A balança desconectou. Digite o peso ou confira o cabo.", textos.ERRO)
-                self.som("erro")
+    @acao
+    def procurar_balanca(self):
+        self.balanca.procurar()
+
+    @acao
+    def conferir_balanca(self):
+        """O peso na tela é o do visor: daqui em diante ele entra sozinho."""
+        self.balanca.confiar()
+        if self.pagina in PESAM:
+            self.paginas[self.pagina].peso_chegou()
+
+    @acao
+    def esquecer_balanca(self):
+        self.balanca.esquecer()
+
+    @acao
+    def voltar_a_digitar_o_peso(self):
+        self.balanca.voltar_a_digitar()
+        self.avisar("O peso da balança não entra mais sozinho. Digite o peso do visor.")
+
+    @acao
+    def ver_registro_da_balanca(self):
+        self.abrir_janela(janelas.RegistroDaBalanca(self))
 
     # ======================= leituras =======================
     def leitura_do_bastao(self, tag, tipo, bruto):
@@ -881,7 +908,7 @@ class Programa:
         except Exception:
             log.exception("Erro durante o fechamento; fechando assim mesmo")
         # nada daqui para baixo pode impedir a janela de fechar
-        for passo in ((lambda: self.balanca and self.balanca.desligar()), (lambda: self.bastao and self.bastao.encerrar()), self.paginas["celular"].encerrar, self.db.fechar, recuperacao.marcar_fechamento_normal):
+        for passo in (self.balanca.encerrar, (lambda: self.bastao and self.bastao.encerrar()), self.paginas["celular"].encerrar, self.db.fechar, recuperacao.marcar_fechamento_normal):
             try:
                 passo()
             except Exception:

@@ -512,6 +512,33 @@ TELAS.trocar = () => {
   };
 };
 
+// ======================= Balança =======================
+/** O peso de agora e o que falta fazer com a balança. É também o botão de conectar. */
+function mostradorDaBalanca() {
+  const el = h("button.balanca", { type: "button", "aria-live": "polite", onclick: () => {
+    const b = estado.balanca;
+    if (b?.conferir) acao("app.conferir_balanca");
+    else if (b && b.estado !== "conectado" && !b.bluetooth) acao("app.procurar_balanca");
+    else abrirMenu(el, menuDaBalanca());
+  } });
+  el.mostrar = (b) => {
+    el.hidden = !b;
+    if (!b) return;
+    const [peso, recado] = b.estado !== "conectado" ? [b.procurando ? "Procurando…" : b.bluetooth ? "Sem balança" : "Conectar balança", b.estado === "erro" ? b.texto : b.bluetooth ? "ligue a S3 ou digite o peso" : "Bluetooth, cabo USB ou digite"]
+      : b.aprendendo ? ["Digite o peso", "aprendendo com o visor"] : !b.kg ? ["Balança ligada", "esperando o peso"]
+        : [`${b.kg} kg`, b.vazia ? "vazia" : b.usado ? "já gravado, pode sair" : b.conferir ? "É o do visor? Toque aqui" : b.estavel ? "firme" : "balançando"];
+    trocar(el, [peso, recado], () => [h("b" + (b.kg && b.estado === "conectado" ? "" : ".sem"), peso), h("small", recado)]);
+    el.classList.toggle("conferir", b.conferir);
+    el.classList.toggle("firme", b.estado === "conectado" && b.estavel && !b.usado && !b.vazia && !b.conferir);
+  };
+  return el;
+}
+function menuDaBalanca() {
+  const b = estado.balanca;
+  return b ? [[b.bluetooth ? "Procurar outra balança" : "Conectar balança por Bluetooth", () => acao("app.procurar_balanca")], b.aprendida && ["Voltar a digitar o peso", () => acao("app.voltar_a_digitar_o_peso")],
+    b.bluetooth && ["Não usar esta balança", () => acao("app.esquecer_balanca")], ["Registro da balança", () => acao("app.ver_registro_da_balanca")]] : [];
+}
+
 // ======================= Manejo =======================
 TELAS.manejo = () => {
   const cena = palco(), ultimos = fita(), pe = h("footer.pe");
@@ -533,7 +560,8 @@ TELAS.manejo = () => {
     return [campos, h("button.botao.forte", { onclick: enviar }, "Gravar")];
   }
   const trocar_ = h("button.botao", { onclick: () => trocarBrinco() }, "Trocar brinco");
-  pe.append(texto, respostas, trocar_, fim);
+  const balanca = mostradorDaBalanca();
+  pe.append(texto, respostas, trocar_, balanca, fim);
   const inteira = { classe: ".inteira" };
   let d;
 
@@ -743,6 +771,7 @@ TELAS.manejo = () => {
       texto.hidden = !d.andando || !!d.pede;
       trocar_.hidden = !d.andando || ocupado;
       respostas.hidden = !d.pede;
+      balanca.mostrar(d.andando && d.pesa && estado.balanca);
       trocar(respostas, d.pede, () => d.pede ? perguntar(d.pede) : []);       // outro animal, campos vazios; o mesmo, relido, fica com o que foi digitado
       if (d.pede && !janelaAberta() && !respostas.contains(document.activeElement)) respostas.querySelector("input")?.focus();
       ultimos.hidden = !d.andando;
@@ -755,7 +784,7 @@ TELAS.manejo = () => {
     },
     foco: () => (d?.pede ? respostas.querySelector("input") : texto)?.focus(),
     desfazer: () => pagina("apagar"),
-    menu: () => [["Nova lista…", () => montarLista()], ["Histórico de manejos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
+    menu: () => [...(d.pesa ? menuDaBalanca() : []), ["Nova lista…", () => montarLista()], ["Histórico de manejos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
   };
 };
 
@@ -795,7 +824,7 @@ function camposDoPreco(d) {
   return { el: [h("div.inteira", qual), preco, rendimento], tipo: () => tipo };
 }
 TELAS.venda = () => {
-  const cena = palco(), ultimos = fita(), pe = h("footer.pe"), balanca = h("div.balanca", { role: "status" });
+  const cena = palco(), ultimos = fita(), pe = h("footer.pe"), balanca = mostradorDaBalanca();
   const texto = campoDigitar("Digitar brinco", async (t) => { const r = (await pagina("digitar", { texto: t })).valor; if (!r?.achados) return r; escolherAnimal(r.achados, (a) => { texto.value = ""; pagina("escolher_animal", { animal_id: a.animal_id }); }); return false; });
   const peso = campoDigitar("Digitar o peso (kg)", async (t) => { const r = await pagina("digitar_peso", { texto: t }); return !r.erro && r.valor; });
   const fim = h("div.fim", { style: "display:flex;gap:10px" });
@@ -818,13 +847,6 @@ TELAS.venda = () => {
       });
     });
   }
-  function mostrarBalanca(b) {
-    const ligada = b?.estado === "conectado";
-    trocar(balanca, [b, d.andando], () => !d.andando || !b ? [] : ligada
-      ? [h("b", b.kg ? `${b.kg} kg` : "0 kg"), h("small", b.vazia ? "vazia" : b.usado ? "já gravado, pode sair" : b.estavel ? "firme" : "balançando")]
-      : [h("b.sem", "Sem balança"), h("small", b.estado === "erro" ? b.texto : "ligue o cabo USB ou digite o peso")]);
-    balanca.className = "balanca" + (ligada && b.estavel && !b.usado && !b.vazia ? " firme" : "");
-  }
   return {
     el: [cena, ultimos, pe],
     atualizar(dados, estado) {
@@ -837,8 +859,7 @@ TELAS.venda = () => {
       cena.mostrar(estado.painel, d.andando ? [d.animais, d.animais === 1 ? "animal" : "animais"] : null, { maximo: 220 });
       texto.hidden = !d.andando;
       peso.hidden = !d.andando || !d.esperando;
-      mostrarBalanca(estado.balanca);
-      balanca.hidden = !d.andando;
+      balanca.mostrar(d.andando && estado.balanca);
       ultimos.mostrar(d.ultimos || [], (p) => [["Pesar de novo", () => pagina("pesar_de_novo", { item_id: p.id })], ["Abrir a ficha", () => pagina("ficha", { animal_id: p.animal_id })], ["Tirar da venda", () => pagina("apagar", { item_id: p.id }), { perigo: true }]],
         [d.andando && ["Ver todos", "lista", () => pagina("ver_animais")], d.pode_apagar && ["Apagar última", "volta", () => pagina("apagar")]]);
       trocar(fim, [d.andando, d.pode_relatorio, d.andando && !d.animais, d.fazendas?.length], () => d.andando ? h("button.botao.forte", { disabled: !d.animais, onclick: finalizar }, "Finalizar")
@@ -847,9 +868,9 @@ TELAS.venda = () => {
       if (d.esperando !== esperava) { esperava = d.esperando; if (!janelaAberta()) this.foco(); }
     },
     // sem balança, quem lê o brinco já digita o peso; com ela, o campo do peso só recebe o foco com um clique
-    foco: () => { if (!peso.hidden && estado?.balanca?.estado !== "conectado") peso.focus(); else if (!texto.hidden) texto.focus(); },
+    foco: () => { if (!peso.hidden && !estado?.balanca?.kg) peso.focus(); else if (!texto.hidden) texto.focus(); },
     desfazer: () => pagina("apagar"),
-    menu: () => [d.andando && ["Comprador e preço…", () => pagina("ver_combinado")], d.andando && ["Ver romaneio até agora", () => pagina("relatorio")], ["Vendas feitas", () => pagina("anteriores")],
+    menu: () => [...menuDaBalanca(), d.andando && ["Comprador e preço…", () => pagina("ver_combinado")], d.andando && ["Ver romaneio até agora", () => pagina("relatorio")], ["Vendas feitas", () => pagina("anteriores")],
       d.andando && ["Cancelar esta venda…", async () => { if (await confirmar("Cancelar esta venda?", "Os pesos dela são apagados. Os animais continuam no rebanho.", "Cancelar a venda", true)) pagina("cancelar"); }, { perigo: true }]],
   };
 };
