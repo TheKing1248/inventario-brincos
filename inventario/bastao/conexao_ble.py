@@ -9,6 +9,7 @@ para a interface:
     ("tag", tag15, tipo_chip, texto_bruto)
     ("recusada", texto_bruto, motivo)
     ("aparelho", {"versao": "4.55", "hora": True, "bateria": 100})     só o que o bastão respondeu
+    ("aparelho", {"sinal": "forte"})          medido pelo computador; ver inventario/sinal.py
     ("guardadas", situacao, quantas)     resposta a contar_guardadas e apagar_guardadas:
         contadas         há `quantas` leituras na memória do bastão
         mudou            nada foi apagado: agora há `quantas`, e não o número que o usuário confirmou
@@ -27,6 +28,7 @@ from datetime import datetime
 
 from bleak import BleakClient, BleakScanner
 
+from inventario import sinal
 from inventario.bastao.protocolo import (
     APAGAR_GUARDADAS, CONTAR_GUARDADAS, NOME_CONHECIDO, PEDIR_BATERIA, PEDIR_VERSAO, UUID_DADOS, MontadorDeLinhas,
     dados_da_resposta, eventos_da_linha, montar_pedido, parece_bastao, pedido_da_hora)
@@ -154,10 +156,12 @@ class LeitorBLE:
                         await cli.start_notify(c, self._recebeu)
                     self.fila.put(("status", "conectado", f"Conectado: {disp.name or endereco}"))
                     conversa = asyncio.ensure_future(self._conversar(cli, disp.name, caracts[0]))
+                    medida = asyncio.ensure_future(sinal.acompanhar(cli, lambda s: self.fila.put(("aparelho", {"sinal": s}))))
                     try:
                         await caiu.wait()
                     finally:
                         conversa.cancel()
+                        medida.cancel()
                         self._canal = None
                 log.warning("Bastão desconectou; vou tentar reconectar")
                 self.fila.put(("status", "desconectado", "Bastão desconectado. Reconectando…"))

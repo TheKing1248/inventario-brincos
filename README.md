@@ -66,7 +66,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - **Fertili 360:** compara o rebanho com a lista exportada de lá e prepara cada manejo para copiar e colar na tela de importação dele. O programa não acessa o site.
 - **Venda de gado com balança:** o animal passa na balança, o brinco é lido e o peso entra sozinho. Lê a Datamars / Tru-Test **S3** por Bluetooth ou pelo cabo USB, também na pesagem do manejo; sem ela, o peso é digitado. Preço por arroba, por kg vivo ou por cabeça, com os totais na hora, romaneio e baixa de todos ao finalizar. Ainda não testada com a balança de verdade. Ver [docs/VENDA.md](docs/VENDA.md).
 - **Só pesar:** para animais sem brinco nem número. Um peso depois do outro, da balança ou digitado, com contagem, total e média, sem criar animal no cadastro. Recebe também as pesagens feitas no celular. Ver [docs/VENDA.md](docs/VENDA.md).
-- **Botão Balança** no alto de todas as telas, ao lado do botão do bastão, com o peso na hora.
+- **Bastão** e **Balança**, dois botões iguais no alto de todas as telas, mostram se cada um está ligado, a bateria e o peso. O menu de cada um tem a situação, a bateria, o sinal (no Mac) e **Conectar**.
 - **Baixa de animal** (morte, venda ou desaparecimento), com data e motivo, e volta ao rebanho se foi engano. Dá para dar baixa em **vários de uma vez**.
 - **Histórico de manejos** como tela do programa: um cartão por **dia de curral** (o que foi feito junto, vacinas e pesagem do mesmo dia, é um só), com o número de animais em destaque e filtro por tipo (Vacina, Pesagem…). Clicar no dia mostra o resumo (animais, peso médio, prenhas e vazias), cada animal com o que recebeu e **quem faltou do lote**. Clicar num animal, ou passar o bastão nele, abre a **ficha**: último peso, quanto ganhou e tudo o que já recebeu, por data.
 - **Fim do manejo com resumo:** ao finalizar, o painel diz quantos passaram, o peso médio e quem faltou do lote, com os botões **Faltaram N** e **Ver o dia**.
@@ -140,7 +140,7 @@ Precisa do Windows 10 ou 11 (64 bits).
 
 Nas próximas vezes, é só repetir o passo 3.
 
-**Bastão por Bluetooth:** ligue o Bluetooth do Windows, ligue o bastão e, no programa, clique em **Conectar bastão**. O bastão tem de estar no modo **BLE**.
+**Bastão por Bluetooth:** ligue o Bluetooth do Windows, ligue o bastão e, no programa, clique em **Bastão**, no alto, e em **Conectar**. O bastão tem de estar no modo **BLE**.
 
 **Bastão pelo cabo:** é só ligar o cabo. Se em um minuto não aparecer **Bastão no cabo**, falta o driver **CH340**: rode o Windows Update com o cabo ligado ou instale o driver do fabricante, a WCH.
 
@@ -167,7 +167,7 @@ Na primeira vez ele instala o resto, com internet. Nas próximas, é só o passo
 
 No Fedora, o passo 1 é `sudo dnf install python3-gobject gtk3 webkit2gtk4.1` (não testado).
 
-**Bastão por Bluetooth:** ligue o Bluetooth do computador e o bastão, no modo **BLE**, e clique em **Conectar bastão**.
+**Bastão por Bluetooth:** ligue o Bluetooth do computador e o bastão, no modo **BLE**, clique em **Bastão**, no alto, e em **Conectar**.
 
 **Bastão pelo cabo:** o seu usuário precisa de permissão para usar a porta. Rode uma vez e reinicie o computador:
 
@@ -188,7 +188,7 @@ Fique sempre com uma cópia só do programa.
 
 1. No computador antigo: **••• → Backup…**, e salve num pen drive.
 2. No novo, na mesma tela, restaure esse arquivo. Funciona de um sistema para outro.
-3. Clique em **Conectar bastão** e escolha o bastão de novo: cada computador guarda o seu.
+3. Clique em **Bastão → Conectar** e escolha o bastão de novo: cada computador guarda o seu.
 
 O programa não junta os dados de dois computadores. Use um de cada vez: restaurar um backup substitui o que está no computador.
 

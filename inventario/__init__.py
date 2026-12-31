@@ -11,4 +11,4 @@ Organização do pacote:
     interface/        o que as telas mostram e pedem; a aparência fica em interface/web/
 """
 
-VERSAO = "3.1.0"
+VERSAO = "3.2.0"

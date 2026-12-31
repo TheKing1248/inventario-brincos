@@ -75,7 +75,7 @@ class Programa:
         self.sessoes_do_uso = []          # sessões abertas ou feitas neste uso (para o relatório geral)
         self.fila = queue.Queue()         # eventos que as threads do bastão (Bluetooth e cabo) deixam aqui
         self.bastao = LeitorBastao(self.fila) if iniciar_bastao else None
-        self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado", "cabo": False, "bateria": None,
+        self.conexao = {"estado": "desconectado", "texto": "Bastão desconectado", "cabo": False, "bateria": None, "sinal": "", "ultima": "",
                         "responde": False, "caiu": False}
         self._desligando = False            # a pessoa mandou desconectar: não é queda
         self.recebido = collections.deque(maxlen=500)       # linhas do monitor do bastão
@@ -505,7 +505,7 @@ class Programa:
         antes = self.conexao if estado == "conectado" else {}
         caiu = self.conexao["estado"] == "conectado" and estado in ("desconectado", "erro") and not self._desligando
         self.conexao = {"estado": estado, "texto": texto, "cabo": estado == "conectado" and "cabo" in texto,
-                        "bateria": antes.get("bateria"), "responde": antes.get("responde", False),
+                        "bateria": antes.get("bateria"), "sinal": antes.get("sinal", ""), "ultima": self.conexao.get("ultima", ""), "responde": antes.get("responde", False),
                         "caiu": caiu or (self.conexao.get("caiu", False) and estado != "conectado")}
         if estado != "conectado":
             self._desligando = False
@@ -518,6 +518,8 @@ class Programa:
         if "bateria" in dados:
             self.conexao = {**self.conexao, "bateria": dados["bateria"]}
             self._anotar(f"[bateria] {dados['bateria']}%")
+        if "sinal" in dados:
+            self.conexao = {**self.conexao, "sinal": dados["sinal"]}
         if "versao" in dados:
             self.conexao = {**self.conexao, "responde": True}
             self._anotar(f"[versão do bastão] {dados['versao']}")
@@ -583,6 +585,8 @@ class Programa:
             self.balanca.peso_do_cabo(ev[1])
         elif ev[0] == "dados_balanca":
             self.balanca.dados_do_bluetooth(ev[1], ev[2])
+        elif ev[0] == "sobre_balanca":
+            self.balanca.sobre_o_aparelho(ev[1])
         elif ev[0] == "registro_balanca":
             self.balanca.anotar(ev[1])
         elif ev[0] == "balancas":
@@ -630,6 +634,7 @@ class Programa:
 
         Entrada, Saída e Conferência registram a leitura. As páginas do modo gado cuidam das delas. Nas
         outras páginas a leitura é só consulta: mostra o brinco na lista e não mexe no estoque."""
+        self.conexao = {**self.conexao, "ultima": f"{datetime.now():%H:%M}"}
         graus = extrair_temperatura(bruto)
         nova = graus is not None and self.pagina != "monitor" and not self._acabou_de_ler(tag)
         painel = self.painel

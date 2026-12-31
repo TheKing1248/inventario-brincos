@@ -943,3 +943,19 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 **Defeito achado nas simulações:** o mostrador da balança era refeito a cada peso, e o clique em "É o do visor?" podia se perder. Agora só o texto muda.
 
 **Conferido:** 457 testes, as telas em Chromium com balança simulada e um arquivo de pesagem feito pelo código do aplicativo e lido aqui. **Falta** a balança de verdade.
+
+## 60. Bastão e Balança: um menu para cada um (31/12/2026)
+
+**Pedidos:** mais informações do bastão e da balança (bateria, situação e sinal), um menu próprio para cada um sem o botão de conectar solto, e ícones que combinem entre si.
+
+**O que mudou:**
+- no alto ficam dois botões iguais, **Bastão** e **Balança**, com o nome e, embaixo, como o aparelho está. **Conectar** passou para dentro do menu. As opções do bastão saíram do **•••** e foram para o menu dele;
+- o menu mostra situação, bateria e sinal, e muda sozinho enquanto está aberto;
+- `sinal.py`: o sinal em três degraus (forte, bom, fraco), medido pelo computador, sem enviar nada ao aparelho. Só o macOS mede com a conexão aberta;
+- a bateria da balança só é lida se ela a informar do jeito padrão do Bluetooth (`2A19`). Senão, aparece **Não informa**;
+- na busca da balança, um aparelho sem nome também aparece, se estiver bem perto;
+- todos os ícones têm o mesmo traço. O do bastão e o da balança foram desenhados de novo.
+
+**Por quê:** no teste com a S3 de verdade, a balança foi conectada pelo botão **Conectar**, que era do bastão, e por isso o programa não a tratava como balança.
+
+**O que a S3 de verdade respondeu por Bluetooth:** ela oferece o serviço padrão de balança (`181D`, com o peso em `2A9D`), um canal de texto (Nordic UART, `6E400001`) e a bateria (`2A19`), que veio 0 com a balança ligada. Por isso 0 vale como **Não informa**. Vazia, ela não mandou peso em 7 minutos: o formato do peso segue sem confirmação, e o programa continua aprendendo pelos pesos digitados. O registro agora anota também os canais que aceitaram a escuta.

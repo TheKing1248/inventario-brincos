@@ -5,6 +5,16 @@ Desde a 3.0.0, quem monta e publica cada versão é o GitHub, e o programa insta
 
 <!-- versões novas entram aqui -->
 
+## 3.2.0 (31/12/2026)
+
+- **Bastão e Balança, um menu para cada um:** no alto ficam dois botões iguais, que mostram se cada aparelho está ligado, a bateria do bastão e o peso da balança. **Conectar** passou para dentro do menu.
+- **Situação, bateria e sinal** em cada menu, mudando na hora. A bateria da balança só aparece se ela informar.
+- O sinal aparece no Mac; o Windows e o Linux não deixam medi-lo com o aparelho ligado.
+- As opções do bastão saíram do **•••** e foram para o menu dele.
+- **Ícones com o mesmo traço** em todo o programa, e ícones novos para o bastão e a balança.
+- Na busca da balança, um aparelho sem nome também aparece, se estiver bem perto.
+- Igual no aplicativo do celular 0.22. Os dados e o arquivo de troca não mudam.
+
 ## 3.1.0 (31/12/2026)
 
 - **Balança S3 por Bluetooth**, além do cabo USB, junto com o bastão: o botão **Conectar balança** fica embaixo, em Vender e no Manejo.

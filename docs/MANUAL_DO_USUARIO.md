@@ -63,11 +63,11 @@ As telas do gado têm o seu próprio guia: [REBANHO.md](REBANHO.md), [MANEJO.md]
 
 ### O bastão
 
-No alto, à direita, aparece se o bastão está conectado. O programa conecta sozinho ao último bastão usado e tenta de novo se ele desligar. Sem conexão, aparece ali o botão **Conectar bastão**. Com o bastão conectado, clique nele para trocar de bastão ou desconectar.
+No alto, à direita, ficam dois botões iguais: **Bastão** e **Balança**. Cada um diz se está ligado; o do bastão mostra a bateria, e o da balança, o peso. Clique nele para ver a situação, a bateria e o sinal, conectar, escolher outro ou desconectar. O programa conecta sozinho ao último bastão usado e tenta de novo se ele desligar. O botão fica amarelo se o bastão cair ou estiver com 20% de bateria ou menos. A balança só mostra a bateria se ela informar, e o sinal só aparece no Mac.
 
 **Hora e bateria:** ao conectar por Bluetooth, o programa acerta sozinho a data e a hora do bastão pelas do computador e mostra a bateria ao lado de **Conectado**. Pelo cabo, ele só recebe as leituras.
 
-**Apagar as leituras guardadas no bastão:** o bastão guarda na memória dele o que foi lido. Para esvaziá-la, conecte por Bluetooth e escolha **•••**, **Apagar as leituras do bastão…**. O aviso mostra quantas leituras serão apagadas. **Não dá para desfazer:** o que ainda não foi copiado se perde. O que já está no programa continua.
+**Apagar as leituras guardadas no bastão:** o bastão guarda na memória dele o que foi lido. Para esvaziá-la, conecte por Bluetooth e escolha **Bastão**, **Apagar as leituras do bastão…**. O aviso mostra quantas leituras serão apagadas. **Não dá para desfazer:** o que ainda não foi copiado se perde. O que já está no programa continua.
 
 ![Aviso antes de apagar as leituras do bastão](imagens/apagar_guardadas.png)
 
@@ -97,9 +97,6 @@ No canto direito. Os primeiros itens são os da tela aberta (vários em sequênc
 | **Relatórios…** | gerar e configurar relatórios (seção 6) |
 | **Sessões anteriores** | tudo o que já foi feito (seção 5) |
 | **Som a cada leitura** | liga e desliga o som |
-| **Conectar ao abrir** | liga e desliga a conexão automática |
-| **Procurar bastão** | busca de novo |
-| **Monitor do bastão** | o texto bruto que o bastão envia |
 | **Modo debug** | tudo o que o programa faz (seção 8) |
 
 ### As listas
@@ -287,8 +284,8 @@ Tudo fica na pasta `dados/`, ao lado do programa:
 
 | Problema | O que fazer |
 |---|---|
-| Bastão não conecta | Ligue o bastão, deixe-o perto do Mac e clique em **Conectar bastão**, no alto. Confira se o Bluetooth do Mac está ligado e se o Terminal tem permissão de Bluetooth (Ajustes do Sistema → Privacidade e Segurança → Bluetooth). |
-| Bastão no cabo, mas não aparece "Bastão no cabo" | Ligue o bastão e troque o cabo por um que também transfira dados. Se você usou **Desconectar o bastão**, clique em **Conectar bastão**. |
+| Bastão não conecta | Ligue o bastão, deixe-o perto do Mac e clique em **Bastão → Conectar**, no alto. Confira se o Bluetooth do Mac está ligado e se o Terminal tem permissão de Bluetooth (Ajustes do Sistema → Privacidade e Segurança → Bluetooth). |
+| Bastão no cabo, mas o botão não diz "No cabo" | Ligue o bastão e troque o cabo por um que também transfira dados. Se você usou **Bastão → Desconectar**, clique em **Bastão → Conectar**. |
 | "Leitura com erro" repetidas vezes | Aproxime o bastão do Mac, ou use o cabo. Com o bastão conectado, clique nele no alto e em **Ver o que o bastão manda**: ali aparece o motivo de cada recusa. |
 | "O programa já está aberto em outra janela" | Já existe uma cópia aberta. Use essa (só uma pode usar o banco por vez). |
 | "O banco de dados tem problemas" | Abra **••• → Backup… → Restaurar…** e escolha o backup mais recente. |
