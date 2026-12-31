@@ -19,6 +19,7 @@ from inventario import VERSAO, atualizacao, caminhos, estoque, recuperacao, regi
 from inventario import contagem as C
 from inventario import manejo as M
 from inventario import rebanho as R
+from inventario import pesagem as PS
 from inventario import venda as V
 from inventario.bastao.leitor import LeitorBastao
 from inventario.bastao.protocolo import conecta_sozinho, extrair_temperatura
@@ -39,6 +40,7 @@ from inventario.interface.paginas.identificar import Identificar
 from inventario.interface.paginas.inicio import Inicio
 from inventario.interface.paginas.manejo import Manejo
 from inventario.interface.paginas.monitor import Monitor
+from inventario.interface.paginas.pesar import Pesar
 from inventario.interface.paginas.pontos import Pontos
 from inventario.interface.paginas.resultado import Resultado
 from inventario.interface.paginas.sessoes import Sessoes
@@ -55,12 +57,12 @@ IGNORAR_REPETICAO_S = 1.5   # o bastão às vezes repete a mesma leitura em sequ
 ESTOQUE, GADO, CAMPO = "estoque", "gado", "campo"   # brincos fora dos animais; animais que já têm brinco; pontos da fazenda
 MENU = {ESTOQUE: (("entrada", "Entrada"), ("saida", "Saída"), ("conferencia", "Conferência"), ("brincos", "Brincos")),
         GADO: (("contagem", "Contagem"), ("manejo", "Manejo"), ("trocar", "Trocar brinco"), ("animais", "Animais"),
-               ("identificar", "Identificar"), ("transferir", "Transferir"), ("venda", "Vender")),
+               ("identificar", "Identificar"), ("transferir", "Transferir"), ("venda", "Vender"), ("pesar", "Só pesar")),
         CAMPO: (("pontos", "Pontos"),)}
 MODO_DA_PAGINA = {**{p: modo for modo, paginas in MENU.items() for p, _ in paginas},
                   "resultado": ESTOQUE, "sessoes": ESTOQUE, "fazendas": GADO, "historico": GADO}     # as outras servem aos dois
 REBANHO = tuple(p for p, modo in MODO_DA_PAGINA.items() if modo == GADO)
-TRABALHO = (*estoque.MODOS, "identificar", "transferir", "contagem", "manejo", "trocar", "venda")    # páginas em que se passa o bastão
+TRABALHO = (*estoque.MODOS, "identificar", "transferir", "contagem", "manejo", "trocar", "venda", "pesar")    # páginas em que se passa o bastão
 
 
 class Programa:
@@ -107,7 +109,7 @@ class Programa:
                         "brincos": Brincos(self), "resultado": Resultado(self), "sessoes": Sessoes(self),
                         "monitor": Monitor(self), "identificar": Identificar(self), "transferir": Transferir(self),
                         "contagem": Contagem(self), "manejo": Manejo(self), "animais": Animais(self), "fazendas": Fazendas(self),
-                        "celular": Celular(self), "diferencas": Diferencas(self), "pontos": Pontos(self), "venda": Venda(self),
+                        "celular": Celular(self), "diferencas": Diferencas(self), "pontos": Pontos(self), "venda": Venda(self), "pesar": Pesar(self),
                         "historico": Historico(self)}
         self._comecar(prep)
 
@@ -149,7 +151,7 @@ class Programa:
         return {"fase": "pronto", "versao_programa": VERSAO, "pagina": self.pagina,
                 "modo": self.modo_do_programa, "paginas": MENU.get(self.modo_do_programa, ()),
                 "trabalho": trabalho, "painel": self.painel if trabalho else None, "conexao": self.conexao,
-                "balanca": self.balanca.estado() if self.pagina in PESAM else None,
+                "balanca": self.balanca.estado(),
                 "som": self.config.get("som", True), "conectar_auto": self.config.get("conectar_auto", True),
                 "debug": self.config.get("debug", False), "aviso": self.aviso,
                 "conteudo_n": n, "conteudo": None if conhecido == n else conteudo}
@@ -224,6 +226,8 @@ class Programa:
             do_estoque = modo, textos.MODOS[modo][0]
         if V.aberta(self.db) is not None:
             do_gado = "venda", "Venda"
+        elif PS.aberta(self.db) is not None:
+            do_gado = "pesar", "Pesagem"
         elif M.aberto(self.db) is not None:
             do_gado = "manejo", "Manejo"
         elif C.aberta(self.db) is not None:
@@ -590,6 +594,15 @@ class Programa:
     @acao
     def procurar_balanca(self):
         self.balanca.procurar()
+
+    @acao
+    def ligar_balanca(self):
+        """Pelo botão do alto: fica ligada em todas as páginas."""
+        self.balanca.segurar()
+
+    @acao
+    def desligar_balanca(self):
+        self.balanca.soltar()
 
     @acao
     def conferir_balanca(self):

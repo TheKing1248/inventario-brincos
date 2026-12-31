@@ -381,6 +381,19 @@ JANELAS.animais_da_venda = (d, j) => {
   return { classe: "largo", el: [titulo, h("div.miolo.cheio", tabela)], atualizar(novo) { d = novo; titulo.textContent = d.titulo; tabela.atualizar(d.tabela); } };
 };
 
+JANELAS.pesos = (d) => {
+  const tabela = criarTabela({ vazio: () => "Nenhum peso ainda." }), resumo = h("p", { style: "font-size:18.5px;margin:0 0 10px" });
+  return { classe: "largo", el: [h("h2", d.titulo), h("div.miolo.cheio", h("div", { style: "padding:0 28px" }, resumo), tabela)], atualizar(novo) { resumo.textContent = novo.resumo; tabela.atualizar(novo.tabela); } };
+};
+
+JANELAS.pesagens = (d, j) => {
+  const tabela = criarTabela({ vazio: () => "Nenhuma pesagem ainda.", aoAbrir: (id, l, linha) => abrirMenu(linha, [["Ver os pesos", () => j("ver", { pesagem_id: id })],
+    ["Exportar para planilha…", () => comArquivo("salvar_csv", "Pesagem", "", (caminho) => j("planilha", { pesagem_id: id, caminho }))],
+    !d.abertas.includes(id) && ["Continuar esta pesagem", () => j("continuar", { pesagem_id: id })],
+    ["Apagar…", async () => { if (await confirmar("Apagar esta pesagem?", "Os pesos dela somem. O rebanho não muda.", "Apagar", true)) j("apagar", { pesagem_id: id }); }, { perigo: true }]].filter(Boolean)) });
+  return { classe: "largo", el: [h("h2", "Pesagens feitas"), h("div.miolo.cheio", tabela)], atualizar(novo) { d = novo; tabela.atualizar(d.tabela); } };
+};
+
 JANELAS.vendas = (d, j) => {
   const tabela = criarTabela({ vazio: () => "Nenhuma venda ainda.", aoAbrir: (id, l, linha) => abrirMenu(linha, [["Ver romaneio", () => j("relatorio", { venda_id: id })], ["Ver os animais", () => j("ver", { venda_id: id })],
     ["Exportar para planilha…", () => comArquivo("salvar_csv", "Venda de gado", "", (caminho) => j("planilha", { venda_id: id, caminho }))],

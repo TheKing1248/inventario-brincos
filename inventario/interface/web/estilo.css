@@ -35,6 +35,7 @@ input:focus-visible, select:focus-visible { outline: none; }
 #topo hr { width: 1px; height: 18px; border: 0; background: var(--apoio); opacity: .5; margin: 0 8px; }
 #topo .bastao { margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--suave); padding: 8px 10px; border-radius: 99px;
   min-width: 0; }
+#topo .bastao + .bastao { margin-left: 0; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 #topo .bastao span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #topo .bastao.chama { background: var(--carta); color: var(--texto); font-weight: 660; padding: 8px 14px; }
 #topo .bastao.alerta { background: #ffc93c; color: #332400; font-weight: 700; padding: 8px 14px; }

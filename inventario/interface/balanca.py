@@ -18,7 +18,7 @@ from inventario.interface import janelas, textos
 
 log = logging.getLogger("inventario.balanca")
 
-PAGINAS = ("venda", "manejo")
+PAGINAS = ("venda", "manejo", "pesar")
 SEM_ENTENDER = 3                # mensagens sem peso até avisar que o formato não é conhecido
 TIQUE_S = 0.8
 CABO = "cabo"
@@ -32,6 +32,7 @@ class Balanca:
         self.no_cabo, self.no_bluetooth = dict(DESLIGADA), dict(DESLIGADA)
         self.plataforma = Plataforma()
         self.procurando = False
+        self.segurada = False           # ligada pelo botão do alto: não desliga ao trocar de página
         self.registro = collections.deque(maxlen=800)
         self._ultima, self._vezes = "", 1
         self._aprendiz, self._firmeza = Aprendiz(), Firmeza()
@@ -45,13 +46,33 @@ class Balanca:
         """O cabo e o Bluetooth só ficam ocupados enquanto se pesa."""
         if self.usb is None:
             return
+        if self.segurada:
+            return
         if pagina not in PAGINAS:
-            self.usb.desligar()
-            self.ble.desligar()
+            self._desligar()
         elif self.app.pagina_anterior not in PAGINAS:
-            self.usb.ligar()
-            if self.endereco:
-                self.ble.ligar(self.endereco)
+            self._ligar()
+
+    def _ligar(self):
+        self.usb.ligar()
+        if self.endereco:
+            self.ble.ligar(self.endereco)
+
+    def _desligar(self):
+        self.usb.desligar()
+        self.ble.desligar()
+
+    def segurar(self):
+        """Liga já e deixa ligada em todas as páginas."""
+        if self.usb and not self.segurada:
+            self.segurada = True
+            if self.app.pagina not in PAGINAS:
+                self._ligar()
+
+    def soltar(self):
+        self.segurada = False
+        if self.usb:
+            self._desligar()
 
     def encerrar(self):
         if self.usb:
@@ -65,13 +86,12 @@ class Balanca:
     def procurar(self):
         if self.ble and not self.procurando:
             self.procurando = True
+            self.segurar()
             self.ble.desligar()             # conectada, ela não aparece na busca
             self.ble.procurar()
 
     def encontradas(self, lista, erro):
         self.procurando = False
-        if self.app.pagina not in PAGINAS:
-            return
         if erro or not lista:
             self.app.avisar(erro or "Nenhuma balança encontrada. Ligue a S3 e tente de novo.", textos.ERRO)
             if self.endereco:
@@ -172,15 +192,13 @@ class Balanca:
             self.app.som("erro")
 
     def peso_do_cabo(self, peso):
-        if self.app.pagina not in PAGINAS:
-            return
         if self.no_cabo["estado"] != "conectado":
             self.mudou_situacao(True, "conectado", "Balança no cabo USB")
         self._pesou(peso)
 
     def dados_do_bluetooth(self, canal, dados):
         self.anotar(f"{canal} {dados.hex(' ').upper()} |{''.join(chr(b) if 32 <= b <= 126 else '.' for b in dados)}|")
-        if self.app.pagina not in PAGINAS or self.no_cabo["estado"] == "conectado":
+        if self.no_cabo["estado"] == "conectado":
             return
         self._mensagens += 1
         if self.regras is None:
@@ -198,7 +216,7 @@ class Balanca:
     def tique(self):
         """Chamado o tempo todo pela interface. A balança pode só avisar quando o peso muda, e parada ele firma."""
         agora = time.monotonic()
-        if self.regras is None or agora - self._tique < TIQUE_S or not self.conectada or self.app.pagina not in PAGINAS:
+        if self.regras is None or agora - self._tique < TIQUE_S or not self.conectada:
             return False
         self._tique = agora
         peso = self._firmeza.de_novo()
@@ -209,7 +227,8 @@ class Balanca:
 
     def _pesou(self, peso):
         self.plataforma.receber(peso)
-        self.app.paginas[self.app.pagina].peso_chegou()
+        if self.app.pagina in PAGINAS:
+            self.app.paginas[self.app.pagina].peso_chegou()
 
     # ------------------------- o que as páginas usam -------------------------
     @property
@@ -235,7 +254,7 @@ class Balanca:
                 "usado": self.plataforma.usado, "vazia": p is None or p.kg < self.plataforma.vazia_kg,
                 "aprendendo": self.conectada and p is None and self._mensagens >= SEM_ENTENDER,
                 "conferir": self.plataforma.firme is not None and not self.confiada,
-                "bluetooth": bool(self.endereco), "aprendida": self.regras is not None}
+                "bluetooth": bool(self.endereco), "registro": bool(self.registro), "aprendida": self.regras is not None}
 
     def anotar(self, linha):
         """O registro para descobrir o formato. Mensagens iguais seguidas viram uma só, contada."""

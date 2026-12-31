@@ -268,7 +268,7 @@ TELAS.celular = () => {
       quando.hidden = d.trocando || !d.ultima_troca;
       levar.texto.textContent = d.animais ? `${milhar(d.animais)} ${d.animais === 1 ? "animal" : "animais"}` : `${milhar(d.brincos)} ${d.brincos === 1 ? "brinco" : "brincos"}`;
       cartoes.hidden = d.trocando;
-      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.vendas, d.pontos, d.trocando, d.codigos, d.diferencas], () => [
+      trocar(ver, [d.arquivo, d.leituras, d.contagens, d.manejos, d.vendas, d.pesagens, d.pontos, d.trocando, d.codigos, d.diferencas], () => [
         d.diferencas > 0 && !d.trocando && h("button.on", { onclick: () => acao("app.abrir", { pagina: "diferencas" }) }, "Escolher o que manter"),
         d.codigos.map((codigo) => h("button.on", { onclick: () => pagina("escolher", { codigo }) }, d.codigos.length === 1 ? "É este" : codigo)),
         d.trocando && h("button", { onclick: () => pagina("cancelar") }, "Cancelar"),
@@ -277,6 +277,7 @@ TELAS.celular = () => {
         d.contagens && h("button", { onclick: () => acao("app.abrir", { pagina: "contagem" }) }, "Ver as contagens"),
         d.manejos && h("button", { onclick: async () => { await acao("app.abrir", { pagina: "manejo" }); pagina("anteriores"); } }, "Ver os manejos"),
         d.vendas && h("button", { onclick: async () => { await acao("app.abrir", { pagina: "venda" }); pagina("anteriores"); } }, "Ver as vendas"),
+        d.pesagens && h("button", { onclick: async () => { await acao("app.abrir", { pagina: "pesar" }); pagina("anteriores"); } }, "Ver as pesagens"),
         d.pontos && h("button", { onclick: () => acao("app.abrir", { pagina: "pontos" }) }, "Ver os pontos")]);
       ver.hidden = !ver.childElementCount;
       painel.mostrar(d.resposta);
@@ -512,31 +513,50 @@ TELAS.trocar = () => {
   };
 };
 
+/** Formulário pequeno por cima da página: fecha se deu certo, mostra o erro se não. */
+function formaLocal(titulo, montar, rotulo, enviar, ligacoes = () => [], classe, aoFechar) {
+  return abrirLocal(titulo, (fechar) => {
+    const erro = h("div.erro", { hidden: true, role: "alert" });
+    const forma = h("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      const r = await enviar(valores(forma), fechar);
+      if (r?.erro == null) return fechar();
+      erro.hidden = false;
+      erro.textContent = r.erro;
+    } }, montar(), erro, h("div.botoes", { style: "column-gap:22px" }, ligacoes(fechar), h("button.botao.forte.fim", { type: "submit" }, rotulo)));
+    return forma;
+  }, classe, aoFechar);
+}
+
 // ======================= Balança =======================
-/** O peso de agora e o que falta fazer com a balança. É também o botão de conectar. */
+/** O peso de agora e o que falta fazer com a balança, nas páginas que pesam. É também o botão de conectar. */
 function mostradorDaBalanca() {
-  const el = h("button.balanca", { type: "button", "aria-live": "polite", onclick: () => {
-    const b = estado.balanca;
-    if (b?.conferir) acao("app.conferir_balanca");
-    else if (b && b.estado !== "conectado" && !b.bluetooth) acao("app.procurar_balanca");
-    else abrirMenu(el, menuDaBalanca());
-  } });
+  // Os textos mudam o tempo todo: os elementos ficam, para o clique no meio de uma mudança não se perder.
+  const grande = h("b"), pequeno = h("small");
+  const el = h("button.balanca", { type: "button", "aria-live": "polite", onclick: () => estado.balanca.conferir ? acao("app.conferir_balanca") : abrirBalanca(el) }, grande, pequeno);
   el.mostrar = (b) => {
     el.hidden = !b;
     if (!b) return;
-    const [peso, recado] = b.estado !== "conectado" ? [b.procurando ? "Procurando…" : b.bluetooth ? "Sem balança" : "Conectar balança", b.estado === "erro" ? b.texto : b.bluetooth ? "ligue a S3 ou digite o peso" : "Bluetooth, cabo USB ou digite"]
-      : b.aprendendo ? ["Digite o peso", "aprendendo com o visor"] : !b.kg ? ["Balança ligada", "esperando o peso"]
-        : [`${b.kg} kg`, b.vazia ? "vazia" : b.usado ? "já gravado, pode sair" : b.conferir ? "É o do visor? Toque aqui" : b.estavel ? "firme" : "balançando"];
-    trocar(el, [peso, recado], () => [h("b" + (b.kg && b.estado === "conectado" ? "" : ".sem"), peso), h("small", recado)]);
+    const [peso, recado] = dizerBalanca(b);
+    if (grande.textContent !== peso) grande.textContent = peso;
+    if (pequeno.textContent !== recado) pequeno.textContent = recado;
+    grande.classList.toggle("sem", !b.kg || b.estado !== "conectado");
     el.classList.toggle("conferir", b.conferir);
     el.classList.toggle("firme", b.estado === "conectado" && b.estavel && !b.usado && !b.vazia && !b.conferir);
   };
   return el;
 }
-function menuDaBalanca() {
-  const b = estado.balanca;
-  return b ? [[b.bluetooth ? "Procurar outra balança" : "Conectar balança por Bluetooth", () => acao("app.procurar_balanca")], b.aprendida && ["Voltar a digitar o peso", () => acao("app.voltar_a_digitar_o_peso")],
-    b.bluetooth && ["Não usar esta balança", () => acao("app.esquecer_balanca")], ["Registro da balança", () => acao("app.ver_registro_da_balanca")]] : [];
+const dizerBalanca = (b) => b.estado !== "conectado" ? [b.procurando ? "Procurando…" : b.bluetooth ? "Sem balança" : "Conectar balança", b.estado === "erro" ? b.texto : b.bluetooth ? "ligue a S3 ou digite o peso" : "Bluetooth, cabo USB ou digite"]
+  : b.aprendendo ? ["Digite o peso", "aprendendo com o visor"] : !b.kg ? ["Balança ligada", "esperando o peso"]
+    : [`${b.kg} kg`, b.vazia ? "vazia" : b.usado ? "já gravado, pode sair" : b.conferir ? "É o do visor? Clique aqui" : b.estavel ? "firme" : "balançando"];
+/** Nunca houve balança: um clique já procura. Senão, o menu, com a situação na primeira linha. */
+function abrirBalanca(el) {
+  const b = estado.balanca, ligada = b.estado === "conectado";
+  if (!ligada && !b.bluetooth && !b.registro) return acao("app.procurar_balanca");
+  const parada = !ligada && b.estado !== "procurando";
+  abrirMenu(el, [[dizerBalanca(b).join(", "), () => {}, { desligado: true }], "-", b.bluetooth && parada && ["Conectar a balança", () => acao("app.ligar_balanca")],
+    [b.bluetooth ? "Escolher outra balança" : "Conectar por Bluetooth", () => acao("app.procurar_balanca")], b.aprendida && ["Voltar a digitar o peso", () => acao("app.voltar_a_digitar_o_peso")],
+    ["Registro da balança", () => acao("app.ver_registro_da_balanca")], !parada && ["Desconectar", () => acao("app.desligar_balanca")], b.bluetooth && ["Esquecer esta balança", () => acao("app.esquecer_balanca")]].filter(Boolean));
 }
 
 // ======================= Manejo =======================
@@ -572,19 +592,6 @@ TELAS.manejo = () => {
 
   // ---------- os formulários ----------
   /** Um formulário numa janela: enviar(valores) devolve a resposta da ação; sem erro, ela fecha. */
-  function formaLocal(titulo, montar, rotulo, enviar, ligacoes = () => [], classe, aoFechar) {
-    return abrirLocal(titulo, (fechar) => {
-      const erro = h("div.erro", { hidden: true, role: "alert" });
-      const forma = h("form", { onsubmit: async (e) => {
-        e.preventDefault();
-        const r = await enviar(valores(forma), fechar);
-        if (r?.erro == null) return fechar();
-        erro.hidden = false;
-        erro.textContent = r.erro;
-      } }, montar(), erro, h("div.botoes", { style: "column-gap:22px" }, ligacoes(fechar), h("button.botao.forte.fim", { type: "submit" }, rotulo)));
-      return forma;
-    }, classe, aoFechar);
-  }
   /** Quando e onde: só ao começar. */
   function quandoOnde(tipo, comData = true) {
     const fazenda = d.fazendas.some((f) => f.id === d.fazenda_id) ? d.fazenda_id : d.fazendas.length === 1 ? d.fazendas[0].id : "";
@@ -784,7 +791,7 @@ TELAS.manejo = () => {
     },
     foco: () => (d?.pede ? respostas.querySelector("input") : texto)?.focus(),
     desfazer: () => pagina("apagar"),
-    menu: () => [...(d.pesa ? menuDaBalanca() : []), ["Nova lista…", () => montarLista()], ["Histórico de manejos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
+    menu: () => [["Nova lista…", () => montarLista()], ["Histórico de manejos", () => pagina("anteriores")], ["Lançar no Fertili…", () => pagina("lancar_no_fertili")]],
   };
 };
 
@@ -870,8 +877,39 @@ TELAS.venda = () => {
     // sem balança, quem lê o brinco já digita o peso; com ela, o campo do peso só recebe o foco com um clique
     foco: () => { if (!peso.hidden && !estado?.balanca?.kg) peso.focus(); else if (!texto.hidden) texto.focus(); },
     desfazer: () => pagina("apagar"),
-    menu: () => [...menuDaBalanca(), d.andando && ["Comprador e preço…", () => pagina("ver_combinado")], d.andando && ["Ver romaneio até agora", () => pagina("relatorio")], ["Vendas feitas", () => pagina("anteriores")],
+    menu: () => [d.andando && ["Comprador e preço…", () => pagina("ver_combinado")], d.andando && ["Ver romaneio até agora", () => pagina("relatorio")], ["Vendas feitas", () => pagina("anteriores")],
       d.andando && ["Cancelar esta venda…", async () => { if (await confirmar("Cancelar esta venda?", "Os pesos dela são apagados. Os animais continuam no rebanho.", "Cancelar a venda", true)) pagina("cancelar"); }, { perigo: true }]],
+  };
+};
+
+// ======================= Só pesar =======================
+TELAS.pesar = () => {
+  const cena = palco(), ultimos = fita(), pe = h("footer.pe"), balanca = mostradorDaBalanca(), fim = h("div.fim", { style: "display:flex;gap:10px" });
+  const peso = campoDigitar("Digitar o peso (kg)", async (t) => { const r = await pagina("digitar", { texto: t }); return !r.erro && r.valor; });
+  pe.append(peso, balanca, fim);
+  let d;
+  const nome = (titulo, valor, rotulo, nomeDaAcao) => formaLocal(titulo, () => [campo("Nome da pesagem (opcional)", "nome", valor)], rotulo, (v) => pagina(nomeDaAcao, v, quieto), undefined, "estreito");
+  const corrigir = (p) => formaLocal(p.texto, () => [campo("Peso (kg)", "texto", p.kg)], "Guardar", (v) => pagina("corrigir", { item_id: p.id, texto: v.texto }, quieto), undefined, "estreito");
+  async function finalizar() {
+    if (await confirmar("Finalizar a pesagem?", `${d.animais} ${d.animais === 1 ? "animal" : "animais"}, ${d.kg} kg, média de ${d.media} kg.`, "Finalizar")) pagina("finalizar");
+  }
+  return {
+    el: [cena, ultimos, pe],
+    atualizar(dados, estado) {
+      d = dados;
+      trocar(cena.extra, [d.kg, d.media, d.leve, d.pesado], () => d.andando && d.animais ? h("div.combinado", [["Média", d.media], ["Total", d.kg], ["Mais leve", d.leve], ["Mais pesado", d.pesado]].map(([r, v]) => h("span", h("small", r), `${v} kg`))) : null);
+      cena.mostrar(estado.painel, d.andando ? [d.animais, d.animais === 1 ? "animal" : "animais"] : null, { maximo: 220 });
+      peso.hidden = !d.andando;
+      balanca.mostrar(d.andando && estado.balanca);
+      ultimos.mostrar(d.ultimos || [], (p) => [["Corrigir o peso…", () => corrigir(p)], ["Apagar", () => pagina("apagar", { item_id: p.id }), { perigo: true }]],
+        [d.animais > (d.ultimos || []).length && [`Ver todos (${d.animais})`, "lista", () => pagina("ver_todos")], d.animais > 0 && ["Apagar último", "volta", () => pagina("apagar")]]);
+      trocar(fim, [d.andando, !d.animais, d.feitas], () => d.andando ? h("button.botao.forte", { disabled: !d.animais, onclick: finalizar }, "Finalizar")
+        : [d.feitas > 0 && h("button.botao", { onclick: () => pagina("anteriores") }, "Pesagens feitas"), h("button.botao.forte", { onclick: () => nome("Nova pesagem", "", "Começar", "iniciar") }, "Começar pesagem")]);
+    },
+    foco: () => { if (!peso.hidden) peso.focus(); },
+    desfazer: () => pagina("apagar"),
+    menu: () => [d.andando && ["Nome da pesagem…", () => nome("Nome da pesagem", d.nome, "Guardar", "renomear")], ["Pesagens feitas", () => pagina("anteriores")],
+      d.andando && ["Cancelar esta pesagem…", async () => { if (await confirmar("Cancelar esta pesagem?", "Os pesos dela são apagados.", "Cancelar a pesagem", true)) pagina("cancelar"); }, { perigo: true }]],
   };
 };
 

@@ -68,6 +68,7 @@ function desenhar() {
   document.body.dataset.cor = cor;
   tingir();
   desenharTopo();
+  desenharBalanca();
   tela.atualizar(conteudo.pagina, estado);
   desenharJanelas();
   if (estado.aviso && estado.aviso.n !== desenhar.aviso) { desenhar.aviso = estado.aviso.n; avisar(estado.aviso.texto, estado.aviso.cor); }
@@ -82,6 +83,16 @@ function tingir() {
 }
 
 const MARCAR_COMO = { resultado: "conferencia", fazendas: "animais", diferencas: "celular", historico: "manejo" };
+/** A balança, ao lado do bastão, em todas as páginas. É um elemento só: o peso muda o tempo todo e o resto do alto não. */
+const botaoDaBalanca = h("button.bastao", { onclick: () => abrirBalanca(botaoDaBalanca) }, icone("balanca", 17, 2.3), h("span"));
+function desenharBalanca() {
+  const b = estado.balanca;
+  if (!b) return;
+  const rotulo = b.procurando ? "Procurando…" : b.estado !== "conectado" ? "Balança" : b.kg ? `${b.kg} kg` : "Balança ligada";
+  botaoDaBalanca.title = dizerBalanca(b).join(", ");
+  const texto = botaoDaBalanca.querySelector("span");
+  if (texto.textContent !== rotulo) texto.textContent = rotulo;
+}
 function desenharTopo() {
   const c = estado.conexao, atual = MARCAR_COMO[estado.pagina] || estado.pagina, parado = c.estado === "desconectado" || c.estado === "erro";
   trocar($("topo"), [atual, c, estado.pagina, estado.modo], () => [
@@ -89,6 +100,7 @@ function desenharTopo() {
     ...estado.paginas.map(([p, rotulo]) => h("button.item" + (p === atual ? ".on" : ""), { onclick: () => acao("app.abrir", { pagina: p }), "aria-current": p === atual ? "page" : null }, rotulo)),
     h("button.bastao" + (parado ? ".chama" : "") + (c.caiu || (c.estado === "conectado" && c.bateria != null && c.bateria <= 20) ? ".alerta" : ""), { title: c.texto, onclick: (e) => parado ? acao("app.procurar_bastao") : abrirMenu(e.currentTarget, [["Procurar outro bastão", () => acao("app.procurar_bastao")], ["Desconectar o bastão", () => acao("app.desconectar_bastao")], ["Ver o que o bastão manda", () => acao("app.abrir", { pagina: "monitor" })]]) },
       icone(c.cabo ? "cabo" : "bluetooth", 17, 2.3), h("span", { conectado: c.cabo ? "Bastão no cabo" : c.bateria == null ? "Conectado" : c.bateria <= 20 ? `Bateria do bastão ${c.bateria}%` : `Conectado · ${c.bateria}%`, procurando: "Procurando…", conectando: "Conectando…" }[c.estado] || "Conectar bastão")),
+    botaoDaBalanca,
     h("button.redondo" + (atual === "celular" ? ".on" : ""), { title: "Celular e backup", "aria-label": "Celular e backup", "aria-current": atual === "celular" ? "page" : null, onclick: () => acao("app.abrir", { pagina: "celular" }) }, icone("celular", 20, 2.2)),
     menuPrincipal = h("button.redondo", { title: "Mais opções", "aria-label": "Mais opções", onclick: abrirMais }, icone("mais", 22, 2.6))]);
 }
