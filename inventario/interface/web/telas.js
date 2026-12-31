@@ -748,9 +748,10 @@ TELAS.manejo = () => {
       ultimos.hidden = !d.andando;
       ultimos.mostrar(d.ultimos || [], (p) => [["Mudar só este…", () => mudar(p.animal_id)], ["Abrir o perfil", () => pagina("ficha", { animal_id: p.animal_id })], ["Tirar deste trabalho", () => pagina("apagar", { animal_id: p.animal_id }), { perigo: true }]],
         [d.atual && ["Mudar só este", "lapis", () => mudar(d.atual.animal_id)], d.pode_apagar && ["Apagar último", "volta", () => pagina("apagar")], d.animais > (d.ultimos || []).length && [`Ver todos (${d.animais})`, "lista", () => pagina("ver_animais")]]);
-      trocar(fim, [d.andando, d.finalizado, d.faltando, ocupado], () => ocupado ? h("button.botao", { onclick: () => pagina("pular") }, d.trocando ? "Cancelar" : "Pular") : d.andando ? [
+      trocar(fim, [d.andando, d.finalizado, d.faltando, d.faltaram, ocupado], () => ocupado ? h("button.botao", { onclick: () => pagina("pular") }, d.trocando ? "Cancelar" : "Pular") : d.andando ? [
         d.faltando > 0 && h("button.botao", { onclick: () => pagina("ver_animais", { lista: "faltando" }) }, `Faltando ${d.faltando}`), h("button.botao.forte", { onclick: finalizar }, "Finalizar")]
-        : d.finalizado ? h("button.botao.forte", { onclick: () => pagina("outro") }, "Outro manejo") : null);
+        : d.finalizado ? [d.faltaram > 0 && h("button.botao", { onclick: () => pagina("ver_feito", { faltaram: true }) }, `Faltaram ${d.faltaram}`),
+          h("button.botao", { onclick: () => pagina("ver_feito") }, "Ver o dia"), h("button.botao.forte", { onclick: () => pagina("outro") }, "Outro manejo")] : null);
     },
     foco: () => (d?.pede ? respostas.querySelector("input") : texto)?.focus(),
     desfazer: () => pagina("apagar"),
@@ -906,3 +907,48 @@ TELAS.pontos = () => {
   };
 };
 const SEM_VOLTA = "Sai do mapa daqui e, na próxima sincronização, também do celular.";
+
+// ======================= Histórico de manejos =======================
+// Os dias de curral à esquerda; à direita, o dia escolhido ou a ficha de um animal. O bastão lido aqui abre a ficha.
+TELAS.historico = () => {
+  let d;
+  const filtros = trilho([], null, (tipo) => pagina("filtrar", { tipo }));
+  const dias = h("div.hist-dias"), lado = h("div.hist-lado"), pe = h("div.pe");
+  const cartaoDoAnimal = (a) => h("button.hist-animal", { onclick: () => pagina("ver_animal", { animal_id: a.id }) },
+    h("span", brinco(a.partes), a.quem && h("small", a.quem)), a.detalhe && h("b", a.detalhe));
+  const el = [h("div.hist", h("div.hist-lista", h("div.hist-topo", h("h1", "Histórico"), filtros), dias), lado), pe];
+  return {
+    el,
+    atualizar(dados) {
+      d = dados;
+      filtros.hidden = d.tipos.length < 3;
+      filtros.mudar(d.tipos, d.tipo);
+      const escolhido = d.animal ? null : d.escolhido;
+      trocar(dias, [d.dias, escolhido, d.varias_fazendas], () => d.dias.length ? d.dias.map((c) =>
+        h("button.hist-dia" + (c.id === escolhido ? ".on" : ""), { onclick: () => pagina("ver", { manejo_id: c.id }) },
+          h("span", h("b", c.dia), h("small", c.partes), c.aberto && h("i.selo", "Em andamento")),
+          d.varias_fazendas && h("small.onde", c.fazenda), h("strong", milhar(c.animais))))
+        : h("div.vazio", h("b", "Nenhum manejo ainda")));
+      const a = d.animal, dia = d.dia;
+      trocar(lado, [a, dia], () => a ? [
+        h("div.hist-cabeca", h("div.hist-numero", a.partes.cor_brinco && bolinha(a.partes.cor_brinco), a.partes.prefixo && h("small", a.partes.prefixo), a.partes.numero),
+          h("div.hist-resumo", [a.quem, a.situacao].filter(Boolean).join(" · ")),
+          a.peso && h("div.hist-peso", h("b", a.peso), a.ganho && h("span", a.ganho))),
+        h("div.hist-rol", a.dias.length ? a.dias.map((x) => h("div.hist-animal.parado", h("span", h("b.oque", x.texto)), h("small", x.dia)))
+          : h("div.vazio", "Nenhum manejo neste animal.")),
+      ] : dia ? [
+        h("div.hist-cabeca", h("div.hist-resumo.cima", [dia.dia, dia.fazenda].filter(Boolean).join(" · ")),
+          dia.so_faltaram ? h("div.hist-titulo", dia.faltaram) : [h("div.hist-numero", milhar(dia.total), h("small.un", dia.total === 1 ? "animal" : "animais")),
+            h("div.hist-resumo", [dia.resumo, dia.partes].filter(Boolean).join(" · ")),
+            dia.faltaram && h("div.hist-peso", h("b", dia.faltaram))]),
+        h("div.hist-rol", dia.animais.map(cartaoDoAnimal)),
+      ] : h("div.vazio", ""));
+      trocar(pe, [!!a, dia?.id, dia?.so_faltaram, dia?.faltam, dia?.continua], () => a
+        ? [h("button.botao", { onclick: () => pagina("voltar") }, "Voltar"), h("button.botao", { onclick: () => pagina("editar") }, "Editar")]
+        : [h("button.botao", { onclick: () => dia?.so_faltaram ? pagina("voltar") : acao("app.abrir", { pagina: "manejo" }) }, "Voltar"),
+          dia && !dia.so_faltaram && dia.faltam > 0 && h("button.botao", { onclick: () => pagina("ver", { manejo_id: dia.id, faltaram: true }) }, `Faltaram ${dia.faltam}`),
+          dia && dia.continua && h("button.botao", { onclick: () => pagina("continuar") }, "Continuar"),
+          h("span.fim"), h("button.botao", { onclick: () => pagina("lancar_no_fertili") }, "Lançar no Fertili")]);
+    },
+  };
+};

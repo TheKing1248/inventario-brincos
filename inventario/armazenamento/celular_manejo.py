@@ -44,11 +44,24 @@ def exportar(banco):
         historico[str(animal_id)] = [{"data": m["data"], "texto": M.descrever(m, m["valor"])}
                                      for m in M.do_animal(banco, animal_id)[:HISTORICO]]
     return {"conjuntos": conjuntos.listar(banco), "conjuntos_apagados": conjuntos.apagados(banco), "iatfs": iatfs, "manejos_do_animal": historico,
+            "manejos_feitos": feitos(banco),
             "manejos_recebidos": [r[0] for r in banco.con.execute(
                 "SELECT chave FROM manejos UNION SELECT chave FROM manejos_apagados")],
             "sugestoes": {"produtos": {t: M.valores_usados(banco, "produto", t) for t in M.TIPOS},
                           **{f"{c}s": M.valores_usados(banco, c) for c in ("dose", "motivo", "nome")},
                           "semens": M.valores_usados(banco, "semen"), "inseminadores": M.valores_usados(banco, "inseminador")}}
+
+
+def feitos(banco):
+    """Todos os manejos finalizados, para o Histórico do celular mostrar o mesmo que o daqui. Campo opcional: o
+    aplicativo anterior a ele o ignora. O lote é o dia de curral (os feitos juntos têm o mesmo); os animais vão como
+    [número, valor], sem repetir nome de campo, porque são muitos."""
+    animais = {}
+    for manejo_id, animal_id, valor in banco.con.execute("SELECT manejo_id, animal_id, valor FROM manejo_animais ORDER BY id"):
+        animais.setdefault(manejo_id, []).append([animal_id, valor or ""])
+    return [{"chave": m["chave"], "lote": m["lote"] or "", "tipo": m["tipo"], "titulo": M.titulo(m), "produto": m["produto"] or "",
+             "data": m["data"], "fazenda": m["fazenda"] or "", "animais": animais[m["id"]]}
+            for m in sorted(M.listar(banco), key=lambda m: m["id"]) if m["fim"] and m["id"] in animais]
 
 
 # ------------------------- celular -> computador -------------------------
