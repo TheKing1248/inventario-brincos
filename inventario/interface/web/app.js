@@ -93,7 +93,7 @@ function desenharTopo() {
     menuPrincipal = h("button.redondo", { title: "Mais opções", "aria-label": "Mais opções", onclick: abrirMais }, icone("mais", 22, 2.6))]);
 }
 function abrirMais() {
-  abrirMenu(menuPrincipal, [...(tela.menu?.() || []), "-", ["Backup…", () => acao("app.abrir_backup")], ["Relatórios…", () => acao("app.abrir_relatorios")], ["Sessões anteriores", () => acao("app.abrir", { pagina: "sessoes" })], "-",
+  abrirMenu(menuPrincipal, [...(tela.menu?.() || []), "-", ["Backup…", () => acao("app.abrir_backup")], ["Procurar versão nova…", () => acao("app.abrir_atualizacao", { procurar: true })], ["Relatórios…", () => acao("app.abrir_relatorios")], ["Sessões anteriores", () => acao("app.abrir", { pagina: "sessoes" })], "-",
     ["Som a cada leitura", () => acao("app.alternar_som"), { marcado: estado.som }], ["Conectar ao abrir", () => acao("app.alternar_conectar_auto"), { marcado: estado.conectar_auto }], ["Procurar bastão", () => acao("app.procurar_bastao")],
     ["Apagar as leituras do bastão…", () => acao("app.apagar_guardadas"), { perigo: true, desligado: !estado.conexao.responde }], "-",
     ["Monitor do bastão", () => acao("app.abrir", { pagina: "monitor" })], ["Modo debug", () => acao("app.alternar_debug"), { marcado: estado.debug }]]);

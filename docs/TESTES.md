@@ -270,3 +270,7 @@ Cada teste repete um defeito listado em [REVISAO_GERAL.md](REVISAO_GERAL.md): ba
 | `test_todo_instalador_gerado_aqui_tem_hash_registrado` | cada `.dmg` da pasta `versoes/` bate com o hash em `SHA256SUMS.txt` (pulado onde não há instaladores) |
 
 O aplicativo empacotado tem ainda o seu próprio autoteste (`--autoteste`), executado a cada versão gerada.
+
+## `test_atualizacao.py` (15 testes)
+
+A atualização pelo GitHub. O que o programa aceita do `versao.json` e o que recusa (endereço de fora, HTTP, número estranho, hash curto); quando não dá para instalar (outro tipo de Mac, banco mais antigo, rodando pelo código); o arquivo baixado com um byte trocado é recusado e apagado; só o próprio programa, na versão anunciada e que abre, é aceito; o roteiro da troca roda de verdade com pastas de teste (troca, falha com volta do anterior, nomes com espaço e aspas); o aviso no Início; a cópia do banco antes de trocar; e o que `ferramentas/publicar.py` escreve é o que o programa lê.

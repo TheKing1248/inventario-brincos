@@ -70,6 +70,7 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - **Fim do manejo com resumo:** ao finalizar, o painel diz quantos passaram, o peso médio e quem faltou do lote, com os botões **Faltaram N** e **Ver o dia**.
 - A tela inicial avisa **o que chegou do celular** no dia.
 - **Avisos no Início:** etapa de IATF atrasada e backup atrasado. O bastão que cai ou fica com pouca bateria avisa na tela.
+- **Atualização pelo GitHub:** o aplicativo do Mac procura versão nova uma vez por dia, baixa, confere (SHA-256), troca e reabre sozinho. Cada versão é montada, testada e publicada pelo GitHub. Ver [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md).
 - **Celular e backup no mesmo lugar:** a tela do ícone do celular também abre o backup e mostra a última troca.
 - Histórico de sessões, que podem ser reabertas.
 - Relatórios em HTML:
@@ -84,9 +85,9 @@ Brinco sem chip se digita na mesma tela, sem abrir janela e sem clicar: o cursor
 - Modo debug, que mostra tudo o que o programa faz: dados do Bluetooth, comandos SQL e ações.
 - Funciona no macOS, no Windows e no Linux ([como instalar](#instalar-e-usar-no-macos-no-windows-e-no-linux)).
 - Telas em HTML numa janela própria, sem navegador, internet nem servidor.
-- 422 testes automatizados, rodados no GitHub nos três sistemas a cada alteração.
-- Cada versão é publicada em **Releases** com o instalador `.dmg` e o hash SHA-256 dele (lista completa em `SHA256SUMS.txt`).
-- Aplicativo para macOS (`.app` num `.dmg`) e versões numeradas, geradas por um comando só: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
+- 438 testes automatizados, rodados no GitHub nos três sistemas a cada alteração.
+- Cada versão é publicada em **Releases** com o pacote do aplicativo e o hash SHA-256 dele.
+- Aplicativo para macOS e versões numeradas: [docs/VERSOES_E_EMPACOTAMENTO.md](docs/VERSOES_E_EMPACOTAMENTO.md). Histórico em [VERSOES.md](VERSOES.md).
 
 ## Instalar e usar no macOS, no Windows e no Linux
 
@@ -114,10 +115,8 @@ Há dois jeitos.
 
 **Aplicativo pronto** (Mac com chip Apple, M1 em diante):
 
-> ⚠️ O último instalador publicado é o da versão **2.1.0**, de 12/12/2026. Ele ainda não tem as telas novas, o manejo, os pontos nem a troca com o celular. Para ter tudo isso, use a pasta baixada, logo abaixo.
-
-1. Em [Releases](https://github.com/TheKing1248/inventario-brincos/releases), baixe o arquivo `.dmg` da versão mais nova.
-2. Abra o arquivo e arraste **Inventario de Brincos** para **Applications**. Se já houver um lá, escolha **Substituir**; os dados continuam.
+1. Em [Releases](https://github.com/TheKing1248/inventario-brincos/releases/latest), baixe o arquivo `.zip` da versão mais nova.
+2. Abra o arquivo e arraste **Inventario de Brincos** para a pasta **Aplicativos**. Se já houver um lá, escolha **Substituir**; os dados continuam.
 3. Abra o programa. Se o Mac disser que o desenvolvedor não foi identificado, vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
 4. Quando ele perguntar do Bluetooth, clique em **Permitir**.
 
@@ -180,7 +179,7 @@ Se mesmo assim o cabo não for reconhecido (acontece no Ubuntu 22.04), o culpado
 
 Fique sempre com uma cópia só do programa.
 
-- **Aplicativo do macOS:** arraste a versão nova por cima e escolha **Substituir**.
+- **Aplicativo do macOS:** ele se atualiza sozinho. Quando sai versão nova, o **Início** mostra **Atualizar para a versão…**. Clique, confira o que mudou e clique em **Atualizar agora**: o programa baixa, confere o arquivo, fecha e abre de novo, já atualizado. **••• → Procurar versão nova…** procura na hora. Os dados não são tocados, e uma cópia do banco fica guardada antes da troca.
 - **Pasta baixada (os três sistemas):** feche o programa, faça um backup (**••• → Backup…**), baixe o ZIP novo e copie a pasta **`dados`** da pasta antiga para a nova. Abra o programa novo, confira se os brincos estão lá e só então apague a pasta antiga.
 
 ### Levar os dados para outro computador

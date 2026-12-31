@@ -50,6 +50,8 @@ class Ponte:
     # ------------------------- thread do programa -------------------------
     def _iniciar(self, preparacao):
         self._programa = Programa(preparacao, self._iniciar_bastao)
+        if self._janela is not None:            # sem janela é teste: nada de rede
+            self._programa.depois_de_abrir()
 
     def _trabalhar(self):
         while not self._fim.is_set():
@@ -165,6 +167,13 @@ class Ponte:
                 AppKit.NSAppearanceNameAqua if clara else AppKit.NSAppearanceNameDarkAqua))
             janela.setBackgroundColor_(AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(*partes, 1))
         AppHelper.callAfter(pintar)
+
+    def fechar_para_atualizar(self):
+        """A versão nova já foi baixada e conferida: arma a troca e fecha. Devolve o motivo, se não deu."""
+        erro = self._pedir(lambda: self._programa.armar_troca())
+        if erro is None and self._encerrar():
+            self._janela.destroy()
+        return erro
 
     def fechar_mesmo_assim(self):
         """O backup automático falhou e o usuário mandou fechar sem ele."""

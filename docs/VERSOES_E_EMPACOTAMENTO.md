@@ -1,5 +1,47 @@
 # Versões e empacotamento para macOS
 
+## Desde a 3.0.0: o GitHub publica e o programa se atualiza
+
+É o mesmo esquema do aplicativo do celular.
+
+**Publicar uma versão** são três passos, de qualquer computador:
+
+1. Mude `VERSAO` em `inventario/__init__.py`.
+2. Ponha a entrada dela no topo de [VERSOES.md](../VERSOES.md), com uma linha `- ` para cada novidade. São essas linhas que o programa mostra antes de atualizar.
+3. Mande para a `main`.
+
+O GitHub (`.github/workflows/publicar.yml`) roda os testes num Mac, monta o aplicativo, roda o autoteste dele, empacota num `.zip`, calcula o SHA-256 e cria a página da versão em **Releases**, com o pacote e um arquivo `versao.json`. Se um passo falha, nada é publicado. Nos ramos de trabalho (`claude/**`), ele só monta e testa; o pacote fica nos artefatos da execução.
+
+**O programa instalado** (`inventario/atualizacao.py`):
+
+1. Uma vez por dia, ao abrir, lê `releases/latest/download/versao.json`. Sem internet, não acontece nada.
+2. Se o número publicado é maior que o dele, o **Início** mostra **Atualizar para a versão…**. **••• → Procurar versão nova…** procura na hora.
+3. **Atualizar agora** baixa o pacote para a pasta de dados e confere o **tamanho e o SHA-256** com o `versao.json`. Arquivo diferente é apagado, e nada muda.
+4. O pacote é aberto numa pasta à parte. O programa confere que é o Inventário de Brincos (identificador `br.inventario.brincos`), na versão anunciada, e que ele **abre neste Mac** (`--versao`).
+5. Uma cópia do banco vai para `antes_de_atualizar/`, na pasta de dados (ficam as 3 últimas).
+6. O programa fecha do jeito normal (backup automático, selo, relatório). Um roteiro pequeno espera ele fechar, guarda o aplicativo antigo em `atualizacao/anterior.app`, põe o novo no lugar e abre. Se a troca falhar, o antigo volta.
+7. Ao abrir na versão nova, o aplicativo antigo guardado e o pacote são apagados.
+
+| Campo do `versao.json` | Conteúdo |
+|---|---|
+| `versao` | o número publicado |
+| `arquivo` | o endereço do pacote; só é aceito dentro de `releases/download/` deste repositório, por HTTPS |
+| `sha256`, `tamanho` | do pacote |
+| `arquitetura` | `arm64` (Mac com chip Apple). Noutro tipo de Mac, o programa avisa e não troca |
+| `esquema` | a versão do banco de dados. O programa não troca por uma versão de banco mais antigo |
+| `novidades` | as linhas da entrada em `VERSOES.md` |
+
+**O que a conferência garante e o que não garante:** o SHA-256 acusa download incompleto ou arquivo trocado no caminho. Ele vem do mesmo GitHub que o pacote: quem conseguir publicar no repositório consegue publicar uma versão. Proteja a conta com verificação em duas etapas. O aplicativo não tem a assinatura de desenvolvedor da Apple (exige conta paga).
+
+**Limites:**
+
+- Só o aplicativo do Mac com chip Apple se troca sozinho. Quem roda pela pasta baixada (Windows, Linux) vê o aviso e baixa a pasta nova.
+- A cada versão, o macOS pode perguntar de novo se o programa pode usar o Bluetooth.
+- O aplicativo precisa estar numa pasta em que o usuário pode gravar, como **Aplicativos**.
+- A primeira instalação da 3.0.0 é feita à mão: as versões anteriores não sabem se atualizar.
+
+O que vem abaixo descreve o jeito anterior, pelo Mac (`ferramentas/nova_versao.py`), que continua funcionando para gerar um `.dmg`.
+
 Cada alteração do programa vira uma **versão**: um número, uma anotação do que mudou, uma etiqueta no git e um instalador para macOS. Um comando só faz tudo isso.
 
 ## Gerar uma versão nova
