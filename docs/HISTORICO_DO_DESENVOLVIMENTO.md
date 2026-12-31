@@ -957,3 +957,5 @@ As duas rodadas foram instaladas no Mac, para o Athos experimentar, e não virar
 - todos os ícones têm o mesmo traço. O do bastão e o da balança foram desenhados de novo.
 
 **Por quê:** no teste com a S3 de verdade, a balança foi conectada pelo botão **Conectar**, que era do bastão, e por isso o programa não a tratava como balança.
+
+**O que a S3 de verdade respondeu por Bluetooth:** ela oferece o serviço padrão de balança (`181D`, com o peso em `2A9D`), um canal de texto (Nordic UART, `6E400001`) e a bateria (`2A19`), que veio 0 com a balança ligada. Por isso 0 vale como **Não informa**. Vazia, ela não mandou peso em 7 minutos: o formato do peso segue sem confirmação, e o programa continua aprendendo pelos pesos digitados. O registro agora anota também os canais que aceitaram a escuta.

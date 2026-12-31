@@ -47,7 +47,7 @@ class BateriaDaBalanca(unittest.TestCase):
     def test_le_e_ignora_valor_impossivel(self):
         class Fila(list):
             put = list.append
-        fila, valores = Fila(), iter([b"\x53", b"\xff", b""])
+        fila, valores = Fila(), iter([b"\x53", b"\x00", b"\xff", b""])
 
         class Cliente:
             async def read_gatt_char(self, _):

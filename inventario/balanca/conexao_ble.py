@@ -128,6 +128,7 @@ class BalancaBLE:
                     await cli.start_notify(c, lambda _c, dados, canal=curto(c.uuid): self.fila.put(
                         ("dados_balanca", canal, bytes(dados))))
                     escutando += 1
+                    self.fila.put(("registro_balanca", f"{curto(c.uuid)} escutando"))
                 except Exception as e:
                     self.fila.put(("registro_balanca", f"{curto(c.uuid)} não deixou escutar: {e}"))
             if not escutando:
@@ -147,7 +148,7 @@ class BalancaBLE:
         try:
             while True:
                 valor = bytes(await cli.read_gatt_char(caract))
-                if valor and valor[0] <= 100:
+                if valor and 1 <= valor[0] <= 100:       # a S3 manda 0 quando não informa: ligada, não está em 0%
                     self.fila.put(("sobre_balanca", {"bateria": valor[0]}))
                 await asyncio.sleep(INTERVALO_BATERIA_S)
         except Exception as e:
